@@ -18,6 +18,7 @@ import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createSubtitles } from "./subtitles.mjs";
 import { qrSvg } from "./qr.mjs";
+import { faststartPlan, sendParts } from "./faststart.mjs";
 import { normCode, idOf, formatCode, addDevice, revokeDevice, listDevices, getDeviceCode } from "./codes-lib.mjs";
 
 const execFileP = promisify(execFile);
@@ -227,6 +228,7 @@ const DIRECT_EXT = new Set([".mp4", ".m4v", ".mov"]);
 const pixOk = (p) => !p || p === "yuv420p" || p === "yuvj420p";
 const RAW_MIME = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", mkv: "video/x-matroska", webm: "video/webm", avi: "video/x-msvideo", ts: "video/mp2t", m2ts: "video/mp2t", wmv: "video/x-ms-wmv", flv: "video/x-flv", mpg: "video/mpeg", mpeg: "video/mpeg" };
 const RAW_SEEKABLE = new Set([".mp4", ".m4v", ".mov", ".mkv", ".webm"]);
+const FASTSTART_EXT = new Set(["mp4", "m4v", "mov"]);
 const RAW_VCODEC = new Set(["h264", "hevc"]);   // 各端都能硬解的编码；其它（mpeg4、mpeg2、av1、vp9…）手机上多半只能软解，由服务器备成 H.264
 /** 自带 mpv 的客户端（raw=1）：容器带索引、编码能硬解 → 给原文件；音轨是什么都行（mpv 自己解） */
 const canRaw = (file, info) => RAW_SEEKABLE.has(path.extname(file).toLowerCase()) && RAW_VCODEC.has(info.vcodec);
@@ -515,7 +517,11 @@ async function pregen(video) {
   for (let ep = 1; ep <= video.files.length; ep++) {
     const file = video.files[ep - 1], key = `${video.id}/${ep}`;
     const info = cachedProbe(file);
-    if (!info || pregenFailed.has(key) || canRaw(file, info) || canDirectPlay(file, info)) continue;
+    if (!info || pregenFailed.has(key)) continue;
+    if (canRaw(file, info) || canDirectPlay(file, info)) {   // 给原文件的：提前把「索引挪到开头」备好
+      if (FASTSTART_EXT.has(path.extname(file).slice(1).toLowerCase())) await faststartPlan(file, probeKey(file), path.join(CACHE_DIR, "moov")).catch(() => { pregenFailed.add(key); });
+      continue;
+    }
     const dir = path.join(CACHE_DIR, "hls", String(video.id), String(ep));
     const m3u8 = path.join(dir, "index.m3u8");
     if (info.vcodec === "h264" && pixOk(info.pixfmt)) {   // 只要重新封装
@@ -917,7 +923,11 @@ const server = http.createServer(async (req, res) => {
       const v = LIBRARY.byId.get(+m[1]);
       const file = v?.files[+m[2] - 1];
       if (!file || path.extname(file).toLowerCase() !== `.${m[3]}`) return void res.writeHead(404).end();
-      return sendFile(req, res, file, RAW_MIME[m[3]] || "application/octet-stream", { "Cache-Control": "no-store" });
+      const ctype = RAW_MIME[m[3]] || "application/octet-stream";
+      // 索引在末尾的 MP4 / MOV：拼成「索引在开头」的虚拟文件，起播少两次请求（见 faststart.mjs）
+      const plan = FASTSTART_EXT.has(m[3]) ? await faststartPlan(file, probeKey(file), path.join(CACHE_DIR, "moov")).catch(() => null) : null;
+      if (plan) return sendParts(req, res, plan, ctype, { "Cache-Control": "no-store" });
+      return sendFile(req, res, file, ctype, { "Cache-Control": "no-store" });
     }
     if ((m = url.pathname.match(/^\/media\/hls\/(\d+)\/(\d+)\/(index\.m3u8|seg_\d+\.ts)$/))) {
       const file = path.join(CACHE_DIR, "hls", m[1], m[2], m[3]);

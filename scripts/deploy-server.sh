@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 HOST="${HAZEL_HOST:-alien-hub}"; REMOTE=/data/hazel; HEALTH="http://192.168.68.112:17680/health"
 
 if [ "${1:-}" != "--skip-tests" ]; then
-  for t in nas-auth nas-bootstrap nas-seek; do
+  for t in nas-auth nas-bootstrap nas-seek faststart; do
     echo "· 测试 $t"; node "scripts/test-$t.mjs" > /tmp/hazel-deploy-test.log 2>&1 || { tail -20 /tmp/hazel-deploy-test.log; echo "✗ $t 没通过，取消部署"; exit 1; }
   done
   node --check nas-backend/server.mjs
