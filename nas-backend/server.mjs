@@ -12,6 +12,7 @@ import http from "node:http";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 import crypto from "node:crypto";
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -226,6 +227,9 @@ const DIRECT_EXT = new Set([".mp4", ".m4v", ".mov"]);
 const pixOk = (p) => !p || p === "yuv420p" || p === "yuvj420p";
 const RAW_MIME = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", mkv: "video/x-matroska", webm: "video/webm", avi: "video/x-msvideo", ts: "video/mp2t", m2ts: "video/mp2t", wmv: "video/x-ms-wmv", flv: "video/x-flv", mpg: "video/mpeg", mpeg: "video/mpeg" };
 const RAW_SEEKABLE = new Set([".mp4", ".m4v", ".mov", ".mkv", ".webm"]);
+const RAW_VCODEC = new Set(["h264", "hevc"]);   // 各端都能硬解的编码；其它（mpeg4、mpeg2、av1、vp9…）手机上多半只能软解，由服务器备成 H.264
+/** 自带 mpv 的客户端（raw=1）：容器带索引、编码能硬解 → 给原文件；音轨是什么都行（mpv 自己解） */
+const canRaw = (file, info) => RAW_SEEKABLE.has(path.extname(file).toLowerCase()) && RAW_VCODEC.has(info.vcodec);
 function canDirectPlay(file, info) {
   return DIRECT_EXT.has(path.extname(file).toLowerCase()) && info.vcodec === "h264" &&
     pixOk(info.pixfmt) && (!info.acodec || info.acodec === "aac" || info.acodec === "mp3");
@@ -329,14 +333,15 @@ function odStop(key) {
 }
 
 /** 从第 from 段开始转码（会先停掉这部片子正在跑的那个任务） */
-function odStart(key, dir, file, total, from) {
+function odStart(key, dir, file, total, from, bg = false) {
   odStop(key);
-  const job = { key, dir, total, start: from, pos: from, want: from, proc: null, startedAt: Date.now(), lastReq: Date.now(), paused: false, done: false, killed: false };
+  const job = { key, dir, total, start: from, pos: from, want: from, proc: null, startedAt: Date.now(), lastReq: Date.now(), paused: false, done: false, killed: false, bg };
   const t = from * HLS_TIME;
   const p = spawn("ffmpeg", [
     "-y", "-v", "error", "-ss", String(t), "-i", file, "-map", "0:v:0", "-map", "0:a:0?", "-sn",
     // superfast + crf 24：跳转后第一段出得更快（实测比 veryfast 快约 30%，前三段约 3 秒 → 2 秒），体积只大一成多
-    "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-pix_fmt", "yuv420p", "-force_key_frames", `expr:gte(t,n_forced*${HLS_TIME})`,
+    // 后台提前备片（bg）不赶时间：画质好一点、体积小一点，只用一半的核，别抢别人的 CPU
+    "-c:v", "libx264", ...(bg ? ["-preset", "fast", "-crf", "22", "-threads", String(Math.max(1, os.cpus().length >> 1))] : ["-preset", "superfast", "-crf", "24"]), "-pix_fmt", "yuv420p", "-force_key_frames", `expr:gte(t,n_forced*${HLS_TIME})`,
     "-c:a", "aac", "-b:a", "160k", "-ac", "2",
     "-output_ts_offset", String(t),                        // 时间戳接着整部片子的时间轴走，各次转码出来的段能无缝拼接
     "-f", "hls", "-hls_time", String(HLS_TIME), "-hls_list_size", "0", "-hls_flags", "temp_file", "-start_number", String(from),
@@ -361,6 +366,7 @@ setInterval(() => {
     // 接上了以前已经转好的部分（接下来几段都早就有了）：不必重复劳动，停掉；后面缺的段等请求到了再转
     const old = (n) => { try { return fs.statSync(segFile(j.dir, n)).mtimeMs < j.startedAt; } catch { return false; } };
     if (j.pos > j.start && j.pos + 2 < j.total && old(j.pos + 1) && old(j.pos + 2)) { odStop(j.key); continue; }
+    if (j.bg) continue;   // 后台备片：一直转到头，不看播放位置
     if (Date.now() - j.lastReq > OD_IDLE_MS) { odStop(j.key); continue; }
     const ahead = j.pos - j.want;
     try {
@@ -487,12 +493,80 @@ async function evict() {
     if (st?.isDirectory()) eps.push({ d, key: `${id}/${ep}`, t: st.mtimeMs, size: await dirSize(d).catch(() => 0) });
   }
   let total = eps.reduce((s, e) => s + e.size, 0);
+  hlsBytes = total;
   for (const e of eps.sort((a, b) => a.t - b.t)) {
     if (total <= CACHE_MAX_BYTES) break;
     if (hlsJobs.has(e.key) || odJobs.has(e.key)) continue;
     await fsp.rm(e.d, { recursive: true, force: true });
     total -= e.size;
     console.log(`[cache] 淘汰 ${e.key}，剩余 ${(total / 1024 ** 3).toFixed(1)}GB`);
+  }
+}
+
+/* ───────────── 提前备片 ─────────────
+ * 不能直接给原文件的片子（老容器、手机硬解不了的编码），不等第一次有人点才现场转：服务器空闲时就把整部做成 HLS 放进缓存。
+ * 有人在看片（任何不是后台任务的转码 / 封装）就让路；缓存快满（九成）就停，免得把刚备好的又淘汰掉。HAZEL_PREGEN=0 关闭。 */
+let hlsBytes = null;   // HLS 缓存占用，evict() 算出来的
+const PREGEN = envOf("PREGEN") !== "0";
+const pregenFailed = new Set();
+const userBusy = () => [...hlsJobs.values()].some((j) => !j.bg) || [...odJobs.values()].some((j) => !j.bg);
+async function pregen(video) {
+  let did = false;
+  for (let ep = 1; ep <= video.files.length; ep++) {
+    const file = video.files[ep - 1], key = `${video.id}/${ep}`;
+    const info = cachedProbe(file);
+    if (!info || pregenFailed.has(key) || canRaw(file, info) || canDirectPlay(file, info)) continue;
+    const dir = path.join(CACHE_DIR, "hls", String(video.id), String(ep));
+    const m3u8 = path.join(dir, "index.m3u8");
+    if (info.vcodec === "h264" && pixOk(info.pixfmt)) {   // 只要重新封装
+      if (isComplete(m3u8) || hlsJobs.has(key)) continue;
+      console.log(`[pregen] ${video.category}/${video.title}（封装）`);
+      const p = ensureHls(video, ep);
+      await sleep(0);
+      const job = hlsJobs.get(key);
+      if (job) job.bg = true;
+      try { await p; await job?.promise; } catch (e) { pregenFailed.add(key); console.error(`[pregen] ${key} 失败: ${e.message}`); }
+      did = true;
+      continue;
+    }
+    // 要转码：按需转码的目录里缺哪段补哪段
+    if (odJobs.has(key)) continue;   // 有人正在看这部，别抢
+    if (!readMark(dir) && isComplete(m3u8)) continue;   // 旧方式整部转好的
+    if (!readMark(dir)) {
+      fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+      const dur = info.dur || info.duration;
+      if (!dur) { pregenFailed.add(key); continue; }
+      writeVodPlaylist(dir, dur);
+    }
+    const total = readMark(dir).total;
+    let logged = false;
+    for (;;) {
+      let n = 0;
+      while (n < total && fs.existsSync(segFile(dir, n))) n++;
+      if (n >= total) break;
+      if (userBusy() || odJobs.has(key)) return did;
+      if (!logged) { console.log(`[pregen] ${video.category}/${video.title}（转码，从第 ${n} / ${total} 段）`); logged = true; }
+      did = true;
+      const job = odStart(key, dir, file, total, n, true);
+      while (!job.done && odJobs.get(key) === job && !userBusy()) await sleep(1000);
+      if (odJobs.get(key) === job && !job.done) { odStop(key); return did; }   // 有人开始看片：让路，下一轮接着补
+      if (odJobs.get(key) !== job && !job.done) return did;                    // 被这部片自己的点播顶掉了
+      if (!fs.existsSync(segFile(dir, n))) { pregenFailed.add(key); console.error(`[pregen] ${key} 第 ${n} 段转不出来，跳过这部`); break; }
+    }
+  }
+  return did;
+}
+async function pregenLoop() {
+  await sleep(20_000);
+  for (;;) {
+    let did = false;
+    if (hlsBytes === null) await evict().catch(() => {});
+    for (const v of [...LIBRARY.list]) {
+      while (userBusy()) await sleep(5000);
+      if (hlsBytes > CACHE_MAX_BYTES * 0.9) break;
+      try { if (await pregen(v)) { did = true; await evict().catch(() => {}); } } catch (e) { console.error(`[pregen] ${v.id}: ${e.message}`); }
+    }
+    await sleep(did ? 5_000 : 10 * 60_000);
   }
 }
 
@@ -586,10 +660,10 @@ async function route(method, rawPath, body, base, ctx = {}) {
     if (!info) return fail("无法读取视频信息");
     let url;
     // raw=1：客户端自带 mpv，什么编码都能自己解码（1.7.0 起的各端）→ 容器带索引的（mp4 / mkv / mov / webm）给原文件，不转码。
-    // ts / avi / mpg / wmv / flv 这类老容器不给原文件：没有索引（ts、mpg）时隔着网络拖动要来回试十几次请求，
-    // 里面的老编码（mpeg4、mpeg2）手机也只能软解；它们照旧走 HLS（H.264 直接拷贝，其它转一次存缓存）。
+    // ts / avi / mpg / wmv / flv 这类老容器不给原文件：没有索引（ts、mpg）时隔着网络拖动要来回试十几次请求；
+    // 手机硬解不了的编码（mpeg4、mpeg2、av1…）也不给。它们走 HLS（H.264 直接拷贝，其它转成 H.264），而且空闲时就提前备好（pregen）。
     const ext = path.extname(file).toLowerCase();
-    if ((q.get("raw") === "1" && RAW_SEEKABLE.has(ext)) || canDirectPlay(file, info)) url = `${base}/media/file/${v.id}/${ep}${ext}`;
+    if ((q.get("raw") === "1" && canRaw(file, info)) || canDirectPlay(file, info)) url = `${base}/media/file/${v.id}/${ep}${ext}`;
     else { await ensureHls(v, ep); url = `${base}/media/hls/${v.id}/${ep}/index.m3u8`; }
     return ok({ id: v.id, ep_num: ep, duration: info.duration, title: v.title, video_url: url, streams: { main: url } });
   }
@@ -918,4 +992,5 @@ await scan();
 setInterval(() => scan().catch(console.error), 5 * 60 * 1000).unref(); // 网络盘上不监听目录变化，只定时重扫（5 分钟；扫描只读目录，不影响播放）
 evictSoon();
 prewarm().catch(console.error);
+if (PREGEN) pregenLoop().catch(console.error);
 server.listen(PORT, "0.0.0.0", () => console.log(`[http] 监听 0.0.0.0:${PORT}，客户端接入地址填 http://<本机IP>:${PORT}`));
