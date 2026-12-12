@@ -143,7 +143,11 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       await np.setProperty('demuxer-max-bytes', '150MiB');
       await np.setProperty('demuxer-max-back-bytes', '50MiB');
       await np.setProperty('network-timeout', '20');
-      await np.setProperty('stream-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5');
+      await np.setProperty('stream-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,multiple_requests=1');
+      // 拖动：跳到最近的关键帧就开始放（media_kit 默认要精确到帧，得从上一个关键帧一路解码过去，高码率 / 软解时要等好几秒）
+      await np.setProperty('hr-seek', 'no');
+      // 缓存只放内存：media_kit 默认还想写磁盘，手机上建不出来，每部片白报一次错
+      await np.setProperty('cache-on-disk', 'no');
     }
     final completer = Completer();
     final hw = await _hwAllowed();

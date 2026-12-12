@@ -225,6 +225,7 @@ const DIRECT_EXT = new Set([".mp4", ".m4v", ".mov"]);
 /** 8 位 4:2:0 的 H.264 都能硬解：yuvj420p 只是「全范围色彩」的标记（手机 / 相机拍的常见），不需要转码 */
 const pixOk = (p) => !p || p === "yuv420p" || p === "yuvj420p";
 const RAW_MIME = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", mkv: "video/x-matroska", webm: "video/webm", avi: "video/x-msvideo", ts: "video/mp2t", m2ts: "video/mp2t", wmv: "video/x-ms-wmv", flv: "video/x-flv", mpg: "video/mpeg", mpeg: "video/mpeg" };
+const RAW_SEEKABLE = new Set([".mp4", ".m4v", ".mov", ".mkv", ".webm"]);
 function canDirectPlay(file, info) {
   return DIRECT_EXT.has(path.extname(file).toLowerCase()) && info.vcodec === "h264" &&
     pixOk(info.pixfmt) && (!info.acodec || info.acodec === "aac" || info.acodec === "mp3");
@@ -584,8 +585,11 @@ async function route(method, rawPath, body, base, ctx = {}) {
     const info = await probe(file).catch(() => null);
     if (!info) return fail("无法读取视频信息");
     let url;
-    // raw=1：客户端自带 mpv，什么格式都能自己解码（1.7.0 起的各端）→ 一律给原文件，不转码
-    if (q.get("raw") === "1" || canDirectPlay(file, info)) url = `${base}/media/file/${v.id}/${ep}${path.extname(file).toLowerCase()}`;
+    // raw=1：客户端自带 mpv，什么编码都能自己解码（1.7.0 起的各端）→ 容器带索引的（mp4 / mkv / mov / webm）给原文件，不转码。
+    // ts / avi / mpg / wmv / flv 这类老容器不给原文件：没有索引（ts、mpg）时隔着网络拖动要来回试十几次请求，
+    // 里面的老编码（mpeg4、mpeg2）手机也只能软解；它们照旧走 HLS（H.264 直接拷贝，其它转一次存缓存）。
+    const ext = path.extname(file).toLowerCase();
+    if ((q.get("raw") === "1" && RAW_SEEKABLE.has(ext)) || canDirectPlay(file, info)) url = `${base}/media/file/${v.id}/${ep}${ext}`;
     else { await ensureHls(v, ep); url = `${base}/media/hls/${v.id}/${ep}/index.m3u8`; }
     return ok({ id: v.id, ep_num: ep, duration: info.duration, title: v.title, video_url: url, streams: { main: url } });
   }
