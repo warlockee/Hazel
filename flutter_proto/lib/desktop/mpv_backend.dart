@@ -12,6 +12,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
@@ -130,7 +131,8 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
   /// Creates an instance of a video player and returns its textureId.
   @override
   Future<int?> create(DataSource dataSource) async {
-    final player = Player(configuration: const PlayerConfiguration(bufferSize: 32 * 1024 * 1024, title: appName));
+    final player = Player(configuration: const PlayerConfiguration(bufferSize: 32 * 1024 * 1024, title: appName, logLevel: kDebugMode ? MPVLogLevel.v : MPVLogLevel.error));
+    if (kDebugMode) player.stream.log.listen((l) => debugPrint('mpv[${l.prefix}] ${l.level}: ${l.text.trimRight()}'));
     final np = player.platform;
     if (np is NativePlayer) {
       await np.setProperty('audio-fallback-to-null', 'yes');
@@ -143,7 +145,13 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     final completer = Completer();
     final hw = await _hwAllowed();
     if (hw && !_hwOk) await _marker!.writeAsString('${DateTime.now().toIso8601String()}\n', flush: true);
-    final videoController = VideoController(player, configuration: VideoControllerConfiguration(enableHardwareAcceleration: hw));
+    // 安卓模拟器的软件显卡建不出 mpv 要的 OpenGL 上下文（真机没这个问题）：测试包用 --dart-define=HAZEL_VO=mediacodec_embed，
+    // 让系统解码器直接把画面送到 Surface，不经过 OpenGL
+    const vo = String.fromEnvironment('HAZEL_VO');
+    final videoController = VideoController(player,
+        configuration: vo.isEmpty
+            ? VideoControllerConfiguration(enableHardwareAcceleration: hw)
+            : const VideoControllerConfiguration(vo: vo, hwdec: 'mediacodec'));
     // NOTE: [StreamController] without broadcast buffers events.
     final streamController = StreamController<VideoEvent>();
     final streamSubscriptions = <StreamSubscription>[];
