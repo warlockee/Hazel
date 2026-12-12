@@ -34,9 +34,11 @@ import 'smoke.dart';
 ///
 /// mpv 会把一些能自己兜底的问题也当错误报出来：硬件解码开不了（没有显卡 / 显卡不支持这种编码 → 自动换软件解码）、
 /// 没有声音设备（→ 静音照放）。这些不能让整部片判成「无法加载」。
+/// 「Could not open codec」：手机的系统解码器不认这种编码（比如 AVI 里的旧 mpeg4），mpv 紧接着会换软件解码；
+/// 真的没有任何解码器能放时，mpv 报的是另一句（Failed to initialize a decoder），照样算失败。
 bool _benign(String e) {
   final s = e.toLowerCase();
-  return const ['audio', 'avhwdevicecontext', 'hwdec', 'hardware', 'd3d11', 'dxva', 'cuda', 'nvdec', 'vaapi', 'vdpau', 'videotoolbox', 'vulkan']
+  return const ['audio', 'avhwdevicecontext', 'hwdec', 'hardware', 'd3d11', 'dxva', 'cuda', 'nvdec', 'vaapi', 'vdpau', 'videotoolbox', 'vulkan', 'mediacodec', 'could not open codec']
       .any(s.contains);
 }
 
@@ -132,6 +134,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
   @override
   Future<int?> create(DataSource dataSource) async {
     final player = Player(configuration: const PlayerConfiguration(bufferSize: 32 * 1024 * 1024, title: appName, logLevel: kDebugMode ? MPVLogLevel.v : MPVLogLevel.error));
+    if (kDebugMode) player.stream.error.listen((e) => debugPrint('mpv-error: $e'));
     if (kDebugMode) player.stream.log.listen((l) => debugPrint('mpv[${l.prefix}] ${l.level}: ${l.text.trimRight()}'));
     final np = player.platform;
     if (np is NativePlayer) {
@@ -151,7 +154,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     final videoController = VideoController(player,
         configuration: vo.isEmpty
             ? VideoControllerConfiguration(enableHardwareAcceleration: hw)
-            : const VideoControllerConfiguration(vo: vo, hwdec: 'mediacodec'));
+            : const VideoControllerConfiguration(vo: vo, hwdec: String.fromEnvironment('HAZEL_HWDEC', defaultValue: 'mediacodec')));
     // NOTE: [StreamController] without broadcast buffers events.
     final streamController = StreamController<VideoEvent>();
     final streamSubscriptions = <StreamSubscription>[];
