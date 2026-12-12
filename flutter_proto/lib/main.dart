@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'crash.dart';
+import 'desktop/mpv_backend.dart';
 import 'desktop/shell.dart';
 import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
@@ -30,6 +31,8 @@ Future<void> main() async {
   if (isDesktop) {
     await deskInit();
   } else {
+    // 手机也用 mpv（和桌面同一个后端）：MKV / HEVC / AV1 / DTS / 内嵌字幕都在本机解码
+    MediaKitVideoPlayer.registerWith();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
   await Store.i.load();

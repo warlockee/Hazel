@@ -194,7 +194,7 @@ class Api {
 
   /// 拿播放地址。**会让服务端预热转码**：只对要播 / 马上要播的片调，别批量调。
   Future<PlayInfo> play(int id, {int ep = 1}) async {
-    final d = await edge('GET', '/api/videos/$id/play?ep=$ep&page_texts=0', timeout: const Duration(seconds: 60));
+    final d = await edge('GET', '/api/videos/$id/play?ep=$ep&page_texts=0&raw=1', timeout: const Duration(seconds: 60));
     final url = '${(d['streams'] as Map?)?['main'] ?? d['video_url'] ?? ''}';
     if (url.isEmpty) throw ApiError('没有拿到播放地址');
     return PlayInfo(url, (d['duration'] as num?)?.toDouble() ?? 0);

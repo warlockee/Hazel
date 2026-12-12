@@ -224,6 +224,7 @@ function probe(file) {
 const DIRECT_EXT = new Set([".mp4", ".m4v", ".mov"]);
 /** 8 位 4:2:0 的 H.264 都能硬解：yuvj420p 只是「全范围色彩」的标记（手机 / 相机拍的常见），不需要转码 */
 const pixOk = (p) => !p || p === "yuv420p" || p === "yuvj420p";
+const RAW_MIME = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", mkv: "video/x-matroska", webm: "video/webm", avi: "video/x-msvideo", ts: "video/mp2t", m2ts: "video/mp2t", wmv: "video/x-ms-wmv", flv: "video/x-flv", mpg: "video/mpeg", mpeg: "video/mpeg" };
 function canDirectPlay(file, info) {
   return DIRECT_EXT.has(path.extname(file).toLowerCase()) && info.vcodec === "h264" &&
     pixOk(info.pixfmt) && (!info.acodec || info.acodec === "aac" || info.acodec === "mp3");
@@ -583,7 +584,8 @@ async function route(method, rawPath, body, base, ctx = {}) {
     const info = await probe(file).catch(() => null);
     if (!info) return fail("无法读取视频信息");
     let url;
-    if (canDirectPlay(file, info)) url = `${base}/media/file/${v.id}/${ep}${path.extname(file).toLowerCase()}`;
+    // raw=1：客户端自带 mpv，什么格式都能自己解码（1.7.0 起的各端）→ 一律给原文件，不转码
+    if (q.get("raw") === "1" || canDirectPlay(file, info)) url = `${base}/media/file/${v.id}/${ep}${path.extname(file).toLowerCase()}`;
     else { await ensureHls(v, ep); url = `${base}/media/hls/${v.id}/${ep}/index.m3u8`; }
     return ok({ id: v.id, ep_num: ep, duration: info.duration, title: v.title, video_url: url, streams: { main: url } });
   }
@@ -832,18 +834,12 @@ const server = http.createServer(async (req, res) => {
       const ext = path.extname(f).toLowerCase();
       return sendFile(req, res, f, ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg", { "Cache-Control": "public, max-age=86400" });
     }
-    if ((m = url.pathname.match(/^\/media\/file\/(\d+)\/(\d+)\.(mp4|m4v|mov)$/))) {
+    if ((m = url.pathname.match(/^\/media\/file\/(\d+)\/(\d+)\.(\w+)$/))) {
+      // 原文件直连：sendFile 支持 Range，客户端拖动进度条直接按字节取。扩展名必须和文件本身一致
       const v = LIBRARY.byId.get(+m[1]);
       const file = v?.files[+m[2] - 1];
-      if (!file) return void res.writeHead(404).end();
-      return sendFile(req, res, file, m[3] === "mov" ? "video/quicktime" : "video/mp4", { "Cache-Control": "no-store" });
-    }
-    if ((m = url.pathname.match(/^\/media\/file\/(\d+)\/(\d+)\.(mp4|m4v|mov)$/))) {
-      // 原文件直连：sendFile 支持 Range，客户端拖动进度条直接按字节取
-      const v = LIBRARY.byId.get(+m[1]);
-      const file = v?.files[+m[2] - 1];
-      if (!file) return void res.writeHead(404).end();
-      return sendFile(req, res, file, m[3] === "mov" ? "video/quicktime" : "video/mp4", { "Cache-Control": "no-store" });
+      if (!file || path.extname(file).toLowerCase() !== `.${m[3]}`) return void res.writeHead(404).end();
+      return sendFile(req, res, file, RAW_MIME[m[3]] || "application/octet-stream", { "Cache-Control": "no-store" });
     }
     if ((m = url.pathname.match(/^\/media\/hls\/(\d+)\/(\d+)\/(index\.m3u8|seg_\d+\.ts)$/))) {
       const file = path.join(CACHE_DIR, "hls", m[1], m[2], m[3]);
