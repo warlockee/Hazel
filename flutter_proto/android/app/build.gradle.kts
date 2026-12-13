@@ -78,6 +78,9 @@ tasks.named("preBuild") {
 // 要是留着，支持这些架构的设备会按它们来装，却找不到对应的 libflutter.so，一打开就闪退（1.4.0 的问题）
 if (project.findProperty("target-platform") == "android-arm64") {
     android.packaging.jniLibs.excludes += listOf("lib/armeabi-v7a/**", "lib/x86_64/**", "lib/x86/**")
+    // 上面那条管不到本工程自己 jniLibs 目录里的库（我们编的 libmpv.so），这些要靠 abiFilters 去掉
+    android.defaultConfig.ndk.abiFilters.clear()
+    android.defaultConfig.ndk.abiFilters += "arm64-v8a"
 }
 
 kotlin {
