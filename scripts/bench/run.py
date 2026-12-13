@@ -123,7 +123,7 @@ def one(job):
     line = next((l for l in r.stdout.splitlines() if l.startswith("RESULT ")), None)
     return json.loads(line[7:]) if line else {"error": ("播放器异常: " + (r.stdout + r.stderr)[-200:])}
 
-def needs_prep(f):   # 新版服务端不给原文件的（要封装 / 转码成 HLS）
+def needs_prep(f):   # 新版服务端不给原文件的（要换容器 / 转码，后台备成一个 MP4）
     return os.path.splitext(f)[1] in (".ts", ".avi", ".mpg", ".wmv") or f.startswith(("av1", "vp9", "mpeg4", "mpeg2", "wmv"))
 
 def wait_pregen():
@@ -131,7 +131,9 @@ def wait_pregen():
     quiet = 0
     time.sleep(30)
     while quiet < 20:
-        busy = sh("docker", "exec", srv_name("new-ready"), "pgrep", "ffmpeg", check=False).stdout.strip()
+        # 并行跑几路时（shards.sh）等所有路都备完：别人在转码时测出来的数会偏慢
+        names = [n for n in sh("docker", "ps", "--format", "{{.Names}}", check=False).stdout.split() if n.startswith("hazel-bench")]
+        busy = any(sh("docker", "exec", n, "pgrep", "-x", "ffmpeg", check=False).stdout.strip() for n in names)
         quiet = 0 if busy else quiet + 1
         time.sleep(1)
     log("备片完成")
@@ -143,7 +145,7 @@ def main():
     try:
         idmap = {}
         if "new-ready" in modes or "new-ready-precise" in modes:
-            start_server("new-ready", clean=False); idmap["new-ready"] = idmap["new-ready-precise"] = ids("new-ready"); wait_pregen()
+            start_server("new-ready", clean=False); ids("new-ready"); wait_pregen(); idmap["new-ready"] = idmap["new-ready-precise"] = ids("new-ready")   # 备完再取一次：备好的片子列表里才带播放地址
         for m in ("old-first", "new-first"):
             if m in modes: start_server(m, clean=True); idmap[m] = ids(m); stop_server(m)
         for net in A.nets.split(","):

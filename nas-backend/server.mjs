@@ -336,15 +336,14 @@ function odStop(key) {
 }
 
 /** 从第 from 段开始转码（会先停掉这部片子正在跑的那个任务） */
-function odStart(key, dir, file, total, from, bg = false) {
+function odStart(key, dir, file, total, from) {
   odStop(key);
-  const job = { key, dir, total, start: from, pos: from, want: from, proc: null, startedAt: Date.now(), lastReq: Date.now(), paused: false, done: false, killed: false, bg };
+  const job = { key, dir, total, start: from, pos: from, want: from, proc: null, startedAt: Date.now(), lastReq: Date.now(), paused: false, done: false, killed: false };
   const t = from * HLS_TIME;
   const p = spawn("ffmpeg", [
     "-y", "-v", "error", "-ss", String(t), "-i", file, "-map", "0:v:0", "-map", "0:a:0?", "-sn",
     // superfast + crf 24：跳转后第一段出得更快（实测比 veryfast 快约 30%，前三段约 3 秒 → 2 秒），体积只大一成多
-    // 后台提前备片（bg）不赶时间：画质好一点、体积小一点，只用一半的核，别抢别人的 CPU
-    "-c:v", "libx264", ...(bg ? ["-preset", "fast", "-crf", "22", "-threads", String(Math.max(1, os.cpus().length >> 1))] : ["-preset", "superfast", "-crf", "24"]), "-pix_fmt", "yuv420p", "-force_key_frames", `expr:gte(t,n_forced*${HLS_TIME})`,
+    "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-pix_fmt", "yuv420p", "-force_key_frames", `expr:gte(t,n_forced*${HLS_TIME})`,
     "-c:a", "aac", "-b:a", "160k", "-ac", "2",
     "-output_ts_offset", String(t),                        // 时间戳接着整部片子的时间轴走，各次转码出来的段能无缝拼接
     "-f", "hls", "-hls_time", String(HLS_TIME), "-hls_list_size", "0", "-hls_flags", "temp_file", "-start_number", String(from),
@@ -369,7 +368,6 @@ setInterval(() => {
     // 接上了以前已经转好的部分（接下来几段都早就有了）：不必重复劳动，停掉；后面缺的段等请求到了再转
     const old = (n) => { try { return fs.statSync(segFile(j.dir, n)).mtimeMs < j.startedAt; } catch { return false; } };
     if (j.pos > j.start && j.pos + 2 < j.total && old(j.pos + 1) && old(j.pos + 2)) { odStop(j.key); continue; }
-    if (j.bg) continue;   // 后台备片：一直转到头，不看播放位置
     if (Date.now() - j.lastReq > OD_IDLE_MS) { odStop(j.key); continue; }
     const ahead = j.pos - j.want;
     try {
@@ -490,76 +488,95 @@ async function dirSize(d) { let n = 0; for (const e of await fsp.readdir(d, { wi
 async function evict() {
   const root = path.join(CACHE_DIR, "hls");
   const eps = [];
-  for (const id of await fsp.readdir(root)) for (const ep of await fsp.readdir(path.join(root, id)).catch(() => [])) {
+  for (const id of await fsp.readdir(root).catch(() => [])) for (const ep of await fsp.readdir(path.join(root, id)).catch(() => [])) {
     const d = path.join(root, id, ep);
     const st = await fsp.stat(d).catch(() => null);
     if (st?.isDirectory()) eps.push({ d, key: `${id}/${ep}`, t: st.mtimeMs, size: await dirSize(d).catch(() => 0) });
+  }
+  const prepRoot = path.join(CACHE_DIR, "prep");
+  for (const id of await fsp.readdir(prepRoot).catch(() => [])) for (const f of await fsp.readdir(path.join(prepRoot, id)).catch(() => [])) {
+    const d = path.join(prepRoot, id, f), ep = parseInt(f);
+    const st = await fsp.stat(d).catch(() => null);
+    if (st?.isFile() && f.endsWith(".mp4")) eps.push({ d, key: `${id}/${ep}`, prep: !f.includes(".part."), busy: f.includes(".part."), t: st.mtimeMs, size: st.size });
   }
   let total = eps.reduce((s, e) => s + e.size, 0);
   hlsBytes = total;
   for (const e of eps.sort((a, b) => a.t - b.t)) {
     if (total <= CACHE_MAX_BYTES) break;
-    if (hlsJobs.has(e.key) || odJobs.has(e.key)) continue;
+    if (e.busy || (!e.prep && (hlsJobs.has(e.key) || odJobs.has(e.key)))) continue;
     await fsp.rm(e.d, { recursive: true, force: true });
+    if (e.prep) prepReady.delete(e.key);
     total -= e.size;
     console.log(`[cache] 淘汰 ${e.key}，剩余 ${(total / 1024 ** 3).toFixed(1)}GB`);
   }
 }
 
 /* ───────────── 提前备片 ─────────────
- * 不能直接给原文件的片子（老容器、手机硬解不了的编码），不等第一次有人点才现场转：服务器空闲时就把整部做成 HLS 放进缓存。
- * 有人在看片（任何不是后台任务的转码 / 封装）就让路；缓存快满（九成）就停，免得把刚备好的又淘汰掉。HAZEL_PREGEN=0 关闭。 */
-let hlsBytes = null;   // HLS 缓存占用，evict() 算出来的
+ * 不能直接给原文件的片子（老容器、手机硬解不了的编码），服务器空闲时就把整部备成一个 MP4 放进缓存（cache/prep）：
+ *   画面是 H.264 的只换容器（拷贝流，很快），其它编码转成 H.264，每 2 秒一个关键帧（跳转落点准、精确跳转也便宜）。
+ * 备好以后和片库里普通的 MP4 走同一条路（vfile：分片索引的虚拟文件，起播一次请求、跳转一次请求）。
+ * 还没备好时有人点播，照旧现场转成 HLS（上面那套）。有人在看片就暂停让路；缓存快满（九成）就停。HAZEL_PREGEN=0 关闭。 */
+let hlsBytes = null;   // 缓存占用（HLS + 备片），evict() 算出来的
 const PREGEN = envOf("PREGEN") !== "0";
+const PREP_GOP = 2;
+const PREP_ACOPY = new Set(["aac", "mp3", "ac3", "eac3"]);
 const pregenFailed = new Set();
-const userBusy = () => [...hlsJobs.values()].some((j) => !j.bg) || [...odJobs.values()].some((j) => !j.bg);
+const prepReady = new Map();   // "id/ep" -> 备好的文件
+let prepJob = null;            // 正在备的那一部 { key, proc, paused }
+const prepFile = (v, ep) => path.join(CACHE_DIR, "prep", String(v.id), `${ep}-${crypto.createHash("sha1").update(probeKey(v.files[ep - 1])).digest("hex").slice(0, 10)}.mp4`);
+/** 这一集备好了没有（原文件换过就不算）；返回文件路径或 null */
+function prepOf(v, ep) {
+  const key = `${v.id}/${ep}`, f = prepFile(v, ep);
+  if (prepReady.get(key) === f) return f;
+  if (fs.existsSync(f)) { prepReady.set(key, f); return f; }
+  return null;
+}
+const userBusy = () => hlsJobs.size > 0 || odJobs.size > 0;
 async function pregen(video) {
   let did = false;
   for (let ep = 1; ep <= video.files.length; ep++) {
     const file = video.files[ep - 1], key = `${video.id}/${ep}`;
     const info = cachedProbe(file);
-    if (!info || pregenFailed.has(key)) continue;
-    if (canRaw(file, info) || canDirectPlay(file, info)) {   // 给原文件的：提前把「索引挪到开头」备好
-      if (FASTSTART_EXT.has(path.extname(file).slice(1).toLowerCase())) await faststartPlan(file, probeKey(file), path.join(CACHE_DIR, "moov")).catch(() => { pregenFailed.add(key); });
+    if (!info || pregenFailed.has(key) || canRaw(file, info) || prepOf(video, ep)) continue;
+    const out = prepFile(video, ep), tmp = out.replace(/\.mp4$/, ".part.mp4");
+    const copyV = info.vcodec === "h264" && pixOk(info.pixfmt), copyA = !info.acodec || PREP_ACOPY.has(info.acodec);
+    await fsp.rm(path.dirname(out), { recursive: true, force: true });   // 原文件换过的旧备片、上次没做完的半成品
+    await fsp.mkdir(path.dirname(out), { recursive: true });
+    console.log(`[pregen] ${video.category}/${video.title}（${copyV ? "换容器" : "转码"}）`);
+    const t0 = Date.now();
+    const p = spawn("ffmpeg", [
+      "-y", "-v", "error", "-fflags", "+genpts", "-i", file, "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn",
+      ...(copyV ? ["-c:v", "copy"] : ["-c:v", "libx264", "-preset", "fast", "-crf", "22", "-threads", String(Math.max(1, os.cpus().length >> 1)), "-pix_fmt", "yuv420p", "-force_key_frames", `expr:gte(t,n_forced*${PREP_GOP})`]),
+      ...(copyA ? ["-c:a", "copy"] : ["-c:a", "aac", "-b:a", "160k", "-ac", "2"]),
+      "-f", "mp4", tmp,
+    ], { stdio: ["ignore", "ignore", "pipe"] });
+    const job = prepJob = { key, proc: p, paused: false };
+    let err = "";
+    p.stderr.on("data", (d) => { err = (err + d).slice(-1000); });
+    const code = await new Promise((res) => {
+      // 有人在看片就暂停（不丢进度），看完再接着做
+      const tick = setInterval(() => {
+        try {
+          if (userBusy() && !job.paused) { p.kill("SIGSTOP"); job.paused = true; }
+          else if (!userBusy() && job.paused) { p.kill("SIGCONT"); job.paused = false; }
+        } catch {}
+      }, 1000);
+      p.on("error", () => { clearInterval(tick); res(-1); });
+      p.on("close", (c) => { clearInterval(tick); res(c); });
+    });
+    prepJob = null;
+    did = true;
+    if (code !== 0 || !fs.existsSync(tmp)) {
+      pregenFailed.add(key);
+      console.error(`[pregen] ${key} 失败: ${err.trim().split("\n").pop()}`);
+      await fsp.rm(tmp, { force: true });
       continue;
     }
-    const dir = path.join(CACHE_DIR, "hls", String(video.id), String(ep));
-    const m3u8 = path.join(dir, "index.m3u8");
-    if (info.vcodec === "h264" && pixOk(info.pixfmt)) {   // 只要重新封装
-      if (isComplete(m3u8) || hlsJobs.has(key)) continue;
-      console.log(`[pregen] ${video.category}/${video.title}（封装）`);
-      const p = ensureHls(video, ep);
-      await sleep(0);
-      const job = hlsJobs.get(key);
-      if (job) job.bg = true;
-      try { await p; await job?.promise; } catch (e) { pregenFailed.add(key); console.error(`[pregen] ${key} 失败: ${e.message}`); }
-      did = true;
-      continue;
-    }
-    // 要转码：按需转码的目录里缺哪段补哪段
-    if (odJobs.has(key)) continue;   // 有人正在看这部，别抢
-    if (!readMark(dir) && isComplete(m3u8)) continue;   // 旧方式整部转好的
-    if (!readMark(dir)) {
-      fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
-      const dur = info.dur || info.duration;
-      if (!dur) { pregenFailed.add(key); continue; }
-      writeVodPlaylist(dir, dur);
-    }
-    const total = readMark(dir).total;
-    let logged = false;
-    for (;;) {
-      let n = 0;
-      while (n < total && fs.existsSync(segFile(dir, n))) n++;
-      if (n >= total) break;
-      if (userBusy() || odJobs.has(key)) return did;
-      if (!logged) { console.log(`[pregen] ${video.category}/${video.title}（转码，从第 ${n} / ${total} 段）`); logged = true; }
-      did = true;
-      const job = odStart(key, dir, file, total, n, true);
-      while (!job.done && odJobs.get(key) === job && !userBusy()) await sleep(1000);
-      if (odJobs.get(key) === job && !job.done) { odStop(key); return did; }   // 有人开始看片：让路，下一轮接着补
-      if (odJobs.get(key) !== job && !job.done) return did;                    // 被这部片自己的点播顶掉了
-      if (!fs.existsSync(segFile(dir, n))) { pregenFailed.add(key); console.error(`[pregen] ${key} 第 ${n} 段转不出来，跳过这部`); break; }
-    }
+    await fsp.rename(tmp, out);
+    prepReady.set(key, out);
+    console.log(`[pregen] ${key} 备好了，用时 ${Math.round((Date.now() - t0) / 1000)} 秒`);
+    // 以前现场转出来的 HLS 用不着了
+    if (!hlsJobs.has(key) && !odJobs.has(key)) await fsp.rm(path.join(CACHE_DIR, "hls", String(video.id), String(ep)), { recursive: true, force: true });
   }
   return did;
 }
@@ -614,6 +631,8 @@ const durText = (s) => (s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart
 
 /** 自带 mpv 的客户端播这一集用的地址（相对路径）。MP4 / MOV 走 vfile（分片索引的虚拟文件），其它带索引的容器给原文件 */
 const playPath = (v, ep) => { const ext = path.extname(v.files[ep - 1]).toLowerCase(); return `/media/${FASTSTART_EXT.has(ext.slice(1)) ? "vfile" : "file"}/${v.id}/${ep}${ext}`; };
+/** 备好的那份（见「提前备片」）：文件名里带着原文件的指纹，原文件换了地址就变，播放器不会把两份字节混在一起 */
+const prepPath = (v, ep) => `/media/pfile/${v.id}/${path.basename(prepOf(v, ep))}`;
 function card(v, base) {
   const info = cachedProbe(v.files[0]);
   return {
@@ -622,7 +641,7 @@ function card(v, base) {
     collect_count: 0, comment_count: 0, is_finished: true, is_original: 0,
     created_at: new Date(v.mtime).toISOString(), new_at: Math.floor(v.mtime / 1000), author: { ...AUTHOR, name: v.category },
     // 能直接给文件的片子，列表里就带上播放地址（相对路径，客户端自己接上 /k/<会话>）：点播时不用再来问一次，省一个来回
-    ...(info && canRaw(v.files[0], info) && { play_path: playPath(v, 1), play_duration: info.duration }),
+    ...(info && (canRaw(v.files[0], info) ? { play_path: playPath(v, 1), play_duration: info.duration } : prepOf(v, 1) && { play_path: prepPath(v, 1), play_duration: info.duration })),
   };
 }
 function paged(items, q, base) {
@@ -675,6 +694,7 @@ async function route(method, rawPath, body, base, ctx = {}) {
     // 手机硬解不了的编码（mpeg4、mpeg2、av1…）也不给。它们走 HLS（H.264 直接拷贝，其它转成 H.264），而且空闲时就提前备好（pregen）。
     const ext = path.extname(file).toLowerCase();
     if ((q.get("raw") === "1" && canRaw(file, info)) || canDirectPlay(file, info)) url = q.get("raw") === "1" ? base + playPath(v, ep) : `${base}/media/file/${v.id}/${ep}${ext}`;
+    else if (q.get("raw") === "1" && prepOf(v, ep)) url = base + prepPath(v, ep);
     else { await ensureHls(v, ep); url = `${base}/media/hls/${v.id}/${ep}/index.m3u8`; }
     return ok({ id: v.id, ep_num: ep, duration: info.duration, title: v.title, video_url: url, streams: { main: url } });
   }
@@ -922,6 +942,16 @@ const server = http.createServer(async (req, res) => {
       const f = await coverPath(v);
       const ext = path.extname(f).toLowerCase();
       return sendFile(req, res, f, ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg", { "Cache-Control": "public, max-age=86400" });
+    }
+    if ((m = url.pathname.match(/^\/media\/pfile\/(\d+)\/(\d+)-[0-9a-f]+\.mp4$/))) {
+      // 备好的那份：和普通 MP4 一样拼成分片索引的虚拟文件
+      const v = LIBRARY.byId.get(+m[1]);
+      const file = v && +m[2] >= 1 && +m[2] <= v.files.length ? prepOf(v, +m[2]) : null;
+      if (!file || path.basename(file) !== path.basename(url.pathname)) return void res.writeHead(404).end();
+      fsp.utimes(file, new Date(), new Date()).catch(() => {});
+      const vplan = await vfragPlan(file, `prep:${file}`).catch(() => null);
+      if (vplan) return sendVfrag(req, res, vplan, "video/mp4", { "Cache-Control": "no-store" });
+      return sendFile(req, res, file, "video/mp4", { "Cache-Control": "no-store" });
     }
     if ((m = url.pathname.match(/^\/media\/(v?)file\/(\d+)\/(\d+)\.(\w+)$/))) {
       const vfile = m[1] === "v"; m = m.slice(1);
