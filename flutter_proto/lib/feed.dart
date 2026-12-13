@@ -68,7 +68,7 @@ class Slot extends ChangeNotifier {
 
   void _save(double t, double dur) {
     final u = film.localUri;
-    u != null ? Store.i.saveLocal(u, t, dur) : Store.i.addHistory(film.id, ep, t, dur);
+    u != null ? Store.i.saveLocal(u, film.title, t, dur) : Store.i.addHistory(film.id, ep, t, dur);
   }
 
   Future<void> _start() async {
@@ -103,7 +103,7 @@ class Slot extends ChangeNotifier {
       await c.setVolume(Store.i.playVolume);
       // 续播：显式指定的起点优先，否则看观看历史（快看完的——剩不到 10%，至少 5 秒、至多 1 分钟——从头放）
       final h = Store.i.histOf(film.id);
-      final t = _resumeAt ?? startTime ?? (local != null ? Store.i.localPos[local] ?? 0 : h != null && h.ep == ep ? h.t : 0);
+      final t = _resumeAt ?? startTime ?? (local != null ? Store.i.localAt(local) : h != null && h.ep == ep ? h.t : 0);
       final tail = duration > 0 ? math.max(5.0, math.min(duration * 0.1, 60.0)) : 0.0;
       final from = t > 1 && (duration <= 0 || t < duration - tail) ? t : 0.0;
       if (from > 0) await c.seekTo(Duration(milliseconds: (from * 1000).round()));

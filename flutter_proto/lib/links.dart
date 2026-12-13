@@ -21,7 +21,7 @@ class Links {
     // uriLinkStream 也会送出冷启动时的那条链接
     // 要原样的字符串：Windows 送来的 file:C:\… 不是合法的 URI
     _sub ??= AppLinks().stringLinkStream.listen(handle, onError: (_) {});
-    // macOS 上 app_links 不转交文件，走自己的原生通道
+    // macOS 上 app_links 不转交文件、安卓上不转交「分享」，走自己的原生通道
     Native.listenOpenFiles(handle);
   }
 

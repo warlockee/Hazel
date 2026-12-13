@@ -25,6 +25,12 @@ class Hist {
   }
 }
 
+class LocalHist {
+  LocalHist(this.uri, this.title, this.t, this.dur);
+  final String uri, title;
+  final double t, dur;
+}
+
 /// 字幕显示：关 / 中文 / 原文 / 双语
 enum SubMode { off, zh, orig, both }
 
@@ -49,8 +55,8 @@ class Store extends ChangeNotifier {
   List<Hist> history = [];
   List<String> searchHist = [];
   List<Film> queue = [];
-  /// 直接打开的文件 / 网址看到哪了（地址 → 秒），最多记 50 个
-  Map<String, double> localPos = {};
+  /// 直接打开过的文件 / 网址（最近的在前，最多 50 个）：名字、看到哪了
+  List<LocalHist> locals = [];
 
   // 设置
   bool muted = true;
@@ -96,7 +102,7 @@ class Store extends ChangeNotifier {
       for (final q in (j['queue'] as List? ?? const []))
         if (q is Map && q['id'] is num) _queueItem(q)
     ];
-    localPos = {for (final e in (j['localPos'] as Map? ?? const {}).entries) if (e.value is num) '${e.key}': (e.value as num).toDouble()};
+    locals = [for (final l in (j['locals'] as List? ?? const [])) if (l is Map && l['u'] is String) LocalHist('${l['u']}', '${l['n'] ?? ''}', (l['t'] as num?)?.toDouble() ?? 0, (l['d'] as num?)?.toDouble() ?? 0)];
     muted = j['muted'] != false;
     volume = ((j['volume'] as num?)?.toDouble() ?? 0.7).clamp(0.0, 1.0);
     muteOnStartup = j['muteOnStartup'] != false;
@@ -128,7 +134,7 @@ class Store extends ChangeNotifier {
         'history': [for (final h in history) h.toJson()],
         'searchHist': searchHist,
         'queue': [for (final q in queue) q.toJson()],
-        'localPos': localPos,
+        'locals': [for (final l in locals) {'u': l.uri, 'n': l.title, 't': l.t, 'd': l.dur}],
         'muted': muted,
         'volume': volume,
         'muteOnStartup': muteOnStartup,
@@ -190,13 +196,14 @@ class Store extends ChangeNotifier {
     changed();
   }
 
+  double localAt(String uri) => locals.where((l) => l.uri == uri).firstOrNull?.t ?? 0;
+
   /// 直接打开的文件：记住位置；快看完了就忘掉（下次从头放）
-  void saveLocal(String uri, double t, double dur) {
-    localPos.remove(uri);
-    if (t > 5 && (dur <= 0 || t < dur - math.max(5.0, math.min(dur * 0.1, 60.0)))) localPos[uri] = t;
-    while (localPos.length > 50) {
-      localPos.remove(localPos.keys.first);
-    }
+  void saveLocal(String uri, String title, double t, double dur) {
+    locals.removeWhere((l) => l.uri == uri);
+    final keep = t > 5 && (dur <= 0 || t < dur - math.max(5.0, math.min(dur * 0.1, 60.0)));
+    locals.insert(0, LocalHist(uri, title, keep ? t : 0, dur));
+    if (locals.length > 50) locals = locals.sublist(0, 50);
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 400), () => _p.setString('state_v1', jsonEncode(_toJson())));
   }

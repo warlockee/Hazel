@@ -1,6 +1,12 @@
 package com.aimesh.player
 
+import android.Manifest
 import android.app.ActivityManager
+import android.content.ContentUris
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.provider.MediaStore
+import android.util.Size
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.content.Intent
@@ -25,14 +31,33 @@ import java.io.File
  * - 崩溃上报：系统记录的退出原因（ApplicationExitInfo）+ Java 层崩溃堆栈 + 设备信息；SharedPreferences 名字沿用旧版，
  *   从 1.3.x 覆盖升级后不会把已经报过的记录再报一遍
  * - 横竖屏、震动
+ * - 本机视频：列出系统媒体库里的视频和缩略图（lib/local.dart）
  * - 直接播本机文件：content:// 地址的文件名、系统文件选择器（lib/openfile.dart）
  */
 private const val PICK_VIDEO = 4101
+private const val ASK_VIDEO = 4102
 
 class MainActivity : FlutterActivity() {
     private val diagPrefs get() = getSharedPreferences("hazel_diag", Context.MODE_PRIVATE)
     private var channel: MethodChannel? = null
     private var pickResult: MethodChannel.Result? = null
+
+    /** 别的应用「分享」过来的视频（app_links 只管「打开」）：冷启动时先攒着，Dart 准备好后用 takeOpened 取走，之后来的直接推 */
+    private val sharedPending = mutableListOf<String>()
+    private var dartReady = false
+    private fun takeShared(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        @Suppress("DEPRECATION")
+        val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) ?: return
+        // 这条已经收下了：系统重建界面时别再播一遍
+        intent.action = Intent.ACTION_MAIN
+        if (dartReady) channel?.invokeMethod("openFile", uri.toString()) else sharedPending.add(uri.toString())
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeShared(intent)
+    }
 
     /**
      * 手机实际拿成横的还是竖的（界面本身锁定方向，所以要自己看传感器）。只在变化时通知 Dart，带回差，
@@ -81,6 +106,7 @@ class MainActivity : FlutterActivity() {
             previous?.uncaughtException(thread, error)
         }
         super.onCreate(savedInstanceState)
+        takeShared(intent)
     }
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
@@ -138,6 +164,36 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(true)
                     }
+                    "localVideos" -> {
+                        if (hasVideoPermission()) { queryVideos(result); return@setMethodCallHandler }
+                        if (call.argument<Boolean>("ask") != true) { result.success(null); return@setMethodCallHandler }
+                        videosResult?.success(null)
+                        videosResult = result
+                        requestPermissions(arrayOf(videoPermission), ASK_VIDEO)
+                    }
+                    "videoThumb" -> {
+                        val id = (call.argument<Number>("id") ?: 0).toLong()
+                        Thread {
+                            var bytes: ByteArray? = null
+                            try {
+                                val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+                                @Suppress("DEPRECATION")
+                                val bmp = if (Build.VERSION.SDK_INT >= 29) contentResolver.loadThumbnail(uri, Size(396, 222), null)
+                                    else MediaStore.Video.Thumbnails.getThumbnail(contentResolver, id, MediaStore.Video.Thumbnails.MINI_KIND, null)
+                                if (bmp != null) {
+                                    val out = java.io.ByteArrayOutputStream()
+                                    bmp.compress(Bitmap.CompressFormat.JPEG, 80, out)
+                                    bytes = out.toByteArray()
+                                }
+                            } catch (_: Throwable) { }
+                            runOnUiThread { result.success(bytes) }
+                        }.start()
+                    }
+                    "takeOpened" -> {
+                        dartReady = true
+                        result.success(sharedPending.toList())
+                        sharedPending.clear()
+                    }
                     "displayName" -> {
                         var name: String? = null
                         val uri = Uri.parse(call.argument<String>("uri")!!)
@@ -182,6 +238,40 @@ class MainActivity : FlutterActivity() {
         if (uri != null) try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
         pickResult?.success(uri?.toString())
         pickResult = null
+    }
+
+    private val videoPermission get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+    private fun hasVideoPermission() = checkSelfPermission(videoPermission) == PackageManager.PERMISSION_GRANTED
+    private var videosResult: MethodChannel.Result? = null
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != ASK_VIDEO) return
+        val r = videosResult ?: return
+        videosResult = null
+        if (hasVideoPermission()) queryVideos(r) else r.success(null)
+    }
+
+    /** 系统媒体库里的全部视频，新的在前 */
+    private fun queryVideos(result: MethodChannel.Result) {
+        Thread {
+            val list = mutableListOf<Map<String, Any?>>()
+            try {
+                val cols = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DURATION,
+                    MediaStore.Video.Media.SIZE, MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
+                contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, null, null, MediaStore.Video.Media.DATE_MODIFIED + " DESC")?.use { c ->
+                    while (c.moveToNext()) {
+                        val id = c.getLong(0)
+                        list.add(mapOf(
+                            "id" to id,
+                            "uri" to ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id).toString(),
+                            "name" to (c.getString(1) ?: ""), "duration" to c.getLong(2), "size" to c.getLong(3), "folder" to (c.getString(4) ?: ""),
+                        ))
+                    }
+                }
+            } catch (_: Throwable) { }
+            runOnUiThread { result.success(list) }
+        }.start()
     }
 
     private fun updateDir() = File(cacheDir, "updates").apply { mkdirs() }

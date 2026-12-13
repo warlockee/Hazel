@@ -14,7 +14,7 @@ import 'desktop/theme.dart';
 import 'desktop/update.dart';
 import 'feed.dart';
 import 'native.dart';
-import 'openfile.dart';
+import 'local.dart';
 import 'store.dart';
 import 'ui.dart';
 import 'update.dart';
@@ -103,10 +103,10 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ListTile(
               leading: const Icon(Icons.folder_open_rounded),
-              title: const Text('打开文件或网址'),
-              subtitle: const Text('直接播本机的视频，不经服务器'),
+              title: const Text('本机视频'),
+              subtitle: const Text('直接播这台设备上的视频，不经服务器'),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => OpenFile.prompt(context),
+              onTap: () => pushPage(const LocalHome()),
             ),
             const SizedBox(height: 8),
             Row(children: [

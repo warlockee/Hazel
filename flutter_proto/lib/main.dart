@@ -21,7 +21,7 @@ import 'links.dart';
 import 'logo.dart';
 import 'native.dart';
 import 'netproxy.dart';
-import 'openfile.dart';
+import 'local.dart';
 import 'profile.dart';
 import 'search.dart';
 import 'store.dart';
@@ -77,21 +77,64 @@ class Gate extends StatelessWidget {
                 body: Column(
                   children: const [
                     DeskTitleBar(),
-                    Expanded(child: LoginPage()),
+                    Expanded(child: Landing()),
                   ],
                 ),
               )
             : DeskShell(key: ValueKey(api.token), api: api);
       }
-      return api == null ? const LoginPage() : Shell(key: ValueKey(api.token), api: api);
+      return api == null ? const Landing() : Shell(key: ValueKey(api.token), api: api);
     },
   );
+}
+
+/* ───────────── 没连服务器时的首屏：本机视频为先，「连接服务器」是次要入口 ───────────── */
+
+class Landing extends StatefulWidget {
+  const Landing({super.key});
+  @override
+  State<Landing> createState() => _LandingState();
+}
+
+class _LandingState extends State<Landing> {
+  bool connect = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Store.i.addListener(_onStore);
+  }
+
+  @override
+  void dispose() {
+    Store.i.removeListener(_onStore);
+    super.dispose();
+  }
+
+  void _onStore() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 点了邀请链接、或者连接码失效被退回来：直接到输码页
+    final st = Store.i;
+    if (connect || st.pendingInvite != null || st.gateNotice != null) {
+      return LoginPage(onBack: () {
+        st.gateNotice = null;
+        setState(() => connect = false);
+      });
+    }
+    return LocalHome(onConnect: () => setState(() => connect = true));
+  }
 }
 
 /* ───────────── 输入连接码 ───────────── */
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.onBack});
+  /// 回到本机视频
+  final VoidCallback? onBack;
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
@@ -220,7 +263,10 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope(
+    canPop: widget.onBack == null,
+    onPopInvokedWithResult: (did, _) => did ? null : widget.onBack?.call(),
+    child: Scaffold(
     body: SafeArea(
       child: Center(
         child: SingleChildScrollView(
@@ -285,12 +331,13 @@ class _LoginPageState extends State<LoginPage> {
                   child: Text(busy ? '连接中…' : '连接'),
                 ),
                 const SizedBox(height: 8),
-                TextButton(onPressed: () => OpenFile.prompt(context), child: const Text('不连服务器，直接打开本机的视频')),
+                if (widget.onBack != null) TextButton(onPressed: widget.onBack, child: const Text('先不连，看本机的视频')),
               ],
             ),
           ),
         ),
       ),
+    ),
     ),
   );
 }
@@ -305,7 +352,9 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  int tab = 0;
+  /// 打开 App 先看到的页：本机视频（3）。冒烟测试要片库自己播起来，从片库（0）开始
+  static final int _start = smoke ? 0 : 3;
+  int tab = _start;
   final home = HomeController();
   final searchFocus = FocusNode();
   DateTime? _backAt;
@@ -366,8 +415,8 @@ class _ShellState extends State<Shell> {
         if (backJustConsumed) return;
         // 返回键：先回首页；在首页再按一次（3.5 秒内）退出
         if (tab == 1 && (searchBack?.call() ?? false)) return;
-        if (tab != 0) {
-          setState(() => tab = 0);
+        if (tab != _start) {
+          setState(() => tab = _start);
           return;
         }
         final now = DateTime.now();
@@ -394,6 +443,7 @@ class _ShellState extends State<Shell> {
                     HomePage(api: widget.api, active: tab == 0 && depth == 0, bottomInset: barH, onSearch: _goSearch, controller: home),
                     SearchPage(api: widget.api, focus: searchFocus),
                     ProfilePage(api: widget.api, onSignOut: _signOut),
+                    const LocalHome(embedded: true, bottomInset: barH),
                   ],
                 ),
               ),
@@ -425,10 +475,12 @@ class _TabBar extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final bg = overVideo ? Colors.black.withValues(alpha: 0.35) : cs.surfaceContainer;
     final fg = overVideo ? Colors.white : cs.onSurface;
+    // (页面序号, 图标…)：「本机」排在最前面，也是打开 App 时先看到的那页
     const items = [
-      (Icons.play_circle_outline_rounded, Icons.play_circle_rounded, '首页'),
-      (Icons.search_rounded, Icons.search_rounded, '搜索'),
-      (Icons.person_outline_rounded, Icons.person_rounded, '我的'),
+      (3, Icons.smartphone_rounded, Icons.smartphone_rounded, '本机'),
+      (0, Icons.play_circle_outline_rounded, Icons.play_circle_rounded, '片库'),
+      (1, Icons.search_rounded, Icons.search_rounded, '搜索'),
+      (2, Icons.person_outline_rounded, Icons.person_rounded, '我的'),
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -441,17 +493,17 @@ class _TabBar extends StatelessWidget {
           height: height,
           child: Row(
             children: [
-              for (var i = 0; i < items.length; i++)
+              for (final (i, off, on, label) in items)
                 Expanded(
                   child: InkWell(
                     onTap: () => onTab(i),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(tab == i ? items[i].$2 : items[i].$1, color: tab == i ? fg : fg.withValues(alpha: 0.6)),
+                        Icon(tab == i ? on : off, color: tab == i ? fg : fg.withValues(alpha: 0.6)),
                         const SizedBox(height: 2),
                         Text(
-                          items[i].$3,
+                          label,
                           style: TextStyle(
                             fontSize: 11,
                             color: tab == i ? fg : fg.withValues(alpha: 0.6),

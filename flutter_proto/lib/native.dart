@@ -3,6 +3,7 @@
 // macOS 只有「打开方式」送来的文件，见 macos/Runner/AppDelegate.swift）。
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -29,10 +30,10 @@ class Native {
     });
   }
 
-  /// macOS：访达里「用 Hazel 打开」送来的文件（file:// 地址）。先取走启动时攒下的，之后来的随到随送
+  /// macOS：访达里「用 Hazel 打开」送来的文件（file:// 地址）；安卓：别的应用「分享」过来的视频（content:// 地址）。先取走启动时攒下的，之后来的随到随送
   static void Function(String uri)? onOpenFile;
   static Future<void> listenOpenFiles(void Function(String uri) f) async {
-    if (!Platform.isMacOS) return;
+    if (!Platform.isMacOS && !Platform.isAndroid) return;
     onOpenFile = f;
     _listen();
     try {
@@ -58,6 +59,26 @@ class Native {
   static Future<String?> displayName(String uri) async {
     try {
       return await _ch.invokeMethod<String>('displayName', {'uri': uri});
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 安卓：系统媒体库里的全部视频（新的在前）：{id, uri, name, duration 毫秒, size, folder}。
+  /// 没有「读取视频」权限时 ask=true 会弹系统的授权框；用户不给就返回 null
+  static Future<List<Map>?> localVideos({bool ask = true}) async {
+    try {
+      final r = await _ch.invokeMethod<List>('localVideos', {'ask': ask});
+      return r == null ? null : [for (final v in r) v as Map];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 安卓：媒体库里某个视频的缩略图（JPEG）
+  static Future<Uint8List?> videoThumb(int id) async {
+    try {
+      return await _ch.invokeMethod<Uint8List>('videoThumb', {'id': id});
     } catch (_) {
       return null;
     }
