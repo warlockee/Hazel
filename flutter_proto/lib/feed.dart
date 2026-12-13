@@ -712,7 +712,8 @@ class _Overlay extends StatefulWidget {
 }
 
 class _OverlayState extends State<_Overlay> {
-  static const seekStep = 10.0;
+  /// 双击（及连点）一次跳 10 秒，左右滑一次跳 5 秒
+  static const seekStep = 10.0, swipeStep = 5.0;
   Subs? subs;
   String? flash;
   Timer? flashTimer;
@@ -910,7 +911,7 @@ class _OverlayState extends State<_Overlay> {
             })
             ..onEnd = (_) {
               // 往右滑快进、往左滑快退；放大时单指是拖动画面，不快进
-              if (feed.zoom <= 1.01 && !feed._pinching && _hdx.abs() > 48) seekBy(_hdx > 0 ? seekStep : -seekStep);
+              if (feed.zoom <= 1.01 && !feed._pinching && _hdx.abs() > 48) seekBy(_hdx > 0 ? swipeStep : -swipeStep);
             },
         ),
       };
