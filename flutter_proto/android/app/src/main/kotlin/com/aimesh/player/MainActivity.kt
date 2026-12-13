@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.OrientationEventListener
 import androidx.core.content.FileProvider
@@ -24,10 +25,14 @@ import java.io.File
  * - 崩溃上报：系统记录的退出原因（ApplicationExitInfo）+ Java 层崩溃堆栈 + 设备信息；SharedPreferences 名字沿用旧版，
  *   从 1.3.x 覆盖升级后不会把已经报过的记录再报一遍
  * - 横竖屏、震动
+ * - 直接播本机文件：content:// 地址的文件名、系统文件选择器（lib/openfile.dart）
  */
+private const val PICK_VIDEO = 4101
+
 class MainActivity : FlutterActivity() {
     private val diagPrefs get() = getSharedPreferences("hazel_diag", Context.MODE_PRIVATE)
     private var channel: MethodChannel? = null
+    private var pickResult: MethodChannel.Result? = null
 
     /**
      * 手机实际拿成横的还是竖的（界面本身锁定方向，所以要自己看传感器）。只在变化时通知 Dart，带回差，
@@ -133,6 +138,26 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(true)
                     }
+                    "displayName" -> {
+                        var name: String? = null
+                        val uri = Uri.parse(call.argument<String>("uri")!!)
+                        try {
+                            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                                if (c.moveToFirst()) name = c.getString(0)
+                            }
+                        } catch (_: Exception) { }
+                        result.success(name ?: uri.lastPathSegment)
+                    }
+                    "pickVideo" -> {
+                        pickResult?.success(null)
+                        pickResult = result
+                        // 有的文件管理器把 mkv / ts 报成 octet-stream，所以也放行
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "application/x-matroska", "application/octet-stream"))
+                        }, PICK_VIDEO)
+                    }
                     "vibrate" -> {
                         @Suppress("DEPRECATION")
                         val v = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator?
@@ -147,6 +172,16 @@ class MainActivity : FlutterActivity() {
                 result.error("native", e.toString(), null)
             }
         }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != PICK_VIDEO) return super.onActivityResult(requestCode, resultCode, data)
+        val uri = if (resultCode == RESULT_OK) data?.data else null
+        // 留住读权限：下次从「看到哪了」接着放时还能打开
+        if (uri != null) try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+        pickResult?.success(uri?.toString())
+        pickResult = null
     }
 
     private fun updateDir() = File(cacheDir, "updates").apply { mkdirs() }

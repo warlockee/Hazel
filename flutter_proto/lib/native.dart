@@ -39,6 +39,18 @@ class Native {
     };
   }
 
+  /// 安卓：content:// 地址对应的文件名
+  static Future<String?> displayName(String uri) async {
+    try {
+      return await _ch.invokeMethod<String>('displayName', {'uri': uri});
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 安卓：系统文件选择器里挑一个视频，返回 content:// 地址；取消了是 null
+  static Future<String?> pickVideo() => _ch.invokeMethod<String>('pickVideo');
+
   static Future<void> install(String path) => _ch.invokeMethod('install', {'path': path});
   static Future<void> openInstallSettings() => _ch.invokeMethod('openInstallSettings');
 

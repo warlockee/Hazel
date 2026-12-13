@@ -23,6 +23,7 @@ DisableProgramGroupPage=yes
 DisableReadyPage=yes
 DisableWelcomePage=yes
 PrivilegesRequired=lowest
+ChangesAssociations=yes
 OutputBaseFilename=Hazel-{#AppVersion}-setup
 Compression=lzma2/max
 SolidCompression=yes
@@ -61,6 +62,73 @@ Root: HKCU; Subkey: "Software\Classes\hazel"; ValueType: string; ValueName: ""; 
 Root: HKCU; Subkey: "Software\Classes\hazel"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\hazel\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\Hazel.exe,0"
 Root: HKCU; Subkey: "Software\Classes\hazel\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Hazel.exe"" ""%1"""
+; 用 Hazel 打开视频文件：登记成这些扩展名的「打开方式」之一，并出现在 设置 → 应用 → 默认应用 里（Windows 不许程序自己抢默认，得用户选）。
+; 命令行给的是 file:<路径>：带了协议头，app_links 才会把它交给 Dart，已经开着时也才会转给那个窗口（lib/openfile.dart 处理）。扩展名列表和 openfile.dart 的 videoExts 一致
+Root: HKCU; Subkey: "Software\Classes\Hazel.Video"; ValueType: string; ValueName: ""; ValueData: "视频文件"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Hazel.Video\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\Hazel.exe,0"
+Root: HKCU; Subkey: "Software\Classes\Hazel.Video\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Hazel.exe"" ""file:%1"""
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Hazel 榛子"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Hazel.exe"" ""file:%1"""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Hazel 榛子"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Hazel\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "私人片库播放器，也能直接播本机的视频"
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Hazel"; ValueData: "Software\Hazel\Capabilities"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.mkv\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".mkv"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mkv"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.mp4\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".mp4"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mp4"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.m4v\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".m4v"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m4v"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.mov\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".mov"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mov"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.avi\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".avi"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".avi"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.wmv\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".wmv"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wmv"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.flv\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".flv"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".flv"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.webm\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".webm"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webm"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.ts\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".ts"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ts"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.m2ts\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".m2ts"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m2ts"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.mts\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".mts"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mts"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.mpg\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".mpg"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mpg"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.mpeg\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".mpeg"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mpeg"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.vob\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".vob"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".vob"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.3gp\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".3gp"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".3gp"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.rmvb\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".rmvb"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".rmvb"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.rm\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".rm"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".rm"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.asf\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".asf"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".asf"; ValueData: "Hazel.Video"
+Root: HKCU; Subkey: "Software\Classes\.ogv\OpenWithProgids"; ValueType: string; ValueName: "Hazel.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Hazel.exe\SupportedTypes"; ValueType: string; ValueName: ".ogv"; ValueData: ""
+Root: HKCU; Subkey: "Software\Hazel\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ogv"; ValueData: "Hazel.Video"
 
 [Run]
 Filename: "{app}\Hazel.exe"; Description: "{cm:LaunchProgram,Hazel}"; Flags: nowait postinstall

@@ -20,7 +20,10 @@ class ApiError implements Exception {
 }
 
 class Film {
-  Film({required this.id, required this.title, this.cover = '', this.duration = '', this.tags = const [], this.description = '', this.score, this.playPath, this.playDuration = 0});
+  Film({required this.id, required this.title, this.cover = '', this.duration = '', this.tags = const [], this.description = '', this.score, this.playPath, this.playDuration = 0, this.localUri});
+
+  /// 不经服务端、直接播的文件或网址（从系统的「打开方式」、「打开文件」进来的）：没有收藏 / 待播 / 详情 / 服务端字幕
+  Film.local(String uri, String title) : this(id: -1 - (uri.hashCode & 0x3fffffff), title: title, localUri: uri);
   final int id;
   final String title, cover, duration, description;
   final List<String> tags;
@@ -28,6 +31,8 @@ class Film {
 
   /// 服务端在列表里直接给的播放地址（相对路径，只有能直接给文件的片子才有）：点播时不用再问一次
   final String? playPath;
+  final String? localUri;
+  bool get local => localUri != null;
   final double playDuration;
 
   /// 分类 = 顶层文件夹，服务端放在 author.name；没有就用第一个标签

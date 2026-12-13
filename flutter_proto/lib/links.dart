@@ -1,5 +1,6 @@
 // 深度链接：点邀请页的「在 App 里打开」（hazel://connect?s=…&c=…）把 App 唤起来，直接连那台服务器。
 // 安卓 / iOS / macOS 由系统转交；Windows 由安装程序在注册表登记协议，已开着时 main.cpp 把链接转给那个窗口。
+// 同一条路也送来「用 Hazel 打开」的视频文件 / 网址（见 openfile.dart）。
 import 'dart:async';
 import 'dart:io';
 
@@ -7,21 +8,24 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
 import 'invite.dart';
+import 'openfile.dart';
 import 'store.dart';
 import 'ui.dart';
 
 class Links {
-  static StreamSubscription<Uri>? _sub;
+  static StreamSubscription<String>? _sub;
 
   static void init() {
     if (!(Platform.isAndroid || Platform.isIOS || Platform.isMacOS || Platform.isWindows)) return;
     // uriLinkStream 也会送出冷启动时的那条链接
-    _sub ??= AppLinks().uriLinkStream.listen((u) => handle(u.toString()), onError: (_) {});
+    // 要原样的字符串：Windows 送来的 file:C:\… 不是合法的 URI
+    _sub ??= AppLinks().stringLinkStream.listen(handle, onError: (_) {});
   }
 
   static Future<void> handle(String link) async {
+    if (OpenFile.isFile(link)) return OpenFile.open(link);
     final inv = Invite.parse(link);
-    if (inv == null) return;
+    if (inv == null) return OpenFile.isUrl(link) ? OpenFile.open(link) : null;
     final st = Store.i;
     if (st.api == null) return st.offerInvite(inv);
     final target = inv.server ?? st.server;

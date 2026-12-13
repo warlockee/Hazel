@@ -66,6 +66,11 @@ class Slot extends ChangeNotifier {
 
   double get position => (ctl?.value.position.inMilliseconds ?? 0) / 1000;
 
+  void _save(double t, double dur) {
+    final u = film.localUri;
+    u != null ? Store.i.saveLocal(u, t, dur) : Store.i.addHistory(film.id, ep, t, dur);
+  }
+
   Future<void> _start() async {
     var usedDirect = false;
     var usedProxy = false;
@@ -74,7 +79,10 @@ class Slot extends ChangeNotifier {
       // 列表里已经带了播放地址的片子不用再问服务端（省一个来回）；用它播不起来（片库刚变过）就老老实实问一次
       final direct = !_askServer && ep == 1 ? film.playPath : null;
       usedDirect = direct != null;
-      final info = direct != null ? PlayInfo('${api.keyed}$direct', film.playDuration) : await api.play(film.id, ep: ep);
+      final local = film.localUri;
+      final info = local != null
+          ? PlayInfo(local, 0)
+          : direct != null ? PlayInfo('${api.keyed}$direct', film.playDuration) : await api.play(film.id, ep: ep);
       if (_disposed) return;
       // 经本机代理播（连接常热、片头可能已经取回来了）；代理出了问题就直连
       final url = _noProxy ? info.url : MediaProxy.i.wrap(info.url);
@@ -95,7 +103,7 @@ class Slot extends ChangeNotifier {
       await c.setVolume(Store.i.playVolume);
       // 续播：显式指定的起点优先，否则看观看历史（快看完的——剩不到 10%，至少 5 秒、至多 1 分钟——从头放）
       final h = Store.i.histOf(film.id);
-      final t = _resumeAt ?? startTime ?? (h != null && h.ep == ep ? h.t : 0);
+      final t = _resumeAt ?? startTime ?? (local != null ? Store.i.localPos[local] ?? 0 : h != null && h.ep == ep ? h.t : 0);
       final tail = duration > 0 ? math.max(5.0, math.min(duration * 0.1, 60.0)) : 0.0;
       final from = t > 1 && (duration <= 0 || t < duration - tail) ? t : 0.0;
       if (from > 0) await c.seekTo(Duration(milliseconds: (from * 1000).round()));
@@ -104,7 +112,7 @@ class Slot extends ChangeNotifier {
       error = null;
       _retries = 0;
       // 预加载的下一部还没真正看，不记历史；成为当前这部时再记
-      if (_active) Store.i.addHistory(film.id, ep, from, duration);
+      if (_active) _save(from, duration);
       if (_active && !startPaused) c.play();
       notifyListeners();
     } catch (e) {
@@ -126,9 +134,10 @@ class Slot extends ChangeNotifier {
       }
       debugPrint('play ${film.id} failed: $e');
       smokeReport('play ${film.id} failed: $e');
-      error = e is ApiError ? e.msg : '视频暂时无法加载';
+      error = e is ApiError ? e.msg : film.local ? '这个文件放不了' : '视频暂时无法加载';
       notifyListeners();
-      _scheduleRetry();
+      // 本地文件放不了，再试也一样
+      if (!film.local || film.localUri!.startsWith('http')) _scheduleRetry();
     }
   }
 
@@ -174,7 +183,7 @@ class Slot extends ChangeNotifier {
     if (v.isPlaying && !v.isBuffering && _lastSeek != null && (position - _lastSeek!).abs() < 3) _lastSeek = null;
     if (v.isPlaying && now.difference(_lastSave).inSeconds >= 5) {
       _lastSave = now;
-      Store.i.addHistory(film.id, ep, position, duration);
+      _save(position, duration);
     }
     // 播完：到结尾、或者在离结尾 2 秒内卡住超过 3 秒（有的片结尾时间戳不齐，播放器会停在那儿不报完成）
     final dur = duration;
@@ -190,7 +199,7 @@ class Slot extends ChangeNotifier {
       if (atEnd || stuck) {
         ended = true;
         c.pause();
-        Store.i.addHistory(film.id, ep, dur, dur);
+        _save(dur, dur);
         notifyListeners();
       }
     } else if (ended && v.isPlaying) {
@@ -206,11 +215,11 @@ class Slot extends ChangeNotifier {
     final c = ctl;
     if (c == null || !ready) return;
     if (on) {
-      Store.i.addHistory(film.id, ep, position, duration);
+      _save(position, duration);
       if (!startPaused && !ended) c.play();
     } else {
       c.pause();
-      Store.i.addHistory(film.id, ep, position, duration);
+      _save(position, duration);
     }
   }
 
@@ -253,7 +262,7 @@ class Slot extends ChangeNotifier {
     _disposed = true;
     _retryTimer?.cancel();
     final c = ctl;
-    if (c != null && ready && _active) Store.i.addHistory(film.id, ep, position, duration);
+    if (c != null && ready && _active) _save(position, duration);
     c?.removeListener(_onTick);
     c?.dispose();
     super.dispose();
@@ -732,7 +741,7 @@ class _OverlayState extends State<_Overlay> {
   @override
   void initState() {
     super.initState();
-    subs = Subs(widget.api, widget.film.id, s.ep, onToast: toast);
+    if (!widget.film.local) subs = Subs(widget.api, widget.film.id, s.ep, onToast: toast);
     if (widget.fullscreen) _autoHide();
   }
 
@@ -1013,6 +1022,7 @@ class _OverlayState extends State<_Overlay> {
         right: 8,
         bottom: bottom + 70,
         child: Column(children: [
+          if (!f.local) ...[
           _railBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? '已收藏' : '收藏', () {
             st.toggleFav(f.id);
             toast(st.isFav(f.id) ? '已收藏' : '已取消收藏');
@@ -1026,6 +1036,7 @@ class _OverlayState extends State<_Overlay> {
               toast('已加入待播队列');
             }
           }),
+          ],
           if (subs?.caps != null)
             _railBtn(Icons.subtitles_rounded, '字幕', () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
           _railBtn(Icons.fullscreen_rounded, '全屏', () => feed._enterFull()),
@@ -1071,8 +1082,9 @@ class _OverlayState extends State<_Overlay> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Padding(padding: const EdgeInsets.only(right: 64), child: Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _titleStyle)),
-            GestureDetector(
+            // 本地文件的名字已经在左上角了
+            if (!f.local) Padding(padding: const EdgeInsets.only(right: 64), child: Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _titleStyle)),
+            if (!f.local) GestureDetector(
               onTap: () => showDetails(context, widget.api, f),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1420,7 +1432,7 @@ class _PlayerPageState extends State<PlayerPage> {
             onEnded: (i) {
               // 待播队列里有片：回首页接着播队列
               final q = Store.i.queue;
-              if (q.isEmpty) return false;
+              if (q.isEmpty || films[i].local) return false;
               toast('接着播放队列里的：${q.first.title}');
               playInHome?.call(q.first);
               return true;
@@ -1432,7 +1444,7 @@ class _PlayerPageState extends State<PlayerPage> {
               child: Row(children: [
                 IconButton(onPressed: () => Navigator.maybePop(ctx), icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, shadows: _shadowIcon)),
                 Flexible(
-                  child: Text('${widget.title}  ${i + 1} / ${films.length}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  child: Text(films[i].local ? widget.title : '${widget.title}  ${i + 1} / ${films.length}', maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontSize: 14, shadows: _shadowIcon)),
                 ),
               ]),

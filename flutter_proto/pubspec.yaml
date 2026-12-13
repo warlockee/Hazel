@@ -50,6 +50,12 @@ dependencies:
   path_provider: ^2.1.6
   screen_retriever: ^0.2.0
   app_links: ^7.2.2
+  # 文件选择器只要桌面和 iPhone 的实现：安卓用系统自带的（MainActivity），而且 file_selector_android 的 lint 会让打包失败
+  file_selector_platform_interface: ^2.6.2
+  file_selector_windows: ^0.9.3
+  file_selector_macos: ^0.9.4
+  file_selector_linux: ^0.9.3
+  file_selector_ios: ^0.5.3
   qr_flutter: ^4.1.0
   media_kit_libs_android_video: ^1.3.8
   media_kit_libs_ios_video: ^1.1.4

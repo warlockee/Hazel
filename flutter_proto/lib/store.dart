@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -48,6 +49,8 @@ class Store extends ChangeNotifier {
   List<Hist> history = [];
   List<String> searchHist = [];
   List<Film> queue = [];
+  /// 直接打开的文件 / 网址看到哪了（地址 → 秒），最多记 50 个
+  Map<String, double> localPos = {};
 
   // 设置
   bool muted = true;
@@ -93,6 +96,7 @@ class Store extends ChangeNotifier {
       for (final q in (j['queue'] as List? ?? const []))
         if (q is Map && q['id'] is num) _queueItem(q)
     ];
+    localPos = {for (final e in (j['localPos'] as Map? ?? const {}).entries) if (e.value is num) '${e.key}': (e.value as num).toDouble()};
     muted = j['muted'] != false;
     volume = ((j['volume'] as num?)?.toDouble() ?? 0.7).clamp(0.0, 1.0);
     muteOnStartup = j['muteOnStartup'] != false;
@@ -124,6 +128,7 @@ class Store extends ChangeNotifier {
         'history': [for (final h in history) h.toJson()],
         'searchHist': searchHist,
         'queue': [for (final q in queue) q.toJson()],
+        'localPos': localPos,
         'muted': muted,
         'volume': volume,
         'muteOnStartup': muteOnStartup,
@@ -183,6 +188,17 @@ class Store extends ChangeNotifier {
     history.insert(0, Hist(id, ep, keepT, dur > 0 ? dur : (old?.dur ?? 0), DateTime.now().millisecondsSinceEpoch));
     if (history.length > 80) history = history.sublist(0, 80);
     changed();
+  }
+
+  /// 直接打开的文件：记住位置；快看完了就忘掉（下次从头放）
+  void saveLocal(String uri, double t, double dur) {
+    localPos.remove(uri);
+    if (t > 5 && (dur <= 0 || t < dur - math.max(5.0, math.min(dur * 0.1, 60.0)))) localPos[uri] = t;
+    while (localPos.length > 50) {
+      localPos.remove(localPos.keys.first);
+    }
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 400), () => _p.setString('state_v1', jsonEncode(_toJson())));
   }
 
   void clearHistory() {

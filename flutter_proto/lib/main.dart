@@ -21,6 +21,7 @@ import 'links.dart';
 import 'logo.dart';
 import 'native.dart';
 import 'netproxy.dart';
+import 'openfile.dart';
 import 'profile.dart';
 import 'search.dart';
 import 'store.dart';
@@ -283,6 +284,8 @@ class _LoginPageState extends State<LoginPage> {
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                   child: Text(busy ? '连接中…' : '连接'),
                 ),
+                const SizedBox(height: 8),
+                TextButton(onPressed: () => OpenFile.prompt(context), child: const Text('不连服务器，直接打开本机的视频')),
               ],
             ),
           ),

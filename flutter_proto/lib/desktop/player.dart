@@ -224,7 +224,7 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
 
   void toggleFav() {
     final f = current;
-    if (f == null) return;
+    if (f == null || f.local) return;
     Store.i.toggleFav(f.id);
     toast(Store.i.isFav(f.id) ? '已收藏' : '已取消收藏');
   }
@@ -317,7 +317,7 @@ class _StageState extends State<_Stage> {
   @override
   void initState() {
     super.initState();
-    subs = Subs(feed.widget.api, widget.film.id, s.ep, onToast: toast);
+    if (!widget.film.local) subs = Subs(feed.widget.api, widget.film.id, s.ep, onToast: toast);
     _poke();
   }
 
@@ -505,6 +505,7 @@ class _StageState extends State<_Stage> {
               style: const TextStyle(color: Colors.white70, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()])),
         ),
         _roundBtn(Icons.keyboard_arrow_down_rounded, '下一部（PageDown）', feed.index + 1 < n ? feed.next : null),
+        if (!f.local) ...[
         const SizedBox(height: 18),
         _railItem(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? '已收藏' : '收藏', feed.toggleFav, color: fav ? Brand.kernel : null),
         _railItem(queued ? Icons.playlist_add_check_rounded : Icons.playlist_add_rounded, queued ? '已在待播' : '待播', () {
@@ -519,6 +520,7 @@ class _StageState extends State<_Stage> {
         if (subs?.caps != null)
           _railItem(Icons.subtitles_rounded, '字幕', () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
         _railItem(Icons.info_outline_rounded, '详情', () => showDetails(context, feed.widget.api, f)),
+        ],
       ]),
     );
   }
@@ -549,7 +551,7 @@ class _StageState extends State<_Stage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600, shadows: _shadow)),
       const SizedBox(height: 4),
-      InkWell(
+      if (!f.local) InkWell(
         onTap: () => showDetails(context, feed.widget.api, f),
         child: Text([if (f.category.isNotEmpty) f.category, '详情 ›'].join(' · '), style: const TextStyle(color: Colors.white70, fontSize: 13, shadows: _shadow)),
       ),

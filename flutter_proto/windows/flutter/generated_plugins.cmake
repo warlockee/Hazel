@@ -4,6 +4,7 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   app_links
+  file_selector_windows
   media_kit_libs_windows_video
   screen_retriever_windows
   media_kit_video
