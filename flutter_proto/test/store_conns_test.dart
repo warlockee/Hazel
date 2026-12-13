@@ -27,6 +27,13 @@ void main() {
     expect(st.favs, isEmpty);
     st.toggleFav(9);
 
+    // 不退出、直接换到 A 再换回 B（播放页左上角的菜单）：各自的收藏不串
+    st.enter(st.conns.firstWhere((c) => c.server == 'https://a.example'));
+    expect(st.favs, [1, 2]);
+    st.enter(st.conns.firstWhere((c) => c.server == 'https://b.example'));
+    expect(st.token, 'tb');
+    expect(st.favs, [9]);
+
     // 换回 A
     st.leave();
     expect(st.api, isNull);

@@ -281,9 +281,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         top: pad.top + 10,
         left: 12,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          // 现在在哪台服务器上；点它回到「远端」的服务器列表（换一台 / 退出）
+          // 现在在哪台服务器上；点它弹出菜单：直接换到另一台，或者回服务器列表
           GestureDetector(
-            onTap: Store.i.leave,
+            onTap: _serverMenu,
             child: DecoratedBox(
               decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white24)),
               child: Padding(
@@ -318,6 +318,41 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
           ),
           ),
+        ]),
+      ),
+    );
+  }
+
+  /// 左上角服务器按钮的菜单：点一下只是弹出来，不会直接退出这台服务器
+  void _serverMenu() {
+    final st = Store.i;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          for (final c in st.conns)
+            ListTile(
+              leading: Icon(c.server == st.server ? Icons.check_circle_rounded : Icons.dns_outlined, color: c.server == st.server ? Theme.of(ctx).colorScheme.primary : null),
+              title: Text(c.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text(c.server == st.server ? '正在这台上' : (c.token.isEmpty ? '要重新输入连接码' : '点一下换过去')),
+              enabled: c.server == st.server || c.token.isNotEmpty,
+              onTap: () {
+                Navigator.pop(ctx);
+                if (c.server != st.server) st.enter(c);
+              },
+            ),
+          const Divider(height: 8),
+          ListTile(
+            leading: const Icon(Icons.list_rounded),
+            title: const Text('服务器列表'),
+            subtitle: const Text('添加、改名、退出某台服务器'),
+            onTap: () {
+              Navigator.pop(ctx);
+              st.leave();
+            },
+          ),
+          const SizedBox(height: 8),
         ]),
       ),
     );
