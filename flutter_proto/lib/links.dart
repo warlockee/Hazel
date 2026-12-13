@@ -41,7 +41,7 @@ class Links {
         title: Text(same ? '换一个连接码？' : '连接到 ${serverLabel(target)}？'),
         content: Text(same
             ? '收到一个新的连接码。会断开当前连接，用新的码重新连接。收藏和观看记录保留在本机。'
-            : '收到一个邀请。会断开现在连着的 ${serverLabel(st.server)}，改连这台服务器。收藏和观看记录保留在本机。'),
+            : '收到一个邀请。会从现在连着的 ${serverLabel(st.server)} 换到这台服务器；原来那台留在「远端」的列表里，随时可以换回去。'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('连接')),
@@ -50,7 +50,7 @@ class Links {
     );
     if (ok != true) return;
     navKey.currentState?.popUntil((r) => r.isFirst);
-    st.signOut();
+    same ? st.signOut() : st.leave();
     st.offerInvite(inv);
   }
 }

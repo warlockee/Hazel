@@ -24,6 +24,7 @@ import 'netproxy.dart';
 import 'local.dart';
 import 'profile.dart';
 import 'search.dart';
+import 'servers.dart';
 import 'store.dart';
 import 'ui.dart';
 import 'update.dart';
@@ -88,7 +89,7 @@ class Gate extends StatelessWidget {
   );
 }
 
-/* ───────────── 没连服务器时的首屏：本机视频为先，「连接服务器」是次要入口 ───────────── */
+/* ───────────── 没进任何服务器时：「本机」和「远端」两页，远端那页选一台服务器进去（或者添加一台） ───────────── */
 
 class Landing extends StatefulWidget {
   const Landing({super.key});
@@ -98,10 +99,13 @@ class Landing extends StatefulWidget {
 
 class _LandingState extends State<Landing> {
   bool connect = false;
+  // 刚从一台服务器退出来（切换 / 断开）：停在「远端」让人接着选
+  int tab = Store.i.wantRemote ? 0 : 3;
 
   @override
   void initState() {
     super.initState();
+    Store.i.wantRemote = false;
     Store.i.addListener(_onStore);
   }
 
@@ -125,7 +129,22 @@ class _LandingState extends State<Landing> {
         setState(() => connect = false);
       });
     }
-    return LocalHome(onConnect: () => setState(() => connect = true));
+    const barH = 60.0;
+    return Scaffold(
+      body: Stack(fit: StackFit.expand, children: [
+        IndexedStack(index: tab == 3 ? 0 : 1, children: [
+          const LocalHome(embedded: true, bottomInset: barH),
+          ServerChooser(
+            bottomInset: barH,
+            onAdd: ([server]) {
+              if (server != null) st.server = server;
+              setState(() => connect = true);
+            },
+          ),
+        ]),
+        Positioned(left: 0, right: 0, bottom: 0, child: _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: false, items: _TabBar.outside)),
+      ]),
+    );
   }
 }
 
@@ -354,7 +373,8 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   /// 打开 App 先看到的页：本机视频（3）。冒烟测试要片库自己播起来，从片库（0）开始
   static final int _start = smoke ? 0 : 3;
-  int tab = _start;
+  // 刚选了 / 刚连上一台服务器：直接到「远端」
+  int tab = Store.i.wantRemote ? 0 : _start;
   final home = HomeController();
   final searchFocus = FocusNode();
   DateTime? _backAt;
@@ -363,6 +383,7 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
+    Store.i.wantRemote = false;
     playInHome = (f) {
       navKey.currentState?.popUntil((r) => r.isFirst);
       setState(() => tab = 0);
@@ -464,24 +485,27 @@ class _ShellState extends State<Shell> {
 
 /// 底部标签栏：首页压在视频上时是半透明深色
 class _TabBar extends StatelessWidget {
-  const _TabBar({required this.tab, required this.onTab, required this.height, required this.overVideo});
+  const _TabBar({required this.tab, required this.onTab, required this.height, required this.overVideo, this.items = inside});
   final int tab;
   final void Function(int) onTab;
   final double height;
   final bool overVideo;
+  final List<(int, IconData, IconData, String)> items;
+
+  // (页面序号, 图标…)：「本机」排在最前面，也是打开 App 时先看到的那页；「远端」= 服务器上的片子
+  static const _local = (3, Icons.smartphone_rounded, Icons.smartphone_rounded, '本机');
+  static const _remote = (0, Icons.cloud_outlined, Icons.cloud_rounded, '远端');
+  /// 进了一台服务器之后
+  static const inside = [_local, _remote, (1, Icons.search_rounded, Icons.search_rounded, '搜索'), (2, Icons.person_outline_rounded, Icons.person_rounded, '我的')];
+  /// 还没进任何服务器
+  static const outside = [_local, _remote];
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final bg = overVideo ? Colors.black.withValues(alpha: 0.35) : cs.surfaceContainer;
     final fg = overVideo ? Colors.white : cs.onSurface;
-    // (页面序号, 图标…)：「本机」排在最前面，也是打开 App 时先看到的那页
-    const items = [
-      (3, Icons.smartphone_rounded, Icons.smartphone_rounded, '本机'),
-      (0, Icons.play_circle_outline_rounded, Icons.play_circle_rounded, '片库'),
-      (1, Icons.search_rounded, Icons.search_rounded, '搜索'),
-      (2, Icons.person_outline_rounded, Icons.person_rounded, '我的'),
-    ];
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: bg,

@@ -1,4 +1,4 @@
-// 本机视频页：没连服务器时它就是首屏（main.dart 的 Landing），连着服务器时从「我的」进来。
+// 本机视频页：主界面的第一个标签，打开 App 先看到它（main.dart 的 Landing / Shell）；「我的」里也有入口。
 // - 安卓：列出系统媒体库里的全部视频（要「读取视频」权限），带缩略图、片长、大小、看到哪了；点一行就播
 // - 其它平台没有统一的媒体库：一个「打开视频文件」按钮 + 最近播放（桌面；iPhone 上文件的访问权留不住，不列）
 // 播放走 openfile.dart，不经服务器。
@@ -8,18 +8,15 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'desktop/theme.dart';
-import 'logo.dart';
 import 'native.dart';
 import 'openfile.dart';
 import 'store.dart';
 
 class LocalHome extends StatefulWidget {
-  const LocalHome({super.key, this.onConnect, this.embedded = false, this.bottomInset = 0});
+  const LocalHome({super.key, this.embedded = false, this.bottomInset = 0});
   /// 作为主界面的一个标签页：没有返回键，底下给标签栏留位置
   final bool embedded;
   final double bottomInset;
-  /// 首屏上才有：去输连接码。从「我的」进来时是 null（那时显示返回键）
-  final VoidCallback? onConnect;
   @override
   State<LocalHome> createState() => _LocalHomeState();
 }
@@ -68,21 +65,12 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
     final recent = isDesktop ? Store.i.locals : const <LocalHist>[];
     final vs = videos;
     return Scaffold(
-      appBar: widget.onConnect == null ? AppBar(title: const Text('本机视频'), automaticallyImplyLeading: !widget.embedded) : null,
+      appBar: AppBar(title: const Text('本机视频'), automaticallyImplyLeading: !widget.embedded),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, 32 + widget.bottomInset), children: [
-            if (widget.onConnect != null) ...[
-              Row(children: [
-                const HazelLockup(size: 40),
-                const Spacer(),
-                FilledButton.tonalIcon(onPressed: widget.onConnect, icon: const Icon(Icons.dns_outlined, size: 18), label: const Text('连接服务器')),
-              ]),
-              const SizedBox(height: 20),
-            ],
             Row(children: [
-              if (widget.onConnect != null) const Text('本机视频', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
               const Spacer(),
               TextButton.icon(onPressed: () => OpenFile.prompt(context), icon: const Icon(Icons.folder_open_rounded, size: 18), label: const Text('打开文件或网址')),
             ]),

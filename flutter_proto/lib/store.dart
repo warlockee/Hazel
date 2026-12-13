@@ -25,6 +25,17 @@ class Hist {
   }
 }
 
+/// 一台连过的服务器：地址、它签发给这台设备的令牌、在它上面的收藏 / 历史 / 搜索记录 / 待播（片子编号是各服务器自己的，不能混）
+class Conn {
+  Conn(this.server, this.token, this.name, this.isAdmin, [this.lib = const {}]);
+  final String server;
+  /// 空 = 断开过 / 失效了，要重新输连接码
+  String token, name;
+  bool isAdmin;
+  Map lib;
+  Map<String, dynamic> toJson() => {'server': server, 'token': token, 'name': name, 'isAdmin': isAdmin, 'lib': lib};
+}
+
 class LocalHist {
   LocalHist(this.uri, this.title, this.t, this.dur);
   final String uri, title;
@@ -49,6 +60,10 @@ class Store extends ChangeNotifier {
   String? gateNotice;
   /// 点邀请链接打开 App 时带进来的邀请，输码页拿去直接连（不存盘）
   Invite? pendingInvite;
+  /// 连过的全部服务器（包括正连着的那台）。上面的 server / token / name / isAdmin 是正连着的那台；token == null 表示现在哪台都没进
+  List<Conn> conns = [];
+  /// 刚进了 / 刚退出一台服务器：接下来出现的主界面应该停在「远端」那一页（用一次就清掉，不存盘）
+  bool wantRemote = false;
 
   // 本地数据
   List<int> favs = [];
@@ -91,6 +106,12 @@ class Store extends ChangeNotifier {
     isAdmin = j['isAdmin'] == true;
     _libFromJson(j);
     dark = j['dark'] != false;
+    conns = [
+      for (final c in (j['conns'] as List? ?? const []))
+        if (c is Map && c['server'] is String && c['token'] is String)
+          Conn('${c['server']}', '${c['token']}', '${c['name'] ?? ''}', c['isAdmin'] == true, (c['lib'] as Map?) ?? const {})
+    ];
+    _stash();
   }
 
   /// 收藏 / 历史 / 队列 / 设置：新旧版字段名相同，旧版 localStorage 里的那份可以直接读
@@ -125,6 +146,41 @@ class Store extends ChangeNotifier {
     );
   }
 
+  Map<String, dynamic> _libData() => {
+        'favs': favs,
+        'history': [for (final h in history) h.toJson()],
+        'searchHist': searchHist,
+        'queue': [for (final q in queue) q.toJson()],
+      };
+
+  void _loadLib(Map j) {
+    favs = [for (final f in (j['favs'] as List? ?? const [])) if (f is num) f.toInt()];
+    history = [for (final h in (j['history'] as List? ?? const [])) ?Hist.fromJson(h)];
+    searchHist = [for (final s in (j['searchHist'] as List? ?? const [])) if (s is String) s];
+    queue = [for (final q in (j['queue'] as List? ?? const [])) if (q is Map && q['id'] is num) Film.fromJson(q)];
+  }
+
+  /// 把正连着的这台记进 conns（没有就加上），连同它现在的收藏 / 历史
+  void _stash() {
+    final t = token;
+    if (t == null) return;
+    final c = conns.where((c) => c.server == server).firstOrNull;
+    if (c == null) {
+      conns.add(Conn(server, t, name, isAdmin, _libData()));
+    } else {
+      c
+        ..token = t
+        ..name = name
+        ..isAdmin = isAdmin
+        ..lib = _libData();
+    }
+  }
+
+  Map<String, dynamic> _json() {
+    _stash();
+    return {..._toJson(), 'conns': [for (final c in conns) c.toJson()]};
+  }
+
   Map<String, dynamic> _toJson() => {
         'server': server,
         'token': token,
@@ -148,19 +204,52 @@ class Store extends ChangeNotifier {
     notifyListeners();
     _saveTimer?.cancel();
     if (now) {
-      _p.setString('state_v1', jsonEncode(_toJson()));
+      _p.setString('state_v1', jsonEncode(_json()));
     } else {
-      _saveTimer = Timer(const Duration(milliseconds: 400), () => _p.setString('state_v1', jsonEncode(_toJson())));
+      _saveTimer = Timer(const Duration(milliseconds: 400), () => _p.setString('state_v1', jsonEncode(_json())));
     }
   }
 
   /* ── 登录 ── */
   void signedIn(Api a, Map user) {
+    _stash();
+    final other = a.server != server || token == null;
     server = a.server;
     token = a.token;
     name = '${user['nickname'] ?? user['username'] ?? ''}';
     isAdmin = user['is_admin'] == true;
     gateNotice = null;
+    if (other) _loadLib(conns.where((c) => c.server == server).firstOrNull?.lib ?? const {});
+    wantRemote = true;
+    changed(now: true);
+  }
+
+  /// 进一台连过的服务器
+  void enter(Conn c) {
+    _stash();
+    server = c.server;
+    token = c.token;
+    name = c.name;
+    isAdmin = c.isAdmin;
+    gateNotice = null;
+    _loadLib(c.lib);
+    wantRemote = true;
+    changed(now: true);
+  }
+
+  /// 回到选服务器那一页；这台的连接留着，下次直接进
+  void leave() {
+    if (token == null) return;
+    _stash();
+    token = null;
+    isAdmin = false;
+    wantRemote = true;
+    changed(now: true);
+  }
+
+  /// 把一台没在连的服务器从列表里拿掉（连同它上面的收藏和历史）
+  void forget(Conn c) {
+    conns.remove(c);
     changed(now: true);
   }
 
@@ -172,9 +261,13 @@ class Store extends ChangeNotifier {
 
   void signOut({String? notice}) {
     if (token == null) return;
+    // 断开 / 连接码失效：令牌作废（留空），但这台服务器和它上面的收藏、历史还留在列表里，重新输码后接着用
+    _stash();
+    conns.where((c) => c.server == server).firstOrNull?.token = '';
     token = null;
     isAdmin = false;
     gateNotice = notice;
+    wantRemote = true;
     changed(now: true);
   }
 
@@ -205,7 +298,7 @@ class Store extends ChangeNotifier {
     locals.insert(0, LocalHist(uri, title, keep ? t : 0, dur));
     if (locals.length > 50) locals = locals.sublist(0, 50);
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 400), () => _p.setString('state_v1', jsonEncode(_toJson())));
+    _saveTimer = Timer(const Duration(milliseconds: 400), () => _p.setString('state_v1', jsonEncode(_json())));
   }
 
   void clearHistory() {

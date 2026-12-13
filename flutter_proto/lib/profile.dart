@@ -49,7 +49,7 @@ class _ProfilePageState extends State<ProfilePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('断开连接？'),
-        content: const Text('断开后要重新输入设备连接码。收藏和观看记录保留在本机。'),
+        content: const Text('断开后要重新输入这台服务器的连接码。收藏和观看记录保留在本机。只是想换一台服务器的话，用「换服务器」就行，不用断开。'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('断开')),
@@ -86,9 +86,10 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(st.name.isEmpty ? '这台设备' : st.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 2),
-                      Text('这台设备已连接${st.isAdmin ? ' · 管理员' : ''}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
+                      Text('已连接 ${serverLabel(st.server)}${st.isAdmin ? ' · 管理员' : ''}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
                     ]),
                   ),
+                  TextButton(onPressed: Store.i.leave, child: const Text('换服务器')),
                   TextButton(onPressed: _disconnect, child: const Text('断开')),
                 ]),
               ),
