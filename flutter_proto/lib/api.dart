@@ -20,11 +20,15 @@ class ApiError implements Exception {
 }
 
 class Film {
-  Film({required this.id, required this.title, this.cover = '', this.duration = '', this.tags = const [], this.description = '', this.score});
+  Film({required this.id, required this.title, this.cover = '', this.duration = '', this.tags = const [], this.description = '', this.score, this.playPath, this.playDuration = 0});
   final int id;
   final String title, cover, duration, description;
   final List<String> tags;
   final num? score;
+
+  /// 服务端在列表里直接给的播放地址（相对路径，只有能直接给文件的片子才有）：点播时不用再问一次
+  final String? playPath;
+  final double playDuration;
 
   /// 分类 = 顶层文件夹，服务端放在 author.name；没有就用第一个标签
   String get category => tags.isNotEmpty ? tags.first : '';
@@ -44,6 +48,8 @@ class Film {
       tags: tags,
       description: '${j['description'] ?? ''}',
       score: j['score'] as num?,
+      playPath: j['play_path'] as String?,
+      playDuration: (j['play_duration'] as num?)?.toDouble() ?? 0,
     );
   }
 

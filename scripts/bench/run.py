@@ -21,13 +21,15 @@ ap.add_argument("--work", required=True); ap.add_argument("--runs", type=int, de
 ap.add_argument("--old", default=""); ap.add_argument("--only", default="")
 ap.add_argument("--nets", default="lan,wan"); ap.add_argument("--modes", default="vlc-file,vlc-fast-file,hazel-file,old-first,new-first,new-ready")
 ap.add_argument("--seeks", default="363,397,61"); ap.add_argument("--out", default="results.json")
+ap.add_argument("--tag", default="", help="容器 / 网络名字的后缀：几份测速同时跑（各用各的工作目录）时互不相干")
 ap.add_argument("--hold", action="store_true", help="搭好环境（第一种网络）就停住，手工调试用；Ctrl-C 收摊")
 A = ap.parse_args()
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WORK = os.path.abspath(A.work); LIB = os.path.join(WORK, "lib"); OUT = os.path.join(WORK, A.out)
 PORTS = {"new-ready": 18112, "new-ready-precise": 18112, "old-first": 18113, "new-first": 18114}
 SEEKS = A.seeks
-NET, BACK, PROXY, PLAYER = "hazel-bench", "hazel-bench-back", "hazel-bench-proxy", "hazel-bench-player"
+T = ("-" + A.tag) if A.tag else ""
+NET, BACK, PROXY, PLAYER = "hazel-bench" + T, "hazel-bench-back" + T, "hazel-bench-proxy" + T, "hazel-bench-player" + T
 
 def sh(*a, check=True, **k): return subprocess.run(a, check=check, capture_output=True, text=True, **k)
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
@@ -38,8 +40,9 @@ def save(): json.dump(results, open(OUT + ".tmp", "w"), indent=1, ensure_ascii=F
 
 # ── 服务端（跑在容器里，用线上同一个镜像；宿主机防火墙通常不让容器回连宿主机端口） ──
 SRV_IMAGE = os.environ.get("HAZEL_BENCH_SERVER_IMAGE", "hazel-server:latest")
-srv_name = lambda mode: "hazel-bench-srv-%d" % PORTS[mode]
+srv_name = lambda mode: "hazel-bench-srv-%d%s" % (PORTS[mode], T)
 srv_ip = {}
+PATHS = {}   # (方式, 文件) → 列表里直接给的播放地址（新版服务端对能给文件的片子才有）
 def start_server(mode, clean):
     stop_server(mode)
     cache = os.path.join(WORK, "cache-" + ("new-ready" if mode.startswith("new-ready") else mode))
@@ -69,7 +72,7 @@ def ids(mode):
         m = {}
         for f in files:
             hit = [v for v in items if v["title"] == os.path.splitext(f)[0]]
-            if hit: m[f] = hit[0]["id"]
+            if hit: m[f] = hit[0]["id"]; PATHS[(mode, f)] = hit[0].get("play_path")
         if len(m) == len(files) or (mode == "old-first" and len(m) >= len(files) - 2):
             # 等后台的探测 / 封面做完（连续 3 秒没有 ffmpeg / ffprobe 在跑）
             quiet = 0
@@ -86,7 +89,7 @@ def docker_up():
     sh("docker", "network", "create", NET); sh("docker", "network", "create", BACK)
     conf = os.path.join(WORK, "nginx.conf")
     ups = "".join(f"""
-  server {{ listen {p}; location / {{ set $up hazel-bench-srv-{p}; proxy_pass http://$up:8080; proxy_set_header Host $http_host; proxy_http_version 1.1; proxy_set_header Connection ""; proxy_buffering off; proxy_read_timeout 300; }} }}""" for p in sorted(set(PORTS.values())))
+  server {{ listen {p}; location / {{ set $up hazel-bench-srv-{p}{T}; proxy_pass http://$up:8080; proxy_set_header Host $http_host; proxy_http_version 1.1; proxy_set_header Connection ""; proxy_buffering off; proxy_read_timeout 300; }} }}""" for p in sorted(set(PORTS.values())))
     open(conf, "w").write(f"""worker_processes 2; pid /tmp/nginx.pid; error_log /dev/stderr warn;
 events {{ worker_connections 256; }}
 http {{ access_log off; sendfile on; default_type application/octet-stream; resolver 127.0.0.11 valid=1s;
@@ -99,7 +102,7 @@ http {{ access_log off; sendfile on; default_type application/octet-stream; reso
     sh("docker", "network", "connect", BACK, PROXY)
     sh("docker", "run", "-d", "--name", PLAYER, "--network", NET, "--cap-add", "NET_ADMIN", "-v", f"{os.path.dirname(os.path.abspath(__file__))}:/bench:ro", "hazel-bench", "sleep", "infinity")
 def docker_down():
-    for c in (PROXY, PLAYER, *("hazel-bench-srv-%d" % p for p in set(PORTS.values()))): sh("docker", "rm", "-f", c, check=False)
+    for c in (PROXY, PLAYER, *("hazel-bench-srv-%d%s" % (p, T) for p in set(PORTS.values()))): sh("docker", "rm", "-f", c, check=False)
     for n in (NET, BACK): sh("docker", "network", "rm", n, check=False)
 def iface(container):
     """容器里接在测速网络上的那块网卡"""
@@ -164,7 +167,10 @@ def main():
                                 stop_server("new-first" if mode == "old-first" else "old-first")
                                 start_server(mode, clean=True); ids(mode)   # 「第一次播」：每次都从空缓存开始
                             raw = "" if mode == "old-first" else "&raw=1"
-                            job = {"player": "mpv", "api": {"endpoint": f"http://{PROXY}:{PORTS[mode]}", "path": f"/api/videos/{idmap[mode][f]}/play?ep=1&page_texts=0{raw}"}}
+                            direct = PATHS.get(("new-ready" if mode.startswith("new-ready") else mode, f)) if mode != "old-first" else None
+                            # 和 App 一样：列表里带了播放地址的直接播，不再问服务端
+                            if direct: job = {"player": "mpv", "url": f"http://{PROXY}:{PORTS[mode]}{direct}"}
+                            else: job = {"player": "mpv", "api": {"endpoint": f"http://{PROXY}:{PORTS[mode]}", "path": f"/api/videos/{idmap[mode][f]}/play?ep=1&page_texts=0{raw}"}}
                         job["seeks"] = SEEKS
                         if mode.endswith("-precise"): job["precise"] = True
                         r = one(job); runs.append(r); save()

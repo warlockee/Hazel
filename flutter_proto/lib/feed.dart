@@ -54,6 +54,7 @@ class Slot extends ChangeNotifier {
   /// 最近一次拖动的目标（还没真正播起来）；断网重试时从这里接着放，而不是退回老位置
   double? _lastSeek;
   double? _resumeAt;
+  bool _askServer = false;
   /// 设置里打开「显示播放信息」时才有
   PlayStat? stat;
 
@@ -65,9 +66,13 @@ class Slot extends ChangeNotifier {
   double get position => (ctl?.value.position.inMilliseconds ?? 0) / 1000;
 
   Future<void> _start() async {
+    var usedDirect = false;
     try {
       final sw = Stopwatch()..start();
-      final info = await api.play(film.id, ep: ep);
+      // 列表里已经带了播放地址的片子不用再问服务端（省一个来回）；用它播不起来（片库刚变过）就老老实实问一次
+      final direct = !_askServer && ep == 1 ? film.playPath : null;
+      usedDirect = direct != null;
+      final info = direct != null ? PlayInfo('${api.keyed}$direct', film.playDuration) : await api.play(film.id, ep: ep);
       if (_disposed) return;
       if (playStatsOn) stat = playStatFor(info.url)..apiMs = sw.elapsedMilliseconds;
       durHint = info.duration;
@@ -99,6 +104,13 @@ class Slot extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       if (_disposed) return;
+      if (usedDirect) {
+        _askServer = true;
+        final old = ctl;
+        ctl = null;
+        old?.dispose();
+        return _start();
+      }
       debugPrint('play ${film.id} failed: $e');
       smokeReport('play ${film.id} failed: $e');
       error = e is ApiError ? e.msg : '视频暂时无法加载';

@@ -19,6 +19,7 @@ import { promisify } from "node:util";
 import { createSubtitles } from "./subtitles.mjs";
 import { qrSvg } from "./qr.mjs";
 import { faststartPlan, sendParts } from "./faststart.mjs";
+import { vfragPlan, sendVfrag } from "./vfrag.mjs";
 import { normCode, idOf, formatCode, addDevice, revokeDevice, listDevices, getDeviceCode } from "./codes-lib.mjs";
 
 const execFileP = promisify(execFile);
@@ -611,6 +612,8 @@ const AUTHOR = { id: 1, name: "NAS", avatar: null, followers: 0 };
 const USER = { id: 1, username: "nas", nickname: "NAS", avatar: "", avatar_color: "#0b6e99", counts: {} };
 const durText = (s) => (s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "");
 
+/** 自带 mpv 的客户端播这一集用的地址（相对路径）。MP4 / MOV 走 vfile（分片索引的虚拟文件），其它带索引的容器给原文件 */
+const playPath = (v, ep) => { const ext = path.extname(v.files[ep - 1]).toLowerCase(); return `/media/${FASTSTART_EXT.has(ext.slice(1)) ? "vfile" : "file"}/${v.id}/${ep}${ext}`; };
 function card(v, base) {
   const info = cachedProbe(v.files[0]);
   return {
@@ -618,6 +621,8 @@ function card(v, base) {
     score: v.score, episode_count: 1, total_episodes: 1, duration: info ? durText(info.duration) : undefined, hot: 0, like_count: 0,
     collect_count: 0, comment_count: 0, is_finished: true, is_original: 0,
     created_at: new Date(v.mtime).toISOString(), new_at: Math.floor(v.mtime / 1000), author: { ...AUTHOR, name: v.category },
+    // 能直接给文件的片子，列表里就带上播放地址（相对路径，客户端自己接上 /k/<会话>）：点播时不用再来问一次，省一个来回
+    ...(info && canRaw(v.files[0], info) && { play_path: playPath(v, 1), play_duration: info.duration }),
   };
 }
 function paged(items, q, base) {
@@ -669,7 +674,7 @@ async function route(method, rawPath, body, base, ctx = {}) {
     // ts / avi / mpg / wmv / flv 这类老容器不给原文件：没有索引（ts、mpg）时隔着网络拖动要来回试十几次请求；
     // 手机硬解不了的编码（mpeg4、mpeg2、av1…）也不给。它们走 HLS（H.264 直接拷贝，其它转成 H.264），而且空闲时就提前备好（pregen）。
     const ext = path.extname(file).toLowerCase();
-    if ((q.get("raw") === "1" && canRaw(file, info)) || canDirectPlay(file, info)) url = `${base}/media/file/${v.id}/${ep}${ext}`;
+    if ((q.get("raw") === "1" && canRaw(file, info)) || canDirectPlay(file, info)) url = q.get("raw") === "1" ? base + playPath(v, ep) : `${base}/media/file/${v.id}/${ep}${ext}`;
     else { await ensureHls(v, ep); url = `${base}/media/hls/${v.id}/${ep}/index.m3u8`; }
     return ok({ id: v.id, ep_num: ep, duration: info.duration, title: v.title, video_url: url, streams: { main: url } });
   }
@@ -918,13 +923,17 @@ const server = http.createServer(async (req, res) => {
       const ext = path.extname(f).toLowerCase();
       return sendFile(req, res, f, ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg", { "Cache-Control": "public, max-age=86400" });
     }
-    if ((m = url.pathname.match(/^\/media\/file\/(\d+)\/(\d+)\.(\w+)$/))) {
+    if ((m = url.pathname.match(/^\/media\/(v?)file\/(\d+)\/(\d+)\.(\w+)$/))) {
+      const vfile = m[1] === "v"; m = m.slice(1);
       // 原文件直连：sendFile 支持 Range，客户端拖动进度条直接按字节取。扩展名必须和文件本身一致
       const v = LIBRARY.byId.get(+m[1]);
       const file = v?.files[+m[2] - 1];
       if (!file || path.extname(file).toLowerCase() !== `.${m[3]}`) return void res.writeHead(404).end();
       const ctype = RAW_MIME[m[3]] || "application/octet-stream";
       // 索引在末尾的 MP4 / MOV：拼成「索引在开头」的虚拟文件，起播少两次请求（见 faststart.mjs）
+      // 自带 mpv 的客户端（/media/vfile/）：MP4 / MOV 拼成「分片索引」的虚拟文件，起播不用先下完整个索引（见 vfrag.mjs）
+      const vplan = vfile && FASTSTART_EXT.has(m[3]) ? await vfragPlan(file, probeKey(file)).catch(() => null) : null;
+      if (vplan) return sendVfrag(req, res, vplan, ctype, { "Cache-Control": "no-store" });
       const plan = FASTSTART_EXT.has(m[3]) ? await faststartPlan(file, probeKey(file), path.join(CACHE_DIR, "moov")).catch(() => null) : null;
       if (plan) return sendParts(req, res, plan, ctype, { "Cache-Control": "no-store" });
       return sendFile(req, res, file, ctype, { "Cache-Control": "no-store" });

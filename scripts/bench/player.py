@@ -6,7 +6,7 @@ import base64, ctypes, json, subprocess, sys, time, urllib.request
 
 # 和 App 里一样的 mpv 设置（flutter_proto/lib/desktop/mpv_backend.dart）
 HAZEL_MPV = ["--cache=yes", "--demuxer-max-bytes=150MiB", "--demuxer-max-back-bytes=50MiB", "--network-timeout=20",
-             "--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,multiple_requests=1", "--hr-seek=no", "--cache-on-disk=no"]
+             "--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,multiple_requests=1", "--demuxer-lavf-o=seek_streams_individually=0", "--hr-seek=no", "--cache-on-disk=no"]
 
 def play_api(api):
     env = json.dumps({"method": "GET", "path": api["path"]}).encode()
