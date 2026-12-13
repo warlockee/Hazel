@@ -271,7 +271,7 @@ class _Row extends StatelessWidget {
   final String? badge;
   final int? index;
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => PrefetchOn(film: film, child: InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
@@ -295,5 +295,5 @@ class _Row extends StatelessWidget {
             if (trailing != null) trailing!,
           ]),
         ),
-      );
+      ));
 }

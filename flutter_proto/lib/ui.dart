@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'api.dart';
 import 'brand.dart';
+import 'netproxy.dart';
 
 final navKey = GlobalKey<NavigatorState>();
 /// 桌面版：叠加的页面放在主区域里的子导航（标题栏和侧边栏不被盖住）
@@ -104,6 +105,32 @@ class Cover extends StatelessWidget {
   }
 }
 
+/// 手指按下（还没松开）或者鼠标停在上面一小会儿，就先把这部片的片头取回来：点开时第一帧的数据已经在本机
+class PrefetchOn extends StatefulWidget {
+  const PrefetchOn({super.key, required this.film, required this.child});
+  final Film film;
+  final Widget child;
+  @override
+  State<PrefetchOn> createState() => _PrefetchOnState();
+}
+
+class _PrefetchOnState extends State<PrefetchOn> {
+  Timer? _hover;
+  void _go() => MediaProxy.i.intent(widget.film.playPath);
+  @override
+  void dispose() {
+    _hover?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        onEnter: (_) => _hover = Timer(const Duration(milliseconds: 120), _go),
+        onExit: (_) => _hover?.cancel(),
+        child: Listener(onPointerDown: (_) => _go(), child: widget.child),
+      );
+}
+
 /// 网格里的一格：封面 + 片长 + 标题（+ 可选角标）
 class FilmTile extends StatelessWidget {
   const FilmTile({super.key, required this.film, required this.onTap, this.badge, this.titleLines = 2});
@@ -114,7 +141,7 @@ class FilmTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return InkWell(
+    return PrefetchOn(film: film, child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -133,7 +160,7 @@ class FilmTile extends StatelessWidget {
         const SizedBox(height: 6),
         Text(film.title, maxLines: titleLines, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: cs.onSurface, height: 1.3)),
       ]),
-    );
+    ));
   }
 
   static Widget _pill(String s) => DecoratedBox(

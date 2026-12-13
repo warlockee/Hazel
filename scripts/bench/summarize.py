@@ -2,7 +2,7 @@
 """把 run.py 的 results.json 汇总成中位数表。用法：summarize.py <results.json> [--json]"""
 import json, statistics, sys
 d = json.load(open(sys.argv[1]))
-MODES = ["vlc-file", "vlc-fast-file", "hazel-file", "hazel-file-precise", "old-first", "new-first", "new-ready", "new-ready-precise"]
+MODES = ["vlc-file", "vlc-fast-file", "hazel-file", "hazel-file-precise", "old-first", "new-first", "new-ready", "new-ready-precise", "app", "app-pre"]
 out = {}
 for key, runs in d.items():
     net, f, mode = key.split("|")
@@ -21,6 +21,6 @@ if "--json" in sys.argv: print(json.dumps(out, ensure_ascii=False, indent=1)); s
 fmt = lambda c, k: "  —  " if not c else ("失败 " if k not in c else f"{c[k]:5.2f}")
 for net in out:
     for title, k in (("首帧（秒）", "first"), ("跳转，三次平均（秒）", "seek")):
-        print(f"\n== {net} · {title} ==\n" + "格式".ljust(20) + "".join(m[:13].rjust(14) for m in MODES))
+        print(f"\n== {net} · {title} ==\n" + "格式".ljust(20) + "".join(m[:13].rjust(14) for m in MODES if any(m in out[net][f] for f in out[net])))
         for f in sorted(out[net]):
-            print(f.ljust(22) + "".join(fmt(out[net][f].get(m), k).rjust(14) for m in MODES))
+            print(f.ljust(22) + "".join(fmt(out[net][f].get(m), k).rjust(14) for m in MODES if any(m in out[net][g] for g in out[net])))

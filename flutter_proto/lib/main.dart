@@ -20,6 +20,7 @@ import 'invite.dart';
 import 'links.dart';
 import 'logo.dart';
 import 'native.dart';
+import 'netproxy.dart';
 import 'profile.dart';
 import 'search.dart';
 import 'store.dart';
@@ -37,6 +38,9 @@ Future<void> main() async {
   }
   await Store.i.load();
   await smokeLogin();
+  // 播放器和服务端之间的本机代理：连接常热、提前取片头（见 netproxy.dart）。起不来就算了，播放照旧直连
+  MediaProxy.i.base = () => Store.i.api?.keyed;
+  unawaited(MediaProxy.i.start().then((_) { final s = Store.i.api?.server; if (s != null) MediaProxy.i.warm(s); }, onError: (_) {}));
   Api.onAuthLost = () => Store.i.signOut(notice: '这台设备的连接码已失效，请重新输入');
   if (!isDesktop) Native.orientation('portrait');
   runApp(const App());

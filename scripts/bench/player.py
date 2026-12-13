@@ -6,7 +6,7 @@ import base64, ctypes, json, subprocess, sys, time, urllib.request
 
 # 和 App 里一样的 mpv 设置（flutter_proto/lib/desktop/mpv_backend.dart）
 HAZEL_MPV = ["--cache=yes", "--demuxer-max-bytes=150MiB", "--demuxer-max-back-bytes=50MiB", "--network-timeout=20",
-             "--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,multiple_requests=1", "--hr-seek=no", "--cache-on-disk=no"]
+             "--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,multiple_requests=1", "--vd-lavc-threads=6", "--hr-seek=no", "--cache-on-disk=no"]
 
 def play_api(api):
     env = json.dumps({"method": "GET", "path": api["path"]}).encode()
@@ -89,7 +89,13 @@ def main():
             url, out["api"] = play_api(job["api"])
             out["kind"] = "hls" if ".m3u8" in url else "file"
         seeks = job.get("seeks", "360,+30,60")
+        px = None
+        if job.get("proxy"):
+            px = subprocess.Popen(["proxy_cli", url, *(["--prefetch"] if job["proxy"] == "prefetch" else [])], stdout=subprocess.PIPE, text=True)
+            url = px.stdout.readline().split("URL ", 1)[1].strip()
+            if "READY" not in px.stdout.readline(): raise RuntimeError("本机代理没起来")
         vals, err = run_mpv(url, seeks, precise=bool(job.get("precise"))) if job["player"] == "mpv" else run_vlc(url, seeks, fast=job["player"] == "vlc-fast")
+        if px: px.kill()
         if vals: out["first"] = round(vals[0] + out["api"], 3); out["seeks"] = [round(v, 3) for v in vals[1:]]
         if err: out["error"] = err
     except Exception as e:
