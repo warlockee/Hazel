@@ -38,11 +38,11 @@ class ServerChooser extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('移除 ${c.label}？'),
+        title: Text('退出 ${c.label}？'),
         content: const Text('这台设备在它上面的连接、收藏和观看记录都会删掉。以后要再连，得重新输入连接码。'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('移除')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('退出并移除')),
         ],
       ),
     );
@@ -77,7 +77,7 @@ class ServerChooser extends StatelessWidget {
                   ].join(' · ')),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(onPressed: () => _rename(context, c), icon: const Icon(Icons.edit_outlined), tooltip: '起名字'),
-                    IconButton(onPressed: () => _forget(context, c), icon: const Icon(Icons.close_rounded), tooltip: '移除'),
+                    IconButton(onPressed: () => _forget(context, c), icon: const Icon(Icons.logout_rounded), tooltip: '退出并移除'),
                   ]),
                   onTap: () => c.token.isEmpty ? onAdd(c.server) : Store.i.enter(c),
                 ),

@@ -115,6 +115,8 @@ class Store extends ChangeNotifier {
           Conn('${c['server']}', '${c['token']}', '${c['name'] ?? ''}', c['isAdmin'] == true, (c['lib'] as Map?) ?? const {}, '${c['alias'] ?? ''}')
     ];
     _stash();
+    // 每次打开 App 先不进任何服务器：点「远端」看到的是服务器列表，选一台再进（令牌都留着，不用重新输码）
+    token = null;
   }
 
   /// 收藏 / 历史 / 队列 / 设置：新旧版字段名相同，旧版 localStorage 里的那份可以直接读

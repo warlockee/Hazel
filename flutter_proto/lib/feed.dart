@@ -1044,7 +1044,7 @@ class _OverlayState extends State<_Overlay> {
       ),
       if (st.showStats && s.stat != null)
         Positioned(
-          top: pad.top + 58,
+          top: pad.top + 100,
           left: 10,
           child: IgnorePointer(
             child: ListenableBuilder(

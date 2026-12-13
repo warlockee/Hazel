@@ -16,6 +16,9 @@ void main() {
     final st = Store.i;
     await st.load();
     expect(st.conns.map((c) => c.server), ['https://a.example']);
+    // 打开 App 不自动进：要在列表里选
+    expect(st.api, isNull);
+    st.enter(st.conns.single);
     expect(st.favs, [1, 2]);
 
     // 再连一台：A 留着，B 的收藏从空开始

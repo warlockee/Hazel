@@ -257,6 +257,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       },
                       child: const Text('重试'),
                     ),
+                    TextButton(onPressed: Store.i.leave, child: const Text('换一台服务器')),
                   ]),
                 ),
         ),
@@ -279,7 +280,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       header: (ctx, i) => Positioned(
         top: pad.top + 10,
         left: 12,
-        child: GestureDetector(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          // 现在在哪台服务器上；点它回到「远端」的服务器列表（换一台 / 退出）
+          GestureDetector(
+            onTap: Store.i.leave,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white24)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.dns_outlined, size: 16, color: Colors.white),
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 150),
+                    child: Text(Store.i.labelOf(Store.i.server), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                  ),
+                  const Icon(Icons.arrow_drop_down_rounded, size: 18, color: Colors.white),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          GestureDetector(
           onTap: () => pushPage(LibraryPage(api: widget.api, currentId: i < shown.length ? shown[i].id : null, onPlay: playNow)),
           child: DecoratedBox(
             decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white24)),
@@ -295,7 +317,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ),
             ),
           ),
-        ),
+          ),
+        ]),
       ),
     );
   }
