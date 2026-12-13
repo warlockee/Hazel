@@ -1,0 +1,59 @@
+diff --git a/include/mpv/client.h b/include/mpv/client.h
+index 85cff63..5eac887 100644
+--- a/include/mpv/client.h
++++ b/include/mpv/client.h
+@@ -1730,6 +1730,9 @@ MPV_EXPORT mpv_event *mpv_wait_event(mpv_handle *ctx, double timeout);
+  */
+ MPV_EXPORT void mpv_wakeup(mpv_handle *ctx);
+ 
++/** Calls av_jni_set_java_vm() with the given JavaVM*. */
++MPV_EXPORT int mpv_lavc_set_java_vm(void *vm);
++
+ /**
+  * Set a custom function that should be called when there are new events. Use
+  * this if blocking in mpv_wait_event() to wait for new events is not feasible.
+diff --git a/player/client.c b/player/client.c
+index 96bf202..0e2e849 100644
+--- a/player/client.c
++++ b/player/client.c
+@@ -22,6 +22,8 @@
+ #include <stdint.h>
+ #include <stdlib.h>
+ 
++#include <libavcodec/jni.h>
++
+ #include "common/common.h"
+ #include "common/global.h"
+ #include "common/msg.h"
+@@ -956,6 +958,11 @@ mpv_event *mpv_wait_event(mpv_handle *ctx, double timeout)
+     return event;
+ }
+ 
++int mpv_lavc_set_java_vm(void *vm)
++{
++    return av_jni_set_java_vm(vm, NULL);
++}
++
+ void mpv_wakeup(mpv_handle *ctx)
+ {
+     mp_mutex_lock(&ctx->lock);
+diff --git a/player/command.c b/player/command.c
+index 2baad02..9e7e457 100644
+--- a/player/command.c
++++ b/player/command.c
+@@ -7830,8 +7830,14 @@ void mp_option_run_callback(struct MPContext *mpctx, struct mp_option_callback *
+         uninit_video_out(mpctx);
+         handle_force_window(mpctx, true);
+         reinit_video_chain(mpctx);
+-        if (track)
++        if (track) {
+             queue_seek(mpctx, MPSEEK_RELATIVE, 0.0, MPSEEK_EXACT, 0);
++            // Hazel: do the refresh seek now. Otherwise the next playloop
++            // iteration feeds the new decoder from the middle of a GOP before
++            // the seek runs, and a MediaCodec decoder that never returns such
++            // input buffers makes lavc spin forever.
++            execute_queued_seek(mpctx);
++        }
+ 
+         mp_wakeup_core(mpctx);
+     }

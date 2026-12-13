@@ -68,6 +68,8 @@ bool _hwOk = false;
 File? _marker;
 Directory? _dir;
 
+int _smokeLogs = 0;
+
 Future<bool> _hwAllowed() async {
   if (_hw != null) return _hw!;
   try {
@@ -156,6 +158,18 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     if (kDebugMode) player.stream.log.listen((l) => debugPrint('mpv[${l.prefix}] ${l.level}: ${l.text.trimRight()}'));
     final np = player.platform;
     if (np is NativePlayer) {
+      // 测试包（冒烟模式）：每个播放器把内核日志写到临时目录的 hazel-mpv-<序号>.log，出问题时能看到内核自己怎么说；
+      // 同一目录放一个 hazel-mpv.conf（每行 名字=值），可以不重新打包就试内核的各种开关
+      if (smoke) {
+        await np.setProperty('log-file', '${Directory.systemTemp.path}/hazel-mpv-${++_smokeLogs}.log');
+        final conf = File('${Directory.systemTemp.path}/hazel-mpv.conf');
+        if (conf.existsSync()) {
+          for (final l in conf.readAsLinesSync()) {
+            final i = l.indexOf('=');
+            if (i > 0) await np.setProperty(l.substring(0, i).trim(), l.substring(i + 1).trim());
+          }
+        }
+      }
       await np.setProperty('audio-fallback-to-null', 'yes');
       await np.setProperty('cache', 'yes');
       await np.setProperty('demuxer-max-bytes', '150MiB');
@@ -181,8 +195,8 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     final completer = Completer();
     final hw = await _hwAllowed();
     if (hw && !_hwOk) await _marker!.writeAsString('${DateTime.now().toIso8601String()}\n', flush: true);
-    // 安卓模拟器的软件显卡建不出 mpv 要的 OpenGL 上下文（真机没这个问题）：测试包用 --dart-define=HAZEL_VO=mediacodec_embed，
-    // 让系统解码器直接把画面送到 Surface，不经过 OpenGL
+    // 测试用：--dart-define=HAZEL_VO / HAZEL_HWDEC 可以指定画面输出和解码方式。安卓模拟器上 media_kit 默认强制软解，
+    // 要在模拟器里走手机那条硬解路，用 HAZEL_VO=gpu HAZEL_HWDEC=auto-safe
     const vo = String.fromEnvironment('HAZEL_VO');
     final videoController = VideoController(player,
         configuration: vo.isEmpty

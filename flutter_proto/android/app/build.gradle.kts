@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 import java.util.Properties
 
 // 正式签名：用与现役应用同一套密钥（~/.hazel，不在仓库里）。没有密钥时退回调试签名。
@@ -52,6 +54,22 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("hg") ?: signingConfigs.getByName("debug")
+        }
+    }
+}
+
+// 播放内核 libmpv 用我们自己编的（FFmpeg 7.1 + mpv 0.40，scripts/libmpv/android/build.sh），盖掉 media_kit 自带的 2023 年旧版（FFmpeg 6.0）。
+// 库文件不进 git（四种架构共 60MB），放在 src/main/jniLibs/<架构>/libmpv.so；libmpv.sha256 记着验证过的那一版，
+// 缺了或者对不上就不让打包——否则会悄悄打进旧内核
+android.packaging.jniLibs.pickFirsts += "lib/*/libmpv.so"
+tasks.named("preBuild") {
+    doFirst {
+        file("libmpv.sha256").readLines().filter { it.isNotBlank() }.forEach { line ->
+            val (sum, rel) = line.trim().split(Regex("\\s+"), 2)
+            val f = file("src/main/jniLibs/$rel")
+            if (!f.exists()) throw GradleException("缺少播放内核 ${f.path}：用 scripts/libmpv/android/build.sh 编，或从 ~/.hazel/libmpv-android/ 拷回来")
+            val got = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { b -> "%02x".format(b) }
+            if (got != sum) throw GradleException("播放内核 ${f.path} 和 libmpv.sha256 里记的不是同一版")
         }
     }
 }
