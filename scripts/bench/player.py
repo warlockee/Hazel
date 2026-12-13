@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""在测速容器里跑一次播放，量首帧和跳转延迟。参数是一个 JSON：
+   {"player": "mpv"|"vlc", "url": "...", "api": {"endpoint": "...", "path": "..."}（可选，先问 Hazel 服务端要播放地址）, "seeks": "360,+30,60"}
+   输出一行 JSON：{"api": 秒, "first": 秒, "seeks": [秒…], "error": "…"}。首帧 = 问地址的时间 + 播放器从拿到地址到第一帧画面。"""
+import base64, ctypes, json, subprocess, sys, time, urllib.request
+
+# 和 App 里一样的 mpv 设置（flutter_proto/lib/desktop/mpv_backend.dart）
+HAZEL_MPV = ["--cache=yes", "--demuxer-max-bytes=150MiB", "--demuxer-max-back-bytes=50MiB", "--network-timeout=20",
+             "--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,multiple_requests=1", "--hr-seek=no", "--cache-on-disk=no"]
+
+def play_api(api):
+    env = json.dumps({"method": "GET", "path": api["path"]}).encode()
+    t = time.time()
+    r = urllib.request.urlopen(urllib.request.Request(api["endpoint"] + "/api/edge/request", env, {"content-type": "application/json"}), timeout=120)
+    d = json.load(r)
+    if not d.get("data") or not d["data"].get("video_url"): raise RuntimeError("play api: " + str(d.get("msg")))
+    return d["data"]["video_url"], time.time() - t
+
+def run_mpv(url, seeks, precise=False):
+    p = subprocess.run(["mpv", "--no-config", "--idle=yes", "--vo=null", "--ao=null", "--no-terminal", "--msg-level=all=no,bench=info", "--terminal=yes",
+                        *HAZEL_MPV, *(["--hr-seek=yes"] if precise else []), "--script=/bench/bench.lua", f"--script-opts=bench-url={url},bench-seeks={seeks.replace(",", "/")}"],
+                       capture_output=True, text=True, timeout=180)
+    line = next((l for l in p.stdout.splitlines() if "BENCH " in l), None)
+    if line is None: raise RuntimeError("mpv 没有输出结果: " + (p.stdout + p.stderr)[-300:])
+    parts = line.split("BENCH ", 1)[1].split(",")
+    err = parts.pop() if parts and parts[-1] in ("ERROR", "TIMEOUT") else None
+    vals = [float(x) for x in parts if x]
+    return vals, err
+
+def run_vlc(url, seeks, fast=False):
+    import vlc
+    W, H = 320, 180
+    buf = ctypes.create_string_buffer(W * H * 4)
+    shown = []          # 每一帧送显的 (时刻, 画面左上角时间码读出来的秒数)
+    def stamp():
+        # 样片左上角有 10 个 32x32 的黑白方块（1080p 下），二进制表示第几秒；这里画面缩到了 320x180，每块约 5 像素，读块中心
+        v = 0
+        for i in range(10):
+            x, y = int((i * 32 + 16) * W / 1920), int(16 * H / 1080)
+            if buf.raw[(y * W + x) * 4 + 1] > 128: v |= 1 << i
+        return v
+    @vlc.CallbackDecorators.VideoLockCb
+    def lock(opaque, planes):
+        planes[0] = ctypes.addressof(buf)
+        return None
+    @vlc.CallbackDecorators.VideoUnlockCb
+    def unlock(opaque, picture, planes): pass
+    @vlc.CallbackDecorators.VideoDisplayCb
+    def display(opaque, picture): shown.append((time.time(), stamp()))
+    inst = vlc.Instance("--aout=adummy", "--quiet", "--no-video-title-show", "--no-sub-autodetect-file", "--no-snapshot-preview", *(["--input-fast-seek"] if fast else []))
+    mp = inst.media_player_new()
+    mp.video_set_callbacks(lock, unlock, display, None)
+    mp.video_set_format("RV32", W, H, W * 4)
+    failed = []
+    mp.event_manager().event_attach(vlc.EventType.MediaPlayerEncounteredError, lambda e: failed.append(1))
+    mp.set_media(inst.media_new(url))
+    def wait(pred, limit=120):
+        t = time.time()
+        while time.time() - t < limit:
+            if failed: return "ERROR"
+            if pred(): return None
+            time.sleep(0.002)
+        return "TIMEOUT"
+    vals = []
+    t0 = time.time(); mp.play()
+    err = wait(lambda: shown)
+    if not err and mp.get_length() <= 0 and (time.sleep(2) or mp.get_length() <= 0):
+        vals.append(shown[0][0] - t0); err = "NOSEEK"      # 不知道总时长，按时间跳不了（VLC 播 HTTP 上的 TS 就是这样）
+    elif not err:
+        vals.append(shown[0][0] - t0)
+        for s in seeks.split(","):
+            time.sleep(1.5)
+            target = shown[-1][1] + float(s[1:]) if s.startswith("+") else float(s)
+            t0 = time.time(); mp.set_time(int(target * 1000))
+            # 新位置的第一帧：跳转命令之后送显、时间码落在目标附近的第一帧（VLC 默认跳到目标之前最近的关键帧，所以允许早一些）
+            hit = lambda: next((t for t, sec in shown if t > t0 and target - 20 <= sec <= target + 5), None)
+            err = wait(lambda: hit() is not None)
+            if err: break
+            vals.append(hit() - t0)
+    mp.stop()
+    return vals, err
+
+def main():
+    job = json.loads(sys.argv[1])
+    out = {"api": 0.0}
+    try:
+        url = job.get("url")
+        if job.get("api"):
+            url, out["api"] = play_api(job["api"])
+            out["kind"] = "hls" if ".m3u8" in url else "file"
+        seeks = job.get("seeks", "360,+30,60")
+        vals, err = run_mpv(url, seeks, precise=bool(job.get("precise"))) if job["player"] == "mpv" else run_vlc(url, seeks, fast=job["player"] == "vlc-fast")
+        if vals: out["first"] = round(vals[0] + out["api"], 3); out["seeks"] = [round(v, 3) for v in vals[1:]]
+        if err: out["error"] = err
+    except Exception as e:
+        out["error"] = str(e)[:300]
+    out["api"] = round(out["api"], 3)
+    print("RESULT " + json.dumps(out))
+
+main()

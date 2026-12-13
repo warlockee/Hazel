@@ -221,6 +221,12 @@ class _SettingsPageState extends State<SettingsPage> {
               value: st.muteOnStartup,
               onChanged: st.setMuteOnStartup,
             ),
+            SwitchListTile(
+              title: const Text('显示播放信息'),
+              subtitle: const Text('在播放页上显示起播、跳转用了多久，以及解码方式'),
+              value: st.showStats,
+              onChanged: st.setShowStats,
+            ),
             _section('本地数据'),
             ListTile(title: const Text('收藏和观看记录'), trailing: const Icon(Icons.chevron_right_rounded), onTap: () {
                 Navigator.pop(context);

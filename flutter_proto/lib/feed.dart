@@ -13,6 +13,7 @@ import 'package:video_player/video_player.dart';
 import 'api.dart';
 import 'brand.dart';
 import 'native.dart';
+import 'desktop/mpv_backend.dart' show PlayStat, playStatFor, playStatsOn;
 import 'desktop/player.dart';
 import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
@@ -53,6 +54,8 @@ class Slot extends ChangeNotifier {
   /// 最近一次拖动的目标（还没真正播起来）；断网重试时从这里接着放，而不是退回老位置
   double? _lastSeek;
   double? _resumeAt;
+  /// 设置里打开「显示播放信息」时才有
+  PlayStat? stat;
 
   double get duration {
     final d = ctl?.value.duration.inMilliseconds ?? 0;
@@ -63,8 +66,10 @@ class Slot extends ChangeNotifier {
 
   Future<void> _start() async {
     try {
+      final sw = Stopwatch()..start();
       final info = await api.play(film.id, ep: ep);
       if (_disposed) return;
+      if (playStatsOn) stat = playStatFor(info.url)..apiMs = sw.elapsedMilliseconds;
       durHint = info.duration;
       final c = VideoPlayerController.networkUrl(
         Uri.parse(info.url),
@@ -1001,6 +1006,22 @@ class _OverlayState extends State<_Overlay> {
           _railBtn(Icons.fullscreen_rounded, '全屏', () => feed._enterFull()),
         ]),
       ),
+      if (st.showStats && s.stat != null)
+        Positioned(
+          top: pad.top + 58,
+          left: 10,
+          child: IgnorePointer(
+            child: ListenableBuilder(
+              listenable: s.stat!,
+              builder: (_, __) {
+                final x = s.stat!;
+                String sec(int? ms) => ms == null ? '—' : '${(ms / 1000).toStringAsFixed(2)} 秒';
+                final start = x.firstMs == null ? '—' : '${(((x.apiMs ?? 0) + x.firstMs!) / 1000).toStringAsFixed(2)} 秒';
+                return _bubble('起播 $start（要地址 ${sec(x.apiMs)} + 首帧 ${sec(x.firstMs)}）\n跳转 ${sec(x.seekMs)}\n${x.decoder}  ${x.video}  ${c != null && c.dataSource.contains('.m3u8') ? '分段' : '原文件'}', 11);
+              },
+            ),
+          ),
+        ),
       // 横向视频：画面上方给个「横屏观看」（下方留给字幕）
       if (wide && feed.zoom <= 1.01)
         Align(

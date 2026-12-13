@@ -35,7 +35,7 @@ const CACHE_DIR = path.resolve(opt("cache", process.env.CACHE_DIR || (DATA_DIR ?
 const MODELS_DIR = path.resolve(opt("models-dir", process.env.MODELS_DIR || path.join(CACHE_DIR, "models")));
 const CACHE_MAX_BYTES = Number(opt("cache-max-gb", process.env.CACHE_MAX_GB || 20)) * 1024 ** 3;
 const HLS_TIME = 6; // 转码时的分片秒数；拷贝流时由源文件关键帧间隔决定
-const VIDEO_EXT = new Set([".mp4", ".mkv", ".mov", ".avi", ".ts", ".m4v", ".webm", ".flv", ".wmv", ".rmvb"]);
+const VIDEO_EXT = new Set([".mp4", ".mkv", ".mov", ".avi", ".ts", ".m2ts", ".m4v", ".webm", ".flv", ".wmv", ".rmvb", ".mpg", ".mpeg"]);
 const IMAGE_EXT = [".jpg", ".jpeg", ".png", ".webp"];
 const OTHER = "其他";
 

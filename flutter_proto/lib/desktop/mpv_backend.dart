@@ -26,6 +26,21 @@ import 'smoke.dart';
 // https://github.com/dart-lang/linter/issues/1381
 // ignore_for_file: close_sinks
 
+/// 播放信息（设置里打开「显示播放信息」）：在真机上量出来的耗时，按播放地址存。
+/// apiMs = 向服务器要播放地址；firstMs = 播放器从拿到地址到第一帧画面出来；seekMs = 最近一次跳转从下命令到新画面出来。
+class PlayStat extends ChangeNotifier {
+  int? apiMs, firstMs, seekMs;
+  String decoder = '', video = '';
+  void changed() => notifyListeners();
+}
+
+bool playStatsOn = false;
+final _stats = <String, PlayStat>{};
+PlayStat playStatFor(String url) {
+  if (_stats.length > 40) _stats.remove(_stats.keys.first);
+  return _stats.putIfAbsent(url, PlayStat.new);
+}
+
 /// package:media_kit implementation of [VideoPlayerPlatform].
 ///
 /// References:
@@ -88,6 +103,7 @@ void _confirmHw() {
 class MediaKitVideoPlayer extends VideoPlayerPlatform {
   // The implementation uses [Player.hashCode] as texture ID.
   final _players = HashMap<int, Player>();
+  final _urls = HashMap<int, String>();
   final _completers = HashMap<int, Completer<void>>();
   final _videoControllers = HashMap<int, VideoController>();
   final _streamControllers = HashMap<int, StreamController<VideoEvent>>();
@@ -125,6 +141,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     );
 
     _players.remove(textureId);
+    _urls.remove(textureId);
     _videoControllers.remove(textureId);
     _streamControllers.remove(textureId);
     _streamSubscriptions.remove(textureId);
@@ -200,6 +217,20 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     }
 
     smokeReport('open $resource');
+    _urls[textureId] = resource;
+    if (playStatsOn && np is NativePlayer) {
+      final sw = Stopwatch()..start();
+      final st = playStatFor(resource);
+      unawaited(videoController.waitUntilFirstFrameRendered.then((_) async {
+        st.firstMs = sw.elapsedMilliseconds;
+        try {
+          final hw = await np.getProperty('hwdec-current');
+          st.decoder = hw.isEmpty || hw == 'no' ? '软解' : '硬解 $hw';
+          st.video = '${await np.getProperty('video-codec')} ${await np.getProperty('width')}x${await np.getProperty('height')}';
+        } catch (_) {}
+        st.changed();
+      }).catchError((_) {}));
+    }
     await player.open(
       Media(
         resource,
@@ -250,7 +281,25 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
   /// Sets the video position to a [Duration] from the start.
   @override
   Future<void> seekTo(int textureId, Duration position) async {
-    return _players[textureId]?.seek(position);
+    final player = _players[textureId];
+    final np = player?.platform;
+    final url = _urls[textureId];
+    if (!playStatsOn || np is! NativePlayer || url == null) return player?.seek(position);
+    final sw = Stopwatch()..start();
+    await player!.seek(position);
+    // mpv 的 seeking 属性：从下命令到新位置的画面出来之前一直是 yes
+    unawaited(() async {
+      try {
+        for (var i = 0; i < 1500; i++) {
+          await Future.delayed(const Duration(milliseconds: 16));
+          if (!_players.containsKey(textureId)) return;
+          if (await np.getProperty('seeking') != 'yes') break;
+        }
+        playStatFor(url)
+          ..seekMs = sw.elapsedMilliseconds
+          ..changed();
+      } catch (_) {}
+    }());
   }
 
   /// Sets the playback speed to a [speed] value indicating the playback rate.

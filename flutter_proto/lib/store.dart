@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'desktop/mpv_backend.dart' show playStatsOn;
 import 'invite.dart';
 
 class Hist {
@@ -53,6 +54,8 @@ class Store extends ChangeNotifier {
   /// 音量（桌面版有音量条；安卓一直是 1）
   double volume = 0.7;
   bool muteOnStartup = true;
+  /// 播放页上显示起播 / 跳转耗时和解码方式（排查「慢」用）
+  bool showStats = false;
   SubMode subMode = SubMode.zh;
   bool dark = true;
 
@@ -93,6 +96,8 @@ class Store extends ChangeNotifier {
     muted = j['muted'] != false;
     volume = ((j['volume'] as num?)?.toDouble() ?? 0.7).clamp(0.0, 1.0);
     muteOnStartup = j['muteOnStartup'] != false;
+    showStats = j['showStats'] == true;
+    playStatsOn = showStats;
     subMode = SubMode.values.firstWhere((m) => m.name == j['subMode'], orElse: () => SubMode.zh);
   }
 
@@ -122,6 +127,7 @@ class Store extends ChangeNotifier {
         'muted': muted,
         'volume': volume,
         'muteOnStartup': muteOnStartup,
+        'showStats': showStats,
         'subMode': subMode.name,
         'dark': dark,
       };
@@ -238,6 +244,12 @@ class Store extends ChangeNotifier {
 
   void setMuteOnStartup(bool v) {
     muteOnStartup = v;
+    changed();
+  }
+
+  void setShowStats(bool v) {
+    showStats = v;
+    playStatsOn = v;
     changed();
   }
 
