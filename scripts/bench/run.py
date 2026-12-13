@@ -11,6 +11,8 @@
   old-first   Hazel 内核 + 旧版服务端（--old 指的那份代码），第一次播这部片
   new-first   Hazel 内核 + 新版服务端，备片还没做完时第一次播（只测需要备片的格式）
   new-ready   Hazel 内核 + 新版服务端，备片已完成
+  app-file    App 直接播一个陌生地址的原文件：mpv 前面有本机代理（下过的留着、认格式提前取末尾），连接没热过
+  app-file-ff6  同上，但播放器按 FFmpeg 6 的行为（算时长固定读末尾 250KB；现在安卓包里的 libmpv 是这个版本）
   app         同 new-ready，但和 App 里一样，播放器前面有本机代理（和服务端的连接常热）
   app-pre     同 app，并且点播前已经把片头取回来了（App 里手指 / 鼠标落到片子上就开始取）
   hazel-file-precise / new-ready-precise  同 hazel-file / new-ready，但跳转精确到帧（mpv 的 hr-seek；默认那两组是跳到关键帧）
@@ -165,6 +167,8 @@ def main():
                         if mode == "vlc-file": job = {"player": "vlc", "url": f"http://{PROXY}:8101/bench/{f}"}
                         elif mode == "vlc-fast-file": job = {"player": "vlc-fast", "url": f"http://{PROXY}:8101/bench/{f}"}
                         elif mode in ("hazel-file", "hazel-file-precise"): job = {"player": "mpv", "url": f"http://{PROXY}:8101/bench/{f}"}
+                        elif mode == "app-file": job = {"player": "mpv", "url": f"http://{PROXY}:8101/bench/{f}", "proxy": "cold"}
+                        elif mode == "app-file-ff6": job = {"player": "mpv", "url": f"http://{PROXY}:8101/bench/{f}", "proxy": "cold", "ff6": True}
                         else:
                             if f not in idmap[mode]: runs.append({"error": "服务端不认这种文件"}); continue
                             if mode in ("old-first", "new-first"):

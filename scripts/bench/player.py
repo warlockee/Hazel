@@ -6,7 +6,7 @@ import base64, ctypes, json, subprocess, sys, time, urllib.request
 
 # 和 App 里一样的 mpv 设置（flutter_proto/lib/desktop/mpv_backend.dart）
 HAZEL_MPV = ["--cache=yes", "--demuxer-max-bytes=150MiB", "--demuxer-max-back-bytes=50MiB", "--network-timeout=20",
-             "--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,multiple_requests=1", "--vd-lavc-threads=6", "--hr-seek=no", "--cache-on-disk=no"]
+             "--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,multiple_requests=1", "--vd-lavc-threads=6", "--demuxer-lavf-analyzeduration=0.1", "--hr-seek=no", "--cache-on-disk=no"]
 
 def play_api(api):
     env = json.dumps({"method": "GET", "path": api["path"]}).encode()
@@ -16,9 +16,12 @@ def play_api(api):
     if not d.get("data") or not d["data"].get("video_url"): raise RuntimeError("play api: " + str(d.get("msg")))
     return d["data"]["video_url"], time.time() - t
 
-def run_mpv(url, seeks, precise=False):
+# FFmpeg 7 起才有的开关（算时长只读末尾 50KB）；App 里按播放器的 FFmpeg 版本决定开不开，这里用 ff6 模拟老版本
+FF7 = ["--demuxer-lavf-o=duration_probesize=50000"]
+
+def run_mpv(url, seeks, precise=False, ff6=False):
     p = subprocess.run(["mpv", "--no-config", "--idle=yes", "--vo=null", "--ao=null", "--no-terminal", "--msg-level=all=no,bench=info", "--terminal=yes",
-                        *HAZEL_MPV, *(["--hr-seek=yes"] if precise else []), "--script=/bench/bench.lua", f"--script-opts=bench-url={url},bench-seeks={seeks.replace(",", "/")}"],
+                        *HAZEL_MPV, *([] if ff6 else FF7), *(["--hr-seek=yes"] if precise else []), "--script=/bench/bench.lua", f"--script-opts=bench-url={url},bench-seeks={seeks.replace(",", "/")}"],
                        capture_output=True, text=True, timeout=180)
     line = next((l for l in p.stdout.splitlines() if "BENCH " in l), None)
     if line is None: raise RuntimeError("mpv 没有输出结果: " + (p.stdout + p.stderr)[-300:])
@@ -91,10 +94,10 @@ def main():
         seeks = job.get("seeks", "360,+30,60")
         px = None
         if job.get("proxy"):
-            px = subprocess.Popen(["proxy_cli", url, *(["--prefetch"] if job["proxy"] == "prefetch" else [])], stdout=subprocess.PIPE, text=True)
+            px = subprocess.Popen(["proxy_cli", url, *({"prefetch": ["--prefetch"], "cold": ["--cold"]}.get(job["proxy"], [])), *([] if job.get("ff6") else ["--ffmpeg7"])], stdout=subprocess.PIPE, text=True)
             url = px.stdout.readline().split("URL ", 1)[1].strip()
             if "READY" not in px.stdout.readline(): raise RuntimeError("本机代理没起来")
-        vals, err = run_mpv(url, seeks, precise=bool(job.get("precise"))) if job["player"] == "mpv" else run_vlc(url, seeks, fast=job["player"] == "vlc-fast")
+        vals, err = run_mpv(url, seeks, precise=bool(job.get("precise")), ff6=bool(job.get("ff6"))) if job["player"] == "mpv" else run_vlc(url, seeks, fast=job["player"] == "vlc-fast")
         if px: px.kill()
         if vals: out["first"] = round(vals[0] + out["api"], 3); out["seeks"] = [round(v, 3) for v in vals[1:]]
         if err: out["error"] = err

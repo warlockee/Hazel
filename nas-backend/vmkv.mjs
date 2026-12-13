@@ -293,14 +293,16 @@ async function build(file) {
 const plans = new Map();   // key -> plan | null；内存里留最近几部（一部两小时的片约 10MB）
 const KEEP = 6;
 /** 返回 { size, … } 给 sendVmkv 用；做不了返回 null。key 要随文件大小和修改时间变 */
-export async function vmkvPlan(file, key) {
+export function vmkvPlan(file, key) {
   if (plans.has(key)) { const p = plans.get(key); plans.delete(key); plans.set(key, p); return p; }
-  let plan = null;
-  try { plan = await build(file); } catch { plan = null; }
-  plans.set(key, plan);
-  let live = [...plans].filter(([, p]) => p).length;
-  for (const [k, p] of plans) { if (live <= KEEP) break; if (p && k !== key) { plans.delete(k); live--; } }
-  return plan;
+  // 存的是「正在算」的那一份：App 打开一部片时会同时发几个请求，只算一次
+  const job = build(file).catch(() => null);
+  plans.set(key, job);
+  job.then(() => {
+    let live = plans.size;
+    for (const k of plans.keys()) { if (live <= KEEP) break; if (k !== key) { plans.delete(k); live--; } }
+  });
+  return job;
 }
 
 async function readAt(fd, buf, pos) {

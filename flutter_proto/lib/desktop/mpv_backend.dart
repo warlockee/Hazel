@@ -21,6 +21,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import '../api.dart' show appName;
+import '../netproxy.dart';
 import 'smoke.dart';
 
 // https://github.com/dart-lang/linter/issues/1381
@@ -164,6 +165,15 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       // 拖动：跳到最近的关键帧就开始放（media_kit 默认要精确到帧，得从上一个关键帧一路解码过去，高码率 / 软解时要等好几秒）
       // 软解时线程越多，出第一帧前要先读进来的帧越多（N 个线程要 N-1 帧）；6 个够解 4K，首帧和跳转各快 0.1 秒多
       await np.setProperty('vd-lavc-threads', '6');
+      // TS / MPG 这类没有文件头的格式，默认要读 5 秒的内容（MPG 是 5MB）才肯开始；0.1 秒就够认出各条流，后面出现的流播放器会自己加上
+      await np.setProperty('demuxer-lavf-analyzeduration', '0.1');
+      // 这类格式的时长要读文件末尾才知道：默认读 250KB，50KB 就够找到最后一个时间戳（找不到播放器会自己加倍重读）。
+      // 这个开关 FFmpeg 7 才有；更老的照旧读 250KB，本机代理按 250KB 提前取
+      final ff = RegExp(r'(\d+)\.\d').firstMatch(await np.getProperty('ffmpeg-version').catchError((_) => ''))?.group(1);
+      if ((int.tryParse(ff ?? '') ?? 0) >= 7) {
+        await np.setProperty('demuxer-lavf-o', 'duration_probesize=50000');
+        MediaProxy.tailBytes = 64 * 1024;
+      }
       await np.setProperty('hr-seek', 'no');
       // 缓存只放内存：media_kit 默认还想写磁盘，手机上建不出来，每部片白报一次错
       await np.setProperty('cache-on-disk', 'no');

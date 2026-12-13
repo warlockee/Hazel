@@ -2,7 +2,7 @@
 """把 run.py 的 results.json 汇总成中位数表。用法：summarize.py <results.json> [--json]"""
 import json, statistics, sys
 d = json.load(open(sys.argv[1]))
-MODES = ["vlc-file", "vlc-fast-file", "hazel-file", "hazel-file-precise", "old-first", "new-first", "new-ready", "new-ready-precise", "app", "app-pre"]
+MODES = ["vlc-file", "vlc-fast-file", "hazel-file", "app-file", "app-file-ff6", "hazel-file-precise", "old-first", "new-first", "new-ready", "new-ready-precise", "app", "app-pre"]
 out = {}
 for key, runs in d.items():
     net, f, mode = key.split("|")
