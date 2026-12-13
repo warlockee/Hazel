@@ -48,6 +48,11 @@ void main() {
     expect(b.token, 'tb');
     expect(b.lib['favs'], [9]);
 
+    // 别名存得住，断开重连也不丢
+    st.rename(b, ' 家里的 NAS ');
+    expect(st.labelOf('https://b.example'), '家里的 NAS');
+    expect(st.labelOf('https://a.example'), 'a.example');
+
     // 给 A 重新输码：原来的收藏接上
     st.signedIn(Api('https://a.example', 'ta2'), {'nickname': '甲'});
     expect(st.favs, [1, 2]);

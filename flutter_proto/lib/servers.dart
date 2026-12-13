@@ -12,11 +12,33 @@ class ServerChooser extends StatelessWidget {
   final void Function([String? server]) onAdd;
   final double bottomInset;
 
+  Future<void> _rename(BuildContext context, Conn c) async {
+    final ctl = TextEditingController(text: c.alias);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('给这台服务器起个名字'),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          maxLength: 20,
+          decoration: InputDecoration(hintText: serverLabel(c.server), helperText: '只在这台设备上显示；留空就显示地址', border: const OutlineInputBorder()),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctl.text), child: const Text('保存')),
+        ],
+      ),
+    );
+    if (v != null) Store.i.rename(c, v);
+  }
+
   Future<void> _forget(BuildContext context, Conn c) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('移除 ${serverLabel(c.server)}？'),
+        title: Text('移除 ${c.label}？'),
         content: const Text('这台设备在它上面的连接、收藏和观看记录都会删掉。以后要再连，得重新输入连接码。'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
@@ -48,11 +70,15 @@ class ServerChooser extends StatelessWidget {
                 child: ListTile(
                   key: ValueKey('conn ${c.server}'),
                   leading: const Icon(Icons.dns_outlined),
-                  title: Text(serverLabel(c.server), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(c.token.isEmpty
-                      ? '要重新输入连接码'
-                      : [if (c.name.isNotEmpty) c.name, if (c.isAdmin) '管理员'].join(' · ')),
-                  trailing: IconButton(onPressed: () => _forget(context, c), icon: const Icon(Icons.close_rounded), tooltip: '移除'),
+                  title: Text(c.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text([
+                    if (c.alias.isNotEmpty) serverLabel(c.server),
+                    if (c.token.isEmpty) '要重新输入连接码' else ...[if (c.name.isNotEmpty) c.name, if (c.isAdmin) '管理员'],
+                  ].join(' · ')),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(onPressed: () => _rename(context, c), icon: const Icon(Icons.edit_outlined), tooltip: '起名字'),
+                    IconButton(onPressed: () => _forget(context, c), icon: const Icon(Icons.close_rounded), tooltip: '移除'),
+                  ]),
                   onTap: () => c.token.isEmpty ? onAdd(c.server) : Store.i.enter(c),
                 ),
               ),

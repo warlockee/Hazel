@@ -27,13 +27,16 @@ class Hist {
 
 /// 一台连过的服务器：地址、它签发给这台设备的令牌、在它上面的收藏 / 历史 / 搜索记录 / 待播（片子编号是各服务器自己的，不能混）
 class Conn {
-  Conn(this.server, this.token, this.name, this.isAdmin, [this.lib = const {}]);
+  Conn(this.server, this.token, this.name, this.isAdmin, [this.lib = const {}, this.alias = '']);
   final String server;
   /// 空 = 断开过 / 失效了，要重新输连接码
   String token, name;
   bool isAdmin;
   Map lib;
-  Map<String, dynamic> toJson() => {'server': server, 'token': token, 'name': name, 'isAdmin': isAdmin, 'lib': lib};
+  /// 用户给这台起的名字（只存在本机）；空 = 显示地址
+  String alias;
+  String get label => alias.isNotEmpty ? alias : serverLabel(server);
+  Map<String, dynamic> toJson() => {'server': server, 'token': token, 'name': name, 'isAdmin': isAdmin, 'lib': lib, 'alias': alias};
 }
 
 class LocalHist {
@@ -109,7 +112,7 @@ class Store extends ChangeNotifier {
     conns = [
       for (final c in (j['conns'] as List? ?? const []))
         if (c is Map && c['server'] is String && c['token'] is String)
-          Conn('${c['server']}', '${c['token']}', '${c['name'] ?? ''}', c['isAdmin'] == true, (c['lib'] as Map?) ?? const {})
+          Conn('${c['server']}', '${c['token']}', '${c['name'] ?? ''}', c['isAdmin'] == true, (c['lib'] as Map?) ?? const {}, '${c['alias'] ?? ''}')
     ];
     _stash();
   }
@@ -244,6 +247,14 @@ class Store extends ChangeNotifier {
     token = null;
     isAdmin = false;
     wantRemote = true;
+    changed(now: true);
+  }
+
+  /// 某台服务器显示成什么：起过别名用别名，否则是地址
+  String labelOf(String server) => conns.where((c) => c.server == server).firstOrNull?.label ?? serverLabel(server);
+
+  void rename(Conn c, String alias) {
+    c.alias = alias.trim();
     changed(now: true);
   }
 

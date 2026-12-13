@@ -86,7 +86,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(st.name.isEmpty ? '这台设备' : st.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 2),
-                      Text('已连接 ${serverLabel(st.server)}${st.isAdmin ? ' · 管理员' : ''}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
+                      Text('已连接 ${st.labelOf(st.server)}${st.isAdmin ? ' · 管理员' : ''}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
                     ]),
                   ),
                   TextButton(onPressed: Store.i.leave, child: const Text('换服务器')),
