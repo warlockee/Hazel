@@ -1,5 +1,6 @@
 // 原生通道 "hazel/native" 的 Dart 封装（实现见 android/app/src/main/kotlin/com/aimesh/player/MainActivity.kt；
-// iOS 只实现了 physical，见 ios/Runner/AppDelegate.swift，转屏和震动用 Flutter 自带的）。
+// iOS 只实现了 physical，见 ios/Runner/AppDelegate.swift，转屏和震动用 Flutter 自带的；
+// macOS 只有「打开方式」送来的文件，见 macos/Runner/AppDelegate.swift）。
 import 'dart:async';
 import 'dart:io';
 
@@ -24,7 +25,21 @@ class Native {
     _listening = true;
     _ch.setMethodCallHandler((call) async {
       if (call.method == 'physical') _physical.add('${call.arguments}');
+      if (call.method == 'openFile') onOpenFile?.call('${call.arguments}');
     });
+  }
+
+  /// macOS：访达里「用 Hazel 打开」送来的文件（file:// 地址）。先取走启动时攒下的，之后来的随到随送
+  static void Function(String uri)? onOpenFile;
+  static Future<void> listenOpenFiles(void Function(String uri) f) async {
+    if (!Platform.isMacOS) return;
+    onOpenFile = f;
+    _listen();
+    try {
+      for (final u in (await _ch.invokeMethod<List>('takeOpened')) ?? const []) {
+        f('$u');
+      }
+    } catch (_) {}
   }
 
   static Future<Map<String, dynamic>> info() async {

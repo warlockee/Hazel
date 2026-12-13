@@ -8,6 +8,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
 import 'invite.dart';
+import 'native.dart';
 import 'openfile.dart';
 import 'store.dart';
 import 'ui.dart';
@@ -20,6 +21,8 @@ class Links {
     // uriLinkStream 也会送出冷启动时的那条链接
     // 要原样的字符串：Windows 送来的 file:C:\… 不是合法的 URI
     _sub ??= AppLinks().stringLinkStream.listen(handle, onError: (_) {});
+    // macOS 上 app_links 不转交文件，走自己的原生通道
+    Native.listenOpenFiles(handle);
   }
 
   static Future<void> handle(String link) async {

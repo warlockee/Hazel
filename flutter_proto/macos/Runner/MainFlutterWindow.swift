@@ -15,6 +15,7 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    HazelFiles.shared.attach(flutterViewController.engine.binaryMessenger)
 
     // 系统每次重新布局标题栏（改大小、退出全屏、切换主窗口）都会把红绿灯放回默认位置，跟着再摆一次
     for name in [NSWindow.didResizeNotification, NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
