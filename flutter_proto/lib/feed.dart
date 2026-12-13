@@ -712,8 +712,8 @@ class _Overlay extends StatefulWidget {
 }
 
 class _OverlayState extends State<_Overlay> {
-  /// 双击（及连点）一次跳 10 秒，左右滑一次跳 5 秒
-  static const seekStep = 10.0, swipeStep = 5.0;
+  /// 双击（及连点）一次跳 10 秒；左右滑按滑的距离算，见 swipeSeconds
+  static const seekStep = 10.0;
   Subs? subs;
   String? flash;
   Timer? flashTimer;
@@ -726,8 +726,49 @@ class _OverlayState extends State<_Overlay> {
   Timer? _pendingTap;
   bool _seekMode = false;
 
-  // 横滑
+  // 横滑：按住往左右拖，拖得越远跳得越多（和 VLC 一样松手才真的跳），拖的时候屏幕上显示会跳到哪
   double _hdx = 0;
+  bool get _canSwipeSeek => s.ready && feed.zoom <= 1.01 && !feed._pinching;
+
+  /// 滑过屏幕宽度的 frac（带正负）→ 跳多少秒：轻轻一划约 5 秒，四分之一屏约 30 秒，半屏约 2 分钟，整屏 10 分钟
+  static double swipeSeconds(double frac) {
+    final f = frac.abs().clamp(0.0, 1.0);
+    if (f < 0.022) return 0; // 手抖
+    return frac.sign * (90 * f + 510 * f * f * f);
+  }
+
+  /// 这次横滑会跳到的位置（秒）；没滑够返回 null
+  double? _swipeTarget() {
+    final w = context.size?.width ?? 0;
+    if (w <= 0) return null;
+    final d = swipeSeconds(_hdx / w);
+    if (d == 0) return null;
+    final dur = s.duration;
+    return (s.position + d).clamp(0.0, dur > 0 ? dur : double.infinity).toDouble();
+  }
+
+  static String _hms(double sec) {
+    final t = sec.round(), h = t ~/ 3600, m = (t % 3600) ~/ 60, x = t % 60;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return h > 0 ? '$h:${two(m)}:${two(x)}' : '${two(m)}:${two(x)}';
+  }
+
+  void _swipeUpdate() {
+    final t = _canSwipeSeek ? _swipeTarget() : null;
+    flashTimer?.cancel();
+    if (t == null) return setState(() => flash = null);
+    final d = (t - s.position).round();
+    setState(() => flash = '${d < 0 ? '−' : '+'}${_hms(d.abs().toDouble())}  →  ${_hms(t)}');
+  }
+
+  void _swipeEnd({bool cancel = false}) {
+    final t = !cancel && _canSwipeSeek ? _swipeTarget() : null;
+    _hdx = 0;
+    if (t == null) return setState(() => flash = null);
+    s.seekTo(t);
+    flashTimer?.cancel();
+    flashTimer = Timer(const Duration(milliseconds: 700), () => mounted ? setState(() => flash = null) : null);
+  }
   // 长按
   bool _longPress = false, _lockArmed = false;
   double _lpStartY = 0;
@@ -908,11 +949,11 @@ class _OverlayState extends State<_Overlay> {
             })
             ..onUpdate = ((d) {
               _hdx += d.delta.dx;
+              _swipeUpdate();
             })
-            ..onEnd = (_) {
-              // 往右滑快进、往左滑快退；放大时单指是拖动画面，不快进
-              if (feed.zoom <= 1.01 && !feed._pinching && _hdx.abs() > 48) seekBy(_hdx > 0 ? swipeStep : -swipeStep);
-            },
+            // 往右拖快进、往左拖快退；放大时单指是拖动画面，不快进
+            ..onEnd = ((_) => _swipeEnd())
+            ..onCancel = (() => _swipeEnd(cancel: true)),
         ),
       };
 
