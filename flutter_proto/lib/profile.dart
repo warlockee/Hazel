@@ -189,9 +189,25 @@ class _ProfilePageState extends State<ProfilePage> {
 /* ───────────── 设置 ───────────── */
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, required this.api, required this.onSignOut});
-  final Api api;
-  final VoidCallback onSignOut;
+  /// 没进服务器时也能打开（本机 / 远端页右上角）：那时 api 为空，只显示和服务器无关的几项
+  const SettingsPage({super.key, this.api, this.onSignOut});
+  final Api? api;
+  final VoidCallback? onSignOut;
+
+  /// 从「本机」「远端」页右上角打开：进着服务器就带上它（设置里有连接、设备管理那几项）
+  static void open() {
+    final api = Store.i.api;
+    pushPage(SettingsPage(
+      api: api,
+      onSignOut: api == null
+          ? null
+          : () async {
+              navKey.currentState?.popUntil((r) => r.isFirst);
+              await api.logout();
+              Store.i.signOut();
+            },
+    ));
+  }
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
@@ -237,7 +253,7 @@ class _SettingsPageState extends State<SettingsPage> {
               onChanged: st.setShowStats,
             ),
             _section('本地数据'),
-            ListTile(title: const Text('收藏和观看记录'), trailing: const Icon(Icons.chevron_right_rounded), onTap: () {
+            if (widget.api != null) ListTile(title: const Text('收藏和观看记录'), trailing: const Icon(Icons.chevron_right_rounded), onTap: () {
                 Navigator.pop(context);
                 deskGoTab?.call(2);
               }, subtitle: Text('${st.favs.length} 部收藏 · ${st.history.length} 条观看记录 · 待播 ${st.queue.length} 部')),
@@ -251,20 +267,22 @@ class _SettingsPageState extends State<SettingsPage> {
                 toast('缓存已清理');
               },
             ),
-            if (st.isAdmin) ...[
+            if (widget.api != null && st.isAdmin) ...[
               _section('管理'),
               ListTile(
                 title: const Text('设备管理'),
                 trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => pushPage(DevicesPage(api: widget.api)),
+                onTap: () => pushPage(DevicesPage(api: widget.api!)),
               ),
             ],
-            _section('连接'),
-            ListTile(
-              title: const Text('服务器'),
-              subtitle: Text(host),
-              trailing: TextButton(onPressed: () => _changeCode(context), child: const Text('更换连接码')),
-            ),
+            if (widget.api != null) ...[
+              _section('连接'),
+              ListTile(
+                title: const Text('服务器'),
+                subtitle: Text(host),
+                trailing: TextButton(onPressed: () => _changeCode(context), child: const Text('更换连接码')),
+              ),
+            ],
             _section('其他'),
             ListTile(
               title: const Text('检查更新'),
@@ -284,10 +302,12 @@ class _SettingsPageState extends State<SettingsPage> {
             ListTile(
               title: const Text('关于'),
               subtitle: Text('Hazel 榛子 ${isDesktop ? (Platform.isMacOS ? 'macOS' : (Platform.isWindows ? 'Windows' : 'Linux')) : (Platform.isIOS ? 'iPhone' : '安卓')} 版 $version'),
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: st.server));
-                toast('已复制服务器地址');
-              },
+              onTap: widget.api == null
+                  ? null
+                  : () {
+                      Clipboard.setData(ClipboardData(text: st.server));
+                      toast('已复制服务器地址');
+                    },
             ),
           ]);
         },
@@ -307,7 +327,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
     );
-    if (ok == true) widget.onSignOut();
+    if (ok == true) widget.onSignOut?.call();
   }
 }
 

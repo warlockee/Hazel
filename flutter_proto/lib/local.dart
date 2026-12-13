@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'desktop/theme.dart';
 import 'native.dart';
 import 'openfile.dart';
+import 'profile.dart';
 import 'store.dart';
 
 class LocalHome extends StatefulWidget {
@@ -65,7 +66,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
     final recent = isDesktop ? Store.i.locals : const <LocalHist>[];
     final vs = videos;
     return Scaffold(
-      appBar: AppBar(title: const Text('本机视频'), automaticallyImplyLeading: !widget.embedded),
+      appBar: AppBar(title: const Text('本机视频'), automaticallyImplyLeading: !widget.embedded, actions: [if (widget.embedded) IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: '设置')]),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,

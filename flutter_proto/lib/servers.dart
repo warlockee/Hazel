@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'invite.dart';
+import 'profile.dart';
 import 'store.dart';
 
 class ServerChooser extends StatelessWidget {
@@ -56,7 +57,7 @@ class ServerChooser extends StatelessWidget {
   Widget build(BuildContext context) {
     final hint = Theme.of(context).hintColor;
     return Scaffold(
-      appBar: AppBar(title: const Text('远端'), automaticallyImplyLeading: false),
+      appBar: AppBar(title: const Text('远端'), automaticallyImplyLeading: false, actions: [IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: '设置')]),
       body: ListenableBuilder(
         listenable: Store.i,
         builder: (context, _) {
