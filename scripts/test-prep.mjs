@@ -1,5 +1,5 @@
 // 提前备片：不能给原文件的片子（老容器、手机硬解不了的编码），服务器空闲时备成一个 MP4；
-// 备好以后列表里直接带播放地址（/media/pfile/…），和普通 MP4 一样走分片索引的虚拟文件。
+// 备好以后列表里直接带播放地址（/media/pfile/…），和普通 MP4 一样走虚拟 MKV。
 // 需要 ffmpeg / ffprobe。
 import { spawn, execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
@@ -49,7 +49,7 @@ for (const [name, gop] of [["old", 2.05], ["tape", 4.05]]) {
   const gap = Math.max(...keys.slice(1).map((t, i) => t - keys[i]));
   assert.ok(gap <= gop, `${name} 关键帧间隔 ${gap} 秒`);
   const head = await fetch(url, { headers: { Range: "bytes=4-7" } });
-  assert.equal(head.status, 206); assert.equal(await head.text(), "ftyp");
+  assert.equal(head.status, 206); assert.equal((await head.arrayBuffer()).byteLength, 4);
   // 从中间起播也能解出画面
   execFileSync("ffmpeg", ["-v", "error", "-ss", "31", "-i", url, "-frames:v", "1", "-f", "null", "-"]);
 }

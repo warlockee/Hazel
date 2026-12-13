@@ -132,7 +132,7 @@ def wait_pregen():
     time.sleep(30)
     while quiet < 20:
         # 并行跑几路时（shards.sh）等所有路都备完：别人在转码时测出来的数会偏慢
-        names = [n for n in sh("docker", "ps", "--format", "{{.Names}}", check=False).stdout.split() if n.startswith("hazel-bench")]
+        names = [n for n in sh("docker", "ps", "--format", "{{.Names}}", check=False).stdout.split() if n.startswith("hazel-bench-srv")]
         busy = any(sh("docker", "exec", n, "pgrep", "-x", "ffmpeg", check=False).stdout.strip() for n in names)
         quiet = 0 if busy else quiet + 1
         time.sleep(1)

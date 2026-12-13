@@ -19,7 +19,7 @@ import { promisify } from "node:util";
 import { createSubtitles } from "./subtitles.mjs";
 import { qrSvg } from "./qr.mjs";
 import { faststartPlan, sendParts } from "./faststart.mjs";
-import { vfragPlan, sendVfrag } from "./vfrag.mjs";
+import { vmkvPlan, sendVmkv } from "./vmkv.mjs";
 import { normCode, idOf, formatCode, addDevice, revokeDevice, listDevices, getDeviceCode } from "./codes-lib.mjs";
 
 const execFileP = promisify(execFile);
@@ -514,7 +514,7 @@ async function evict() {
 /* ───────────── 提前备片 ─────────────
  * 不能直接给原文件的片子（老容器、手机硬解不了的编码），服务器空闲时就把整部备成一个 MP4 放进缓存（cache/prep）：
  *   画面是 H.264 的只换容器（拷贝流，很快），其它编码转成 H.264，每 2 秒一个关键帧（跳转落点准、精确跳转也便宜）。
- * 备好以后和片库里普通的 MP4 走同一条路（vfile：分片索引的虚拟文件，起播一次请求、跳转一次请求）。
+ * 备好以后和片库里普通的 MP4 走同一条路（vfile：虚拟 MKV，起播一次请求、跳转一次请求）。
  * 还没备好时有人点播，照旧现场转成 HLS（上面那套）。有人在看片就暂停让路；缓存快满（九成）就停。HAZEL_PREGEN=0 关闭。 */
 let hlsBytes = null;   // 缓存占用（HLS + 备片），evict() 算出来的
 const PREGEN = envOf("PREGEN") !== "0";
@@ -629,7 +629,7 @@ const AUTHOR = { id: 1, name: "NAS", avatar: null, followers: 0 };
 const USER = { id: 1, username: "nas", nickname: "NAS", avatar: "", avatar_color: "#0b6e99", counts: {} };
 const durText = (s) => (s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "");
 
-/** 自带 mpv 的客户端播这一集用的地址（相对路径）。MP4 / MOV 走 vfile（分片索引的虚拟文件），其它带索引的容器给原文件 */
+/** 自带 mpv 的客户端播这一集用的地址（相对路径）。MP4 / MOV 走 vfile（虚拟 MKV，见 vmkv.mjs），其它带索引的容器给原文件 */
 const playPath = (v, ep) => { const ext = path.extname(v.files[ep - 1]).toLowerCase(); return `/media/${FASTSTART_EXT.has(ext.slice(1)) ? "vfile" : "file"}/${v.id}/${ep}${ext}`; };
 /** 备好的那份（见「提前备片」）：文件名里带着原文件的指纹，原文件换了地址就变，播放器不会把两份字节混在一起 */
 const prepPath = (v, ep) => `/media/pfile/${v.id}/${path.basename(prepOf(v, ep))}`;
@@ -944,13 +944,13 @@ const server = http.createServer(async (req, res) => {
       return sendFile(req, res, f, ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg", { "Cache-Control": "public, max-age=86400" });
     }
     if ((m = url.pathname.match(/^\/media\/pfile\/(\d+)\/(\d+)-[0-9a-f]+\.mp4$/))) {
-      // 备好的那份：和普通 MP4 一样拼成分片索引的虚拟文件
+      // 备好的那份：和普通 MP4 一样拼成虚拟 MKV
       const v = LIBRARY.byId.get(+m[1]);
       const file = v && +m[2] >= 1 && +m[2] <= v.files.length ? prepOf(v, +m[2]) : null;
       if (!file || path.basename(file) !== path.basename(url.pathname)) return void res.writeHead(404).end();
       fsp.utimes(file, new Date(), new Date()).catch(() => {});
-      const vplan = await vfragPlan(file, `prep:${file}`).catch(() => null);
-      if (vplan) return sendVfrag(req, res, vplan, "video/mp4", { "Cache-Control": "no-store" });
+      const vplan = await vmkvPlan(file, `prep:${file}`).catch(() => null);
+      if (vplan) return sendVmkv(req, res, vplan, { "Cache-Control": "no-store" });
       return sendFile(req, res, file, "video/mp4", { "Cache-Control": "no-store" });
     }
     if ((m = url.pathname.match(/^\/media\/(v?)file\/(\d+)\/(\d+)\.(\w+)$/))) {
@@ -961,9 +961,9 @@ const server = http.createServer(async (req, res) => {
       if (!file || path.extname(file).toLowerCase() !== `.${m[3]}`) return void res.writeHead(404).end();
       const ctype = RAW_MIME[m[3]] || "application/octet-stream";
       // 索引在末尾的 MP4 / MOV：拼成「索引在开头」的虚拟文件，起播少两次请求（见 faststart.mjs）
-      // 自带 mpv 的客户端（/media/vfile/）：MP4 / MOV 拼成「分片索引」的虚拟文件，起播不用先下完整个索引（见 vfrag.mjs）
-      const vplan = vfile && FASTSTART_EXT.has(m[3]) ? await vfragPlan(file, probeKey(file)).catch(() => null) : null;
-      if (vplan) return sendVfrag(req, res, vplan, ctype, { "Cache-Control": "no-store" });
+      // 自带 mpv 的客户端（/media/vfile/）：MP4 / MOV 拼成虚拟 MKV，起播不用先下完整个索引（见 vmkv.mjs）
+      const vplan = vfile && FASTSTART_EXT.has(m[3]) ? await vmkvPlan(file, probeKey(file)).catch(() => null) : null;
+      if (vplan) return sendVmkv(req, res, vplan, { "Cache-Control": "no-store" });
       const plan = FASTSTART_EXT.has(m[3]) ? await faststartPlan(file, probeKey(file), path.join(CACHE_DIR, "moov")).catch(() => null) : null;
       if (plan) return sendParts(req, res, plan, ctype, { "Cache-Control": "no-store" });
       return sendFile(req, res, file, ctype, { "Cache-Control": "no-store" });
