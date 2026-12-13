@@ -31,7 +31,8 @@ async function topBoxes(fd, size) {
     const type = b.toString("latin1", 4, 8);
     if (len === 1) len = Number(b.readBigUInt64BE(8));
     else if (len === 0) len = size - off;
-    if (len < 8 || off + len > size) return null;
+    if (len < 8) break;                                   // 文件尾巴上的填充 / 垃圾：前面认出来的照用
+    if (off + len > size) { if (type !== "mdat") break; len = size - off; }   // 没写完整的 mdat（下载中断过）：采样在不在文件里后面会查
     out.push({ type, off, len });
     off += len;
   }
@@ -136,10 +137,12 @@ function codecOf(buf, t) {
   if (t.kind === "vide") {
     const k = kids(e + 86), w = buf.readUInt16BE(e + 32), h = buf.readUInt16BE(e + 34);
     if (k.dvcC || k.dvvC || k.dvwC) return null;                                              // 杜比视界的配置 MKV 这边没写，给原文件
-    if (k.pasp && u32(buf, k.pasp.body) !== u32(buf, k.pasp.body + 4)) return null;           // 像素不是正方形
     const cfg = four === "avc1" || four === "avc3" ? k.avcC : four === "hvc1" || four === "hev1" ? k.hvcC : null;
     if (!cfg || !w || !h) return null;
-    return [el("86", str(k.avcC === cfg ? "V_MPEG4/ISO/AVC" : "V_MPEGH/ISO/HEVC")), el("63a2", buf.subarray(cfg.body, cfg.end)), el("e0", el("b0", uint(w)), el("ba", uint(h)))];
+    // 像素不是正方形的（pasp）：写上显示宽度
+    const ph = k.pasp ? u32(buf, k.pasp.body) : 1, pv = k.pasp ? u32(buf, k.pasp.body + 4) : 1;
+    const dw = ph && pv && ph !== pv ? Math.max(1, Math.round(w * ph / pv)) : w;
+    return [el("86", str(k.avcC === cfg ? "V_MPEG4/ISO/AVC" : "V_MPEGH/ISO/HEVC")), el("63a2", buf.subarray(cfg.body, cfg.end)), el("e0", el("b0", uint(w)), el("ba", uint(h)), ...(dw !== w ? [el("54b0", uint(dw)), el("54ba", uint(h))] : []))];
   }
   const ver = buf.readUInt16BE(e + 16);
   if (ver > 1) return null;
@@ -212,28 +215,43 @@ async function build(file) {
       if (t.size[i] >= 0x0ffffff0 || t.off[i] + t.size[i] > fileSize) throw new Error("采样在文件之外");
       if (i && t.off[i] < t.off[i - 1]) return null;
     }
-    t.ms = (i) => Math.round((t.dts[i] + t.cto[i] + t.shift) * 1000 / t.timescale);
     tracks.push(t);
   }
+  // 片头被剪辑表剪掉一截的（第一个关键帧的显示时间小于 0）：整体往后挪，把剪掉的那几帧也放出来，音画照样对齐
+  let lead = 0;
+  for (let i = 0; i < video.n; i++) lead = Math.min(lead, (video.dts[i] + video.cto[i] + video.shift) / video.timescale);
+  for (const t of tracks) t.ms = (i) => Math.round(((t.dts[i] + t.cto[i] + t.shift) / t.timescale - lead) * 1000);
 
-  // 所有轨道的采样按文件里的先后排成一列（读原文件就是顺着读）；显示时间小于 0 的（音频的预卷、片头被剪掉的帧）不要
+  // 所有轨道的采样按文件里的先后排成一列（读原文件就是顺着读）；显示时间小于 0 的（音频的预卷）不要
   let N = 0;
   for (const t of tracks) N += t.n;
   const sOff = new Float64Array(N), sSize = new Uint32Array(N), sMs = new Int32Array(N), sTrk = new Uint8Array(N), sKey = new Uint8Array(N);
-  const cFrom = [0], cTs = [], cKey = [];
+  const cFrom = [], cTs = [], cKey = [], cCue = [];
   const at = tracks.map(() => 0);
-  let n = 0, lastCut = null, durMs = 0;
+  let n = 0, lastCut = null, durMs = 0, vMs = null, vEnd = 0;
   for (;;) {
     let b = -1;
     for (let k = 0; k < tracks.length; k++) if (at[k] < tracks[k].n && (b < 0 || tracks[k].off[at[k]] < tracks[b].off[at[b]])) b = k;
     if (b < 0) break;
     const t = tracks[b], i = at[b]++, ms = t.ms(i);
-    if (ms < 0) { if (t === video && t.sync[i]) return null; continue; }
+    if (ms < 0) continue;
+    const open = (key, cue) => { cFrom.push(n); cTs.push(ms); cKey.push(key); cCue.push(cue); };
     if (t === video) {
       const d = t.dts[i];
-      if (lastCut === null) { cTs.push(ms); cKey.push(t.sync[i]); lastCut = d; }
-      else if ((t.sync[i] && d - lastCut >= MIN_CLUSTER_SEC * t.timescale) || d - lastCut >= MAX_CLUSTER_SEC * t.timescale) { cFrom.push(n); cTs.push(ms); cKey.push(t.sync[i]); lastCut = d; }
+      // 从关键帧切，每个 Cluster 至少 2 秒；关键帧太稀的 30 秒强行切一刀（那一刀不进目录）
+      if (lastCut === null || (t.sync[i] && d - lastCut >= MIN_CLUSTER_SEC * t.timescale) || d - lastCut >= MAX_CLUSTER_SEC * t.timescale) {
+        if (lastCut === null && cFrom.length) { cKey[0] = t.sync[i]; cCue[0] = ms; }   // 文件最前面先放了几个声音采样
+        else open(t.sync[i], ms);
+        lastCut = d;
+      }
+      vMs = ms; vEnd = ms + t.dur[i] * 1000 / t.timescale;
+    } else {
+      // 声音离它旁边的画面太远：音画没有交错存放，播放器顺着读会一直等不到声音，不做（给原文件）
+      if (vMs !== null && (ms < vMs - 30000 || ms > vEnd + 30000)) return null;
+      if (!cFrom.length) open(0, 0);
     }
+    // 块里的时间是相对 Cluster 的 16 位毫秒数：一帧画面停很久的片子（幻灯片式的），声音隔 30 秒另起一个 Cluster
+    if (Math.abs(ms - cTs[cTs.length - 1]) > 30000) open(0, 0);
     sOff[n] = t.off[i]; sSize[n] = t.size[i]; sMs[n] = ms; sTrk[n] = b + 1; sKey[n] = t === video ? t.sync[i] : 1;
     durMs = Math.max(durMs, ms + t.dur[i] * 1000 / t.timescale);
     n++;
@@ -241,7 +259,6 @@ async function build(file) {
   if (!cTs.length) return null;
   const nf = cFrom.length;
   cFrom.push(n);
-  // 块里的时间是相对 Cluster 的 16 位毫秒数：音画没有交错存放的文件（声音离画面太远）放不下，不做
   const cLen = new Float64Array(nf);
   for (let k = 0; k < nf; k++) {
     let len = 22;
@@ -267,7 +284,7 @@ async function build(file) {
   cOff[0] = headLen;
   for (let k = 0; k < nf; k++) cOff[k + 1] = cOff[k] + cLen[k];
   const cues = Buffer.concat([Buffer.from("1c53bb6b", "hex"), vint(keyed.length * 23, 8), ...keyed.map((k) =>
-    Buffer.concat([Buffer.from("bb95b386", "hex"), uint(cTs[k], 6), Buffer.from("b78bf78101f186", "hex"), uint(cOff[k] - segStart, 6)]))]);
+    Buffer.concat([Buffer.from("bb95b386", "hex"), uint(cCue[k], 6), Buffer.from("b78bf78101f186", "hex"), uint(cOff[k] - segStart, 6)]))]);
   const head = Buffer.concat([ebml, Buffer.from("18538067", "hex"), vint(cOff[nf] - segStart, 8), info, trackEl, cues]);
   if (head.length !== headLen) throw new Error("开头的长度算错了");
   return { file, size: cOff[nf], head, nf, cOff, cFrom: Uint32Array.from(cFrom), cTs: Float64Array.from(cTs), sOff: sOff.subarray(0, n), sSize, sMs, sTrk, sKey };
