@@ -186,7 +186,10 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       await np.setProperty('demuxer-lavf-analyzeduration', '0.1');
       // 这类格式的时长要读文件末尾才知道：默认读 250KB，50KB 就够找到最后一个时间戳（找不到播放器会自己加倍重读）。
       // 这个开关 FFmpeg 7 才有；更老的照旧读 250KB，本机代理按 250KB 提前取
-      final ff = RegExp(r'(\d+)\.\d').firstMatch(await np.getProperty('ffmpeg-version').catchError((_) => ''))?.group(1);
+      final ffv = await np.getProperty('ffmpeg-version').catchError((_) => '');
+      final ff = RegExp(r'(\d+)\.\d').firstMatch(ffv)?.group(1);
+      // 冒烟测试据此确认装进包里的是新内核（FFmpeg 7），不是 media_kit 自带的旧版
+      smokeReport('core ffmpeg $ffv ${await np.getProperty('mpv-version').catchError((_) => '')}');
       if ((int.tryParse(ff ?? '') ?? 0) >= 7) {
         await np.setProperty('demuxer-lavf-o', 'duration_probesize=50000');
         MediaProxy.tailBytes = 64 * 1024;

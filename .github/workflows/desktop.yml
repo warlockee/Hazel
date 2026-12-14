@@ -112,6 +112,7 @@ jobs:
           if (Test-Path smoke\play.txt) { Get-Content smoke\play.txt }
           if (!(Select-String -Path smoke\play.txt -Pattern '^playing' -Quiet)) { throw "视频没放起来" }
           if (!(Select-String -Path smoke\play.txt -Pattern '^net ok 52' -Quiet)) { throw "网络核心（hazelnet.dll）没加载" }
+          if (!(Select-String -Path smoke\play.txt -Pattern '^core ffmpeg n?7\.' -Quiet)) { throw "播放内核不是 FFmpeg 7（libmpv-2.dll 没换成自己编的？）" }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -204,6 +205,7 @@ jobs:
           cat smoke/play.txt
           grep -q '^playing' smoke/play.txt
           grep -q '^net ok 52' smoke/play.txt || { echo "网络核心（libhazelnet.dylib）没加载"; exit 1; }
+          grep -Eq '^core ffmpeg n?7\.' smoke/play.txt || { echo "播放内核不是 FFmpeg 7"; exit 1; }
       - name: 收集崩溃报告
         if: always()
         run: |

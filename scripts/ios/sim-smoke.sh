@@ -16,7 +16,8 @@ for i in $(seq 180); do [ -f "$OUT/server.json" ] && break; sleep 1; done
 CODE=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["userCode"])' "$OUT/server.json")
 
 cd "$ROOT/flutter_proto"
-flutter build ios --simulator --debug --dart-define=HAZEL_SMOKE_SERVER=http://127.0.0.1:$PORT --dart-define=HAZEL_SMOKE_CODE="$CODE" 2>&1 | grep -E "error:|✓"
+flutter build ios --simulator --debug --dart-define=HAZEL_SMOKE_SERVER=http://127.0.0.1:$PORT --dart-define=HAZEL_SMOKE_CODE="$CODE" > "$OUT/build.log" 2>&1 \
+  || { grep -E "rror" "$OUT/build.log" | head -20; echo "失败：构建没过（日志 $OUT/build.log）"; exit 1; }
 DEV=$(xcrun simctl list devices booted | grep -m1 iPhone | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)
 if [ -z "$DEV" ]; then
   DEV=$(xcrun simctl list devices available | grep -m1 iPhone | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
@@ -37,4 +38,5 @@ cp "$REPORT" "$OUT/play.txt" 2>/dev/null || true
 cat "$OUT/play.txt" 2>/dev/null || echo "(没有报告：应用没登录上或没跑起来)"
 grep -q '^playing' "$OUT/play.txt" 2>/dev/null || { echo "失败：没放起来"; exit 1; }
 grep -q '^net ok 52' "$OUT/play.txt" || { echo "失败：网络核心（hazelnet.framework）没加载"; exit 1; }
+grep -Eq '^core ffmpeg n?7\.' "$OUT/play.txt" || { echo "失败：播放内核不是 FFmpeg 7（Mpv.framework 没换成自己编的？）"; exit 1; }
 echo "冒烟测试通过（截图 $OUT/ios.png）"

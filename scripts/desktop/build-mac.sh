@@ -134,6 +134,7 @@ ALIVE=no; kill -0 $APP_PID 2>/dev/null && ALIVE=yes
 cat "$SM/play.txt" 2>/dev/null || true
 grep -q '^playing' "$SM/play.txt" 2>/dev/null || { echo "失败：没放起来（应用还在运行：${ALIVE}）"; tail -20 "$SM/app.log"; exit 1; }
 grep -q '^net ok 52' "$SM/play.txt" || { echo "失败：网络核心（libhazelnet.dylib）没加载"; exit 1; }
+grep -Eq '^core ffmpeg n?7\.' "$SM/play.txt" || { echo "失败：播放内核不是 FFmpeg 7（Mpv.framework 没换成自己编的？）"; exit 1; }
 [ "$ALIVE" = yes ] || { echo "失败：放起来以后应用退出了"; exit 1; }
 [ -f "$DATA/hwaccel_ok" ] || { echo "失败：硬件渲染没确认（hwaccel_ok 没写）"; exit 1; }
 [ ! -f "$DATA/hwaccel_off" ] || { echo "失败：退回了软件渲染"; exit 1; }

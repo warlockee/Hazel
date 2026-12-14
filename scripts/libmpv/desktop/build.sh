@@ -3,7 +3,7 @@
 # 替掉 media_kit 自带的 2023 年旧版（FFmpeg 6.0 / mpv 0.36）。
 #
 #   scripts/libmpv/desktop/build.sh <目标> [工作目录，默认 ~/hazel-mpv-desktop]
-#   目标：macos-arm64 | macos-x86_64 | ios-arm64 | iossim-arm64 | windows-x86_64
+#   目标：macos-arm64 | macos-x86_64 | ios-arm64 | iossim-arm64 | iossim-x86_64 | windows-x86_64
 #
 # 苹果的目标在 Mac 上编（要 Xcode）；Windows 的在 Linux 上用 mingw 交叉编（见同目录 Dockerfile 和 windows.sh）。
 # 工具：meson、ninja、cmake、pkgconf、nasm、python3、git 要在 PATH 里（苹果那边见 apple.sh，它会自己备好）。

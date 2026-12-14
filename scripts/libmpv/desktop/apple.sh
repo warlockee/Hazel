@@ -3,11 +3,11 @@
 #   scripts/libmpv/desktop/apple.sh [工作目录，默认 ~/hazel-out/mpv]
 # 产物（<工作目录>/out/）：
 #   libmpv-macos.tar.gz   xcframeworks/Mpv.xcframework（arm64 + x86_64）
-#   libmpv-ios.tar.gz     xcframeworks/Mpv.xcframework（真机 arm64 + 模拟器 arm64）
+#   libmpv-ios.tar.gz     xcframeworks/Mpv.xcframework（真机 arm64 + 模拟器 arm64 / x86_64）
 # 和上游不同：FFmpeg、libass 等全部静态链进 Mpv 这一个库，不再是十几个 framework。
 #
 # 要求：Xcode、python3、git。meson / ninja / cmake / pkgconf / nasm 没有的话装到 $HAZEL_TOOLS（默认 ~/hazel-out/tools）里，
-# 不碰系统和 Homebrew。四个目标从零编约 15 分钟（M1 Max）。
+# 不碰系统和 Homebrew。五个目标从零编约 20 分钟（M1 Max）。
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="${1:-$HOME/hazel-out/mpv}"; TOOLS="${HAZEL_TOOLS:-$HOME/hazel-out/tools}"
@@ -27,7 +27,7 @@ if [ ! -x "$TOOLS/nasm/bin/nasm" ]; then
 fi
 export PATH="$TOOLS/venv/bin:$TOOLS/nasm/bin:$PATH"
 
-for t in macos-arm64 macos-x86_64 ios-arm64 iossim-arm64; do
+for t in macos-arm64 macos-x86_64 ios-arm64 iossim-arm64 iossim-x86_64; do
   echo "#### $t"; "$HERE/build.sh" "$t" "$WORK"
 done
 
@@ -62,7 +62,12 @@ ln -s A "$F/Versions/Current"; ln -s Versions/Current/Mpv "$F/Mpv"; ln -s Versio
 # iPhone：真机和模拟器各一个平铺的 framework
 for t in ios-arm64:iPhoneOS iossim-arm64:iPhoneSimulator; do
   F="$STAGE/${t%%:*}/Mpv.framework"; mkdir -p "$F"
-  cp "$WORK/${t%%:*}/prefix/lib/libmpv.2.dylib" "$F/Mpv"; strip -x "$F/Mpv"
+  if [ "${t%%:*}" = iossim-arm64 ]; then   # 模拟器要两种架构（Xcode 的模拟器构建默认两种都编）
+    lipo -create "$WORK/iossim-arm64/prefix/lib/libmpv.2.dylib" "$WORK/iossim-x86_64/prefix/lib/libmpv.2.dylib" -output "$F/Mpv"
+  else
+    cp "$WORK/${t%%:*}/prefix/lib/libmpv.2.dylib" "$F/Mpv"
+  fi
+  strip -x "$F/Mpv"
   install_name_tool -id "@rpath/Mpv.framework/Mpv" "$F/Mpv"
   plist "$F/Info.plist" MinimumOSVersion 13.0 "${t##*:}"
 done
