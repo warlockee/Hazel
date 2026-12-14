@@ -25,7 +25,7 @@ fi
 xcrun simctl bootstatus "$DEV" -b >/dev/null
 xcrun simctl uninstall "$DEV" com.aimesh.player 2>/dev/null || true   # 每次从没登录开始
 # 网络核心（远程直连）：模拟器版，放进应用包
-"$(cd "$(dirname "$0")/.." && pwd)/net/build-apple.sh" iossim build/ios/iphonesimulator/Runner.app/Frameworks
+"$ROOT/scripts/net/build-apple.sh" iossim build/ios/iphonesimulator/Runner.app/Frameworks
 codesign --force --sign - build/ios/iphonesimulator/Runner.app/Frameworks/hazelnet.framework
 xcrun simctl install "$DEV" build/ios/iphonesimulator/Runner.app
 xcrun simctl launch "$DEV" com.aimesh.player >/dev/null
