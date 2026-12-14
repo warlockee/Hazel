@@ -251,7 +251,11 @@ class _LoginPageState extends State<LoginPage> {
     submit();
   }
 
+  /// 最近一次填进来的邀请：里面可能带着服务器指纹和地址提示，登录时交给网络核心
+  Invite? _inv;
+
   void _apply(Invite inv) {
+    _inv = inv;
     setState(() {
       if (inv.server != null) server = inv.server!;
       ctl.text = inv.formatted;
@@ -283,6 +287,8 @@ class _LoginPageState extends State<LoginPage> {
       busy = true;
       err = null;
     });
+    final inv = _inv;
+    if (inv != null && inv.server == server && inv.code == code) Tunnel.learn(server, fp: inv.fp, hints: inv.hints);
     final a = Api(server);
     try {
       await a.login(_fmt(code));

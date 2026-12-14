@@ -38,4 +38,23 @@ void main() {
     expect(serverLabel('https://media.infer.ing'), 'media.infer.ing');
     expect(serverLabel('http://192.168.1.10:17680'), '192.168.1.10:17680');
   });
+  test('邀请里的服务器指纹和地址提示', () {
+    final fp = 'a' * 52;
+    final link = Invite.link('http://192.168.1.10:17680', 'ABCD2345WXYZ', fp: fp, hints: ['192.168.1.10:17681']);
+    expect(link, '$joinBase#s=http%3A%2F%2F192.168.1.10%3A17680&c=ABCD2345WXYZ&f=$fp&h=192.168.1.10:17681');
+    final inv = Invite.parse(link)!;
+    expect(inv.server, 'http://192.168.1.10:17680');
+    expect(inv.fp, fp);
+    expect(inv.hints, ['192.168.1.10:17681']);
+    // 只有指纹的服务器
+    final d = Invite.parse('$joinBase#s=${Uri.encodeComponent('hazel:$fp')}&c=ABCD2345WXYZ&f=$fp')!;
+    expect(d.server, 'hazel:$fp');
+    expect(d.hints, isEmpty);
+    // 不像样的指纹、提示都丢掉；老链接照常
+    final bad = Invite.parse('$joinBase#s=https%3A%2F%2Fm.example.com&c=ABCD2345WXYZ&f=nope&h=evil.example.com:1,10.0.0.2:17681')!;
+    expect(bad.fp, isNull);
+    expect(bad.hints, ['10.0.0.2:17681']);
+    expect(Invite.parse('$joinBase#s=https%3A%2F%2Fm.example.com&c=ABCD2345WXYZ')!.fp, isNull);
+    expect(Invite.link('https://m.example.com', 'ABCD2345WXYZ'), '$joinBase#s=https%3A%2F%2Fm.example.com&c=ABCD2345WXYZ');
+  });
 }

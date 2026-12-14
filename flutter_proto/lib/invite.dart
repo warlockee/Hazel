@@ -1,5 +1,6 @@
 // 邀请：服务器地址 + 设备连接码。三种写法都认：
 //   https://get.infer.ing/join#s=<服务器>&c=<码>   管理员分享出去的链接（二维码里也是它）
+//       还可以带 f=<服务器指纹>&h=<ip:port,…>：远程直连用（见 tunnel.dart），不认识的客户端忽略它们
 //   hazel://connect?s=<服务器>&c=<码>               邀请页「在 App 里打开」唤起的链接
 //   hazel://connect?c=<码>、XXXX-XXXX-XXXX          只有码：用当前服务器
 import 'tunnel.dart';
@@ -8,7 +9,7 @@ import 'api.dart';
 const joinBase = 'https://get.infer.ing/join';
 
 class Invite {
-  const Invite(this.code, [this.server]);
+  const Invite(this.code, [this.server, this.fp, this.hints = const []]);
 
   /// 12 位，只含大写字母和数字（不带横线）
   final String code;
@@ -16,11 +17,18 @@ class Invite {
   /// 规范化后的服务器地址（http/https，不带结尾的 /）；null = 没指定
   final String? server;
 
+  /// 服务器指纹（远程直连用）；null = 邀请里没带
+  final String? fp;
+
+  /// 服务器在局域网里的地址提示（ip:port）
+  final List<String> hints;
+
   String get formatted => code.replaceAllMapped(RegExp(r'.{4}(?=.)'), (m) => '${m[0]}-');
 
   /// 管理员分享给新设备的链接：参数放在 # 后面，下载站的服务器收不到
-  static String link(String server, String code) =>
-      '$joinBase#s=${Uri.encodeComponent(normServer(server) ?? server)}&c=${normCode(code)}';
+  static String link(String server, String code, {String? fp, List<String> hints = const []}) =>
+      '$joinBase#s=${Uri.encodeComponent(normServer(server) ?? server)}&c=${normCode(code)}'
+      '${fp == null ? '' : '&f=$fp${hints.isEmpty ? '' : '&h=${hints.join(',')}'}'}';
 
   static String normCode(String s) => s.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
 
@@ -51,11 +59,15 @@ class Invite {
       final q = {...u.queryParameters, ..._params(u.fragment)};
       final c = normCode(q['c'] ?? '');
       if (c.length != 12) return null;
-      return Invite(c, normServer(q['s']));
+      final f = (q['f'] ?? '').toLowerCase();
+      final hints = [for (final h in (q['h'] ?? '').split(',')) if (_hintRe.hasMatch(h)) h];
+      return Invite(c, normServer(q['s']), Tunnel.valid('hazel:$f') ? f : null, hints.take(6).toList());
     }
     final c = normCode(s);
     return c.length == 12 && !s.contains('/') ? Invite(c) : null;
   }
+
+  static final _hintRe = RegExp(r'^(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-fA-F:]+\]):\d{1,5}$');
 
   static Map<String, String> _params(String frag) {
     try {

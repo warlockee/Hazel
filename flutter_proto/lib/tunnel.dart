@@ -1,6 +1,9 @@
-// 远程直连（原型）：服务器地址写成 hazel:<指纹> 时，不是去连某个网址，而是由网络核心（Go，见 /net）
-// 经牵线服务找到那台服务器并直接连上，在本机回环地址开一个入口；App 其余部分照旧对着这个入口发 http。
-// 现在只有安卓带了网络核心；其它平台 available 为 false。
+// 远程直连：由网络核心（Go，见 /net）找到服务器并直接连上（打洞，数据不经过第三方），在本机回环地址开一个入口；
+// App 其余部分照旧对着这个入口发 http。两种服务器都能走直连：
+//   hazel:<指纹>      只有指纹（邀请是在外面建的）：只走直连
+//   http(s)://…       知道它的指纹时（邀请里带着，或登录后问到的）：先走直连，没打通的时候经原来的网址转发——
+//                     所以接上直连不会让原来能用的连接变得不能用
+// 没带网络核心的版本 available 为 false，一切照旧。
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -29,13 +32,68 @@ class Tunnel {
   static String _dir = '';
   static final _ports = <String, int>{};
 
+  /// 网址 → 那台服务器的指纹（存在 net/direct.json）
+  static final _fps = <String, String>{};
+  static final _fallbackSet = <String>{};
+
   static Future<void> init() async {
-    if (!Platform.isAndroid) return;
     try {
       _dir = '${(await getApplicationSupportDirectory()).path}/net';
-      _lib = DynamicLibrary.open('libhazelnet.so');
+      _lib = _open();
+      _lib!.lookup<NativeFunction<_FreeC>>('HazelFree');
     } catch (_) {
       _lib = null;
+      return;
+    }
+    try {
+      final j = jsonDecode(File('$_dir/direct.json').readAsStringSync());
+      if (j is Map) {
+        j.forEach((k, v) {
+          if (k is String && v is String && valid('hazel:$v')) _fps[k] = v;
+        });
+      }
+    } catch (_) {}
+  }
+
+  /// 安卓：随包的 .so；Windows：exe 旁边的 dll；macOS：包里的 dylib；iOS：静态链进了主程序
+  static DynamicLibrary _open() {
+    if (Platform.isAndroid || Platform.isLinux) return DynamicLibrary.open('libhazelnet.so');
+    if (Platform.isWindows) return DynamicLibrary.open('hazelnet.dll');
+    if (Platform.isMacOS) return DynamicLibrary.open('libhazelnet.dylib');
+    return DynamicLibrary.process();
+  }
+
+  /// 这台服务器的指纹；不知道（或这个版本不支持直连）返回 null
+  static String? fpFor(String server) {
+    if (isDirect(server)) return valid(server) ? fpOf(server) : null;
+    return _lib == null ? null : _fps[server];
+  }
+
+  /// 这台服务器现在是不是经网络核心走的（设置页据此显示连接状态）
+  static bool uses(String server) => _lib != null && fpFor(server) != null;
+
+  /// 记下关于一台服务器的直连信息：指纹、局域网里的地址提示、服务器发的配对证明。
+  /// 来源是邀请链接，或登录后向服务器问到的（/api/net）。
+  static void learn(String server, {String? fp, List<String> hints = const [], String proof = ''}) {
+    final lib = _lib;
+    if (lib == null) return;
+    if (isDirect(server)) {
+      fp = fpFor(server);
+    } else if (fp != null && valid('hazel:$fp') && _fps[server] != fp) {
+      _fps[server] = fp;
+      _fallbackSet.remove(fp);
+      try {
+        Directory(_dir).createSync(recursive: true);
+        File('$_dir/direct.json').writeAsStringSync(jsonEncode(_fps));
+      } catch (_) {}
+    }
+    if (fp == null || !valid('hazel:$fp')) return;
+    baseOf(server); // 确保入口已开
+    if (hints.isNotEmpty) {
+      _withStrings([fp, hints.join(',')], (p) => lib.lookupFunction<_Str2IntC, _Str2IntD>('HazelHint')(p[0], p[1]));
+    }
+    if (proof.length == 40) {
+      _withStrings([fp, proof], (p) => lib.lookupFunction<_Str2IntC, _Str2IntD>('HazelSetProof')(p[0], p[1]));
     }
   }
 
@@ -65,14 +123,22 @@ class Tunnel {
   /// 发 http 请求时实际用的地址：普通服务器就是它自己；直连服务器是本机入口。
   /// 只开本机监听，不联网（很快）；真正去找服务器发生在第一个请求里。
   static String baseOf(String server) {
-    if (!isDirect(server)) return server;
+    final direct = isDirect(server);
     final lib = _lib;
-    if (lib == null || !valid(server)) return 'http://127.0.0.1:9'; // 连不上的地址：照常报「连不上服务器」
-    final fp = fpOf(server);
+    final fp = fpFor(server);
+    if (lib == null || fp == null) return direct ? 'http://127.0.0.1:9' : server; // 9：连不上的地址，照常报「连不上服务器」
     final int port = _ports[fp] ??
         _withStrings<int>([_dir, _broker, _brokerFp, fp, _stun], (p) => lib.lookupFunction<_TunnelC, _TunnelD>('HazelTunnel')(p[0], p[1], p[2], p[3], p[4]));
-    if (port <= 0) return 'http://127.0.0.1:9';
+    if (port <= 0) return direct ? 'http://127.0.0.1:9' : server;
     _ports[fp] = port;
+    if (!direct && _fallbackSet.add(fp)) {
+      // 直连没打通的时候，请求经原来的网址转发
+      final ok = _withStrings<int>([fp, server], (p) => lib.lookupFunction<_Str2IntC, _Str2IntD>('HazelSetFallback')(p[0], p[1]));
+      if (ok != 0) {
+        _fallbackSet.remove(fp);
+        return server;
+      }
+    }
     return 'http://127.0.0.1:$port';
   }
 
@@ -80,9 +146,10 @@ class Tunnel {
   /// 配对成功后服务器记住这台设备的密钥，以后不再需要码。
   static void setCode(String server, String code) {
     final lib = _lib;
-    if (lib == null || !valid(server)) return;
+    final fp = fpFor(server);
+    if (lib == null || fp == null) return;
     baseOf(server); // 确保入口已开
-    _withStrings([fpOf(server), code], (p) => lib.lookupFunction<_Str2IntC, _Str2IntD>('HazelSetCode')(p[0], p[1]));
+    _withStrings([fp, code], (p) => lib.lookupFunction<_Str2IntC, _Str2IntD>('HazelSetCode')(p[0], p[1]));
   }
 
   /// 这台设备的身份指纹（服务器那边按它授权）
@@ -95,8 +162,9 @@ class Tunnel {
   /// 当前连接状态：connected / via(direct|punch) / path(lan|wan) / connect_ms / stun_ms / lookup_ms / connects / err
   static Map<String, dynamic>? status(String server) {
     final lib = _lib;
-    if (lib == null || !valid(server)) return null;
-    final s = _withStrings([fpOf(server)], (p) => _take(lib.lookupFunction<_StrArgC, _StrArgC>('HazelStatus')(p[0])));
+    final fp = fpFor(server);
+    if (lib == null || fp == null) return null;
+    final s = _withStrings([fp], (p) => _take(lib.lookupFunction<_StrArgC, _StrArgC>('HazelStatus')(p[0])));
     if (s.isEmpty) return null;
     try {
       return jsonDecode(s) as Map<String, dynamic>;
@@ -115,6 +183,9 @@ class Tunnel {
     if (!available) return zh ? '这个版本不支持远程直连' : 'Direct connection is not available in this build';
     final s = status(server);
     if (s == null) return zh ? '尚未连接' : 'Not connected yet';
+    if (s['connected'] != true && s['fallback'] == true) {
+      return zh ? '经网址连接（直连还没打通，会在后台继续试）' : 'Connected via the server URL (still trying to connect directly)';
+    }
     if (s['connected'] != true) {
       final e = '${s['err'] ?? ''}';
       final net = s['nat'] == null ? '' : (zh ? '（本机网络 ${s['nat']}，服务器网络 ${s['peer_nat'] ?? '?'}）' : ' (this network: ${s['nat']}, server network: ${s['peer_nat'] ?? '?'})');

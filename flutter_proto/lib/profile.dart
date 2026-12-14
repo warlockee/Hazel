@@ -307,8 +307,8 @@ class _SettingsPageState extends State<SettingsPage> {
               _section(L.secConnection),
               ListTile(
                 title: Text(L.server),
-                subtitle: Text(Tunnel.isDirect(st.server) ? '${serverLabel(st.server)}\n${Tunnel.describe(st.server, zh: isZh)}' : host),
-                isThreeLine: Tunnel.isDirect(st.server),
+                subtitle: Text(Tunnel.uses(st.server) ? '${Tunnel.isDirect(st.server) ? serverLabel(st.server) : host}\n${Tunnel.describe(st.server, zh: isZh)}' : host),
+                isThreeLine: Tunnel.uses(st.server),
                 trailing: TextButton(onPressed: () => _changeCode(context), child: Text(L.changeCode)),
               ),
             ],
@@ -403,7 +403,9 @@ class _DevicesPageState extends State<DevicesPage> {
   /// 邀请：二维码（手机相机扫）+ 链接（发给对方 / 电脑版粘贴）+ 连接码（手填）
   Future<void> _showCode(String title, Map d) {
     final server = widget.api.server;
-    final link = Invite.link(server, '${d['code']}');
+    // 服务器给的链接里带着它的指纹和局域网地址提示（远程直连用）；服务器地址仍用这台设备连它的那个
+    final sl = Invite.parse('${d['link'] ?? ''}');
+    final link = Invite.link(server, '${d['code']}', fp: sl?.fp ?? Tunnel.fpFor(server), hints: sl?.hints ?? const []);
     final host = Uri.tryParse(server)?.host ?? '';
     final local = host == 'localhost' || host.startsWith('127.') || host == '::1';
     return showDialog(
