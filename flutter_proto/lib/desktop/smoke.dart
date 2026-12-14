@@ -8,6 +8,7 @@ import 'dart:io';
 
 import '../api.dart';
 import '../store.dart';
+import '../tunnel.dart';
 
 final _env = Platform.environment;
 String _get(String k, String fallback) => (_env[k] ?? '').isNotEmpty ? _env[k]! : fallback;
@@ -22,6 +23,8 @@ Future<void> smokeLogin() async {
     final a = Api(_server);
     await a.login(_get('HAZEL_SMOKE_CODE', const String.fromEnvironment('HAZEL_SMOKE_CODE')));
     Store.i.signedIn(a, await a.me());
+    // 网络核心（远程直连）有没有随包带上、能不能加载：打包脚本据此把关
+    smokeReport(Tunnel.available ? 'net ok ${Tunnel.deviceFingerprint().length}' : 'net missing');
   } catch (e) {
     smokeReport('login failed: $e');
   }

@@ -24,6 +24,9 @@ if [ -z "$DEV" ]; then
 fi
 xcrun simctl bootstatus "$DEV" -b >/dev/null
 xcrun simctl uninstall "$DEV" com.aimesh.player 2>/dev/null || true   # 每次从没登录开始
+# 网络核心（远程直连）：模拟器版，放进应用包
+"$(cd "$(dirname "$0")/.." && pwd)/net/build-apple.sh" iossim build/ios/iphonesimulator/Runner.app/Frameworks
+codesign --force --sign - build/ios/iphonesimulator/Runner.app/Frameworks/hazelnet.framework
 xcrun simctl install "$DEV" build/ios/iphonesimulator/Runner.app
 xcrun simctl launch "$DEV" com.aimesh.player >/dev/null
 REPORT="$(xcrun simctl get_app_container "$DEV" com.aimesh.player data)/tmp/hazel-smoke.txt"
@@ -33,4 +36,5 @@ xcrun simctl io "$DEV" screenshot "$OUT/ios.png" >/dev/null 2>&1 || true
 cp "$REPORT" "$OUT/play.txt" 2>/dev/null || true
 cat "$OUT/play.txt" 2>/dev/null || echo "(没有报告：应用没登录上或没跑起来)"
 grep -q '^playing' "$OUT/play.txt" 2>/dev/null || { echo "失败：没放起来"; exit 1; }
+grep -q '^net ok 52' "$OUT/play.txt" || { echo "失败：网络核心（hazelnet.framework）没加载"; exit 1; }
 echo "冒烟测试通过（截图 $OUT/ios.png）"

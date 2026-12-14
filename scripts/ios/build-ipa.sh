@@ -21,6 +21,8 @@ lipo -info "$APP/Runner"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir "$T/Payload" && ditto "$APP" "$T/Payload/Runner.app"
+echo "== 网络核心（远程直连）"
+"$ROOT/scripts/net/build-apple.sh" ios "$T/Payload/Runner.app/Frameworks"
 NAME="Hazel-$V-ios-unsigned.ipa"
 if [ -n "$PROFILE" ]; then
   KC="$HOME/Library/Keychains/hazel-signing.keychain-db"

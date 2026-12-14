@@ -55,12 +55,13 @@ class Tunnel {
     } catch (_) {}
   }
 
-  /// 安卓：随包的 .so；Windows：exe 旁边的 dll；macOS：包里的 dylib；iOS：静态链进了主程序
+  /// 安卓：随包的 .so；Windows：exe 旁边的 dll；macOS / iOS：应用包 Frameworks 里的库（打包脚本放进去并签名）
   static DynamicLibrary _open() {
     if (Platform.isAndroid || Platform.isLinux) return DynamicLibrary.open('libhazelnet.so');
     if (Platform.isWindows) return DynamicLibrary.open('hazelnet.dll');
-    if (Platform.isMacOS) return DynamicLibrary.open('libhazelnet.dylib');
-    return DynamicLibrary.process();
+    final exeDir = File(Platform.resolvedExecutable).parent.path;
+    if (Platform.isMacOS) return DynamicLibrary.open('$exeDir/../Frameworks/libhazelnet.dylib');
+    return DynamicLibrary.open('$exeDir/Frameworks/hazelnet.framework/hazelnet');
   }
 
   /// 这台服务器的指纹；不知道（或这个版本不支持直连）返回 null
