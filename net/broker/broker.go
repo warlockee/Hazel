@@ -1,0 +1,188 @@
+// Package broker 是牵线服务：只在已登记的服务器和想连它的设备之间转交地址，不碰任何媒体数据。
+//
+// 传输是 TCP 上的 TLS 1.3，双方都出示各自的长期身份（和通道用的是同一套），所以：
+//   - 服务器是谁，由它的证书公钥决定，不需要另外的登记口令；
+//   - 设备问“某台服务器在哪”时，牵线服务把问题原样转给那台服务器，由服务器自己决定答不答。
+//     牵线服务不保存授权名单，也不会把地址告诉服务器不认的设备。
+//
+// 消息是一行一个 JSON。
+package broker
+
+import (
+	"bufio"
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"log"
+	"net"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"hazel.direct/net/core"
+)
+
+// Msg 是牵线协议的全部消息。
+type Msg struct {
+	T      string   `json:"t"`                // reg | dial | answer | ping | pong
+	ID     uint64   `json:"id,omitempty"`     // 一次询问的编号
+	Server string   `json:"server,omitempty"` // dial: 要找的服务器指纹
+	Device string   `json:"device,omitempty"` // 牵线服务转给服务器时填：询问者的设备指纹
+	Cands  []string `json:"cands,omitempty"`  // 候选地址 ip:port
+	OK     bool     `json:"ok,omitempty"`
+	Err    string   `json:"err,omitempty"` // offline | denied | timeout
+}
+
+type peer struct {
+	fp string
+	mu sync.Mutex
+	w  *json.Encoder
+	c  net.Conn
+}
+
+func (p *peer) send(m Msg) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.c.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	return p.w.Encode(m)
+}
+
+// Broker 的全部状态都在内存里：重启后服务器会自己重新连上来。
+type Broker struct {
+	mu      sync.Mutex
+	servers map[string]*peer    // 指纹 → 在线的服务器
+	waiting map[uint64]chan Msg // 询问编号 → 等答复的设备
+	nextID  atomic.Uint64
+	Stats   struct{ Dials, Answers, Offline atomic.Uint64 }
+}
+
+func New() *Broker {
+	return &Broker{servers: map[string]*peer{}, waiting: map[uint64]chan Msg{}}
+}
+
+// Serve 在 ln 上接受连接，直到 ctx 结束。
+func (b *Broker) Serve(ctx context.Context, ln net.Listener, id *core.Identity) error {
+	conf := id.ServerTLS(func(string) bool { return true }) // 谁都能连；能做什么由下面的逻辑决定
+	conf.NextProtos = []string{"hazel-broker/1"}
+	go func() { <-ctx.Done(); ln.Close() }()
+	for {
+		raw, err := ln.Accept()
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		go b.handle(tls.Server(raw, conf))
+	}
+}
+
+func (b *Broker) handle(c *tls.Conn) {
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(8 * time.Second))
+	if err := c.Handshake(); err != nil {
+		return
+	}
+	fp, err := core.PeerFingerprint(c.ConnectionState())
+	if err != nil {
+		return
+	}
+	c.SetDeadline(time.Time{})
+	p := &peer{fp: fp, w: json.NewEncoder(c), c: c}
+	sc := bufio.NewScanner(c)
+	sc.Buffer(make([]byte, 0, 4096), 16<<10)
+	registered := false
+	defer func() {
+		if registered {
+			b.mu.Lock()
+			if b.servers[fp] == p {
+				delete(b.servers, fp)
+			}
+			b.mu.Unlock()
+		}
+	}()
+	for {
+		c.SetReadDeadline(time.Now().Add(75 * time.Second)) // 服务器每 25 秒 ping 一次
+		if !sc.Scan() {
+			return
+		}
+		var m Msg
+		if json.Unmarshal(sc.Bytes(), &m) != nil || len(m.Cands) > 16 {
+			return
+		}
+		switch m.T {
+		case "ping":
+			p.send(Msg{T: "pong"})
+		case "reg": // 我是一台服务器，在线
+			b.mu.Lock()
+			if old := b.servers[fp]; old != nil && old != p {
+				old.c.Close() // 同一身份的新连接顶掉旧的
+			}
+			b.servers[fp] = p
+			b.mu.Unlock()
+			registered = true
+			p.send(Msg{T: "pong"})
+		case "dial": // 我是一台设备，想连 m.Server
+			b.Stats.Dials.Add(1)
+			b.mu.Lock()
+			srv := b.servers[m.Server]
+			b.mu.Unlock()
+			if srv == nil {
+				b.Stats.Offline.Add(1)
+				p.send(Msg{T: "answer", ID: m.ID, Err: "offline"})
+				continue
+			}
+			qid := b.nextID.Add(1)
+			ch := make(chan Msg, 1)
+			b.mu.Lock()
+			b.waiting[qid] = ch
+			b.mu.Unlock()
+			err := srv.send(Msg{T: "dial", ID: qid, Device: fp, Cands: m.Cands})
+			var ans Msg
+			if err != nil {
+				ans = Msg{Err: "offline"}
+			} else {
+				select {
+				case ans = <-ch:
+				case <-time.After(5 * time.Second):
+					ans = Msg{Err: "timeout"}
+				}
+			}
+			b.mu.Lock()
+			delete(b.waiting, qid)
+			b.mu.Unlock()
+			b.Stats.Answers.Add(1)
+			p.send(Msg{T: "answer", ID: m.ID, OK: ans.OK, Cands: ans.Cands, Err: ans.Err})
+		case "answer": // 服务器对某次询问的答复
+			if !registered {
+				return
+			}
+			b.mu.Lock()
+			ch := b.waiting[m.ID]
+			b.mu.Unlock()
+			if ch != nil {
+				select {
+				case ch <- m:
+				default:
+				}
+			}
+		default:
+			return
+		}
+	}
+}
+
+// LogStats 定期打印计数（不含任何地址或指纹）。
+func (b *Broker) LogStats(ctx context.Context, every time.Duration) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+			b.mu.Lock()
+			n := len(b.servers)
+			b.mu.Unlock()
+			log.Printf("在线服务器 %d，询问 %d，答复 %d，离线 %d", n, b.Stats.Dials.Load(), b.Stats.Answers.Load(), b.Stats.Offline.Load())
+		}
+	}
+}

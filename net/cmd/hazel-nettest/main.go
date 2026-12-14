@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"time"
 
 	"hazel.direct/net/core"
@@ -40,6 +41,9 @@ func main() {
 	stunOut := fs.String("stun-out", "", "把 STUN 得到的外部地址写进这个文件")
 	punchFile := fs.String("punch-file", "", "serve: 从这个文件读对端地址并朝它打洞（原型里代替牵线服务）")
 	wait := fs.Int("wait", 20, "proxy: 最多等多少秒")
+	brokerAddr := fs.String("broker", "", "牵线服务地址 host:port")
+	brokerFP := fs.String("broker-fp", "", "牵线服务指纹")
+	once := fs.Bool("once", false, "proxy: 连上后打印耗时就退出")
 	fs.Parse(os.Args[2:])
 
 	id, err := core.LoadOrCreate(*dir)
@@ -97,6 +101,40 @@ func main() {
 				}
 			}()
 		}
+		if *brokerAddr != "" {
+			if *stun == "" {
+				log.Fatal("--broker 需要同时给 --stun")
+			}
+			var rmu sync.Mutex
+			var reflexive netip.AddrPort
+			go func() {
+				for ctx.Err() == nil {
+					if ap, ok := probeQuiet(ctx, ep, *stun); ok {
+						rmu.Lock()
+						reflexive = ap
+						rmu.Unlock()
+					}
+					sleep(ctx, 15*time.Second)
+				}
+			}()
+			go core.Announce(ctx, core.BrokerAddr{Addr: *brokerAddr, FP: *brokerFP}, id,
+				func(device string, cands []netip.AddrPort) ([]netip.AddrPort, bool) {
+					if !allowed["any"] && !allowed[device] {
+						log.Printf("牵线：拒绝未授权设备")
+						return nil, false
+					}
+					log.Printf("牵线：设备来连，候选 %d 个，开始打洞", len(cands))
+					go ep.Punch(ctx, cands, 20*time.Second)
+					rmu.Lock()
+					mine := core.LocalCandidates(ep.LocalPort())
+					if reflexive.IsValid() {
+						mine = append([]netip.AddrPort{reflexive}, mine...)
+					}
+					rmu.Unlock()
+					return mine, true
+				},
+				func(on bool) { log.Printf("牵线服务在线=%v", on) })
+		}
 		go func() {
 			for ap := range ep.Seen() {
 				log.Printf("收到对端打洞包，来源端口 %d", ap.Port())
@@ -108,29 +146,50 @@ func main() {
 		if *listen == "" {
 			*listen = "127.0.0.1:18080"
 		}
-		if *server == "" || *fp == "" {
-			log.Fatal("proxy 需要 --server 和 --fp")
+		if (*server == "" && *brokerAddr == "") || *fp == "" {
+			log.Fatal("proxy 需要 --fp，以及 --server 或 --broker")
 		}
+		t0 := time.Now()
 		ep, err := core.NewEndpoint(ctx, ":0")
 		must(err)
+		var mine []netip.AddrPort
+		var stunMs, lookupMs int64
 		if *stun != "" {
-			if ap, ok := probe(ctx, ep, *stun); ok && *stunOut != "" {
-				os.WriteFile(*stunOut, []byte(ap.String()), 0o600)
+			if ap, ok := probe(ctx, ep, *stun); ok {
+				mine = append(mine, ap)
+				if *stunOut != "" {
+					os.WriteFile(*stunOut, []byte(ap.String()), 0o600)
+				}
 			}
+			stunMs = time.Since(t0).Milliseconds()
 		}
 		var cands []netip.AddrPort
-		for _, f := range strings.Split(*server, ",") {
-			ua, err := net.ResolveUDPAddr("udp", f)
-			must(err)
-			ap := ua.AddrPort()
-			cands = append(cands, netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port()))
+		if *brokerAddr != "" {
+			t1 := time.Now()
+			cands, err = core.Lookup(ctx, core.BrokerAddr{Addr: *brokerAddr, FP: *brokerFP}, id, *fp, mine)
+			if err != nil {
+				log.Fatalf("连接失败: 牵线: %v", err)
+			}
+			lookupMs = time.Since(t1).Milliseconds()
+		} else {
+			for _, f := range strings.Split(*server, ",") {
+				ua, err := net.ResolveUDPAddr("udp", f)
+				must(err)
+				ap := ua.AddrPort()
+				cands = append(cands, netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port()))
+			}
 		}
 		r, err := ep.DialRace(ctx, cands, id, *fp, time.Duration(*wait)*time.Second)
 		if err != nil {
 			log.Fatalf("连接失败: %v", err)
 		}
 		c := r.Client
-		log.Printf("已连接：方式=%s 对端端口=%d 用时=%d ms", r.Via, r.Winner.Port(), r.Elapsed.Milliseconds())
+		log.Printf("已连接：方式=%s 对端端口=%d 候选=%d 握手=%d ms（探测 %d ms，牵线 %d ms，总计 %d ms）",
+			r.Via, r.Winner.Port(), len(cands), r.Elapsed.Milliseconds(), stunMs, lookupMs, time.Since(t0).Milliseconds())
+		if *once {
+			c.Close()
+			return
+		}
 		srv := &http.Server{Addr: *listen, Handler: c.Handler("")}
 		go func() {
 			select {
@@ -155,6 +214,15 @@ func sleep(ctx context.Context, d time.Duration) {
 	case <-time.After(d):
 	case <-ctx.Done():
 	}
+}
+
+func probeQuiet(ctx context.Context, ep *core.Endpoint, stun string) (netip.AddrPort, bool) {
+	sa, err := net.ResolveUDPAddr("udp4", stun)
+	if err != nil {
+		return netip.AddrPort{}, false
+	}
+	ap, err := ep.Reflexive(ctx, sa)
+	return ap, err == nil
 }
 
 func probe(ctx context.Context, ep *core.Endpoint, stun string) (netip.AddrPort, bool) {
