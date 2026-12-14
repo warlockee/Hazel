@@ -480,3 +480,48 @@ func TestFallbackURLWhenDirectFails(t *testing.T) {
 		t.Fatalf("状态应是直连 %+v", st)
 	}
 }
+
+// 直连迟迟不通（对面不回包）时：头一个请求最多等一小会儿就走网址，之后的请求不再等。
+func TestFallbackDoesNotStallWhileDirectIsSlow(t *testing.T) {
+	mk := func() *core.Identity {
+		id, err := core.LoadOrCreate(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	bid, srv, dev := mk(), mk(), mk()
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") }))
+	defer up.Close()
+	dead, _ := net.Listen("tcp", "127.0.0.1:0")
+	ba := core.BrokerAddr{Addr: dead.Addr().String(), FP: bid.Fingerprint()}
+	dead.Close()
+	hole, _ := net.ListenPacket("udp", "127.0.0.1:0") // 收包但从不回应
+	defer hole.Close()
+
+	tun := &core.Tunnel{ID: dev, Broker: ba, ServerFP: srv.Fingerprint(), Dir: t.TempDir(), NoReport: true}
+	port, _ := tun.Start()
+	defer tun.Close()
+	tun.AddKnown(netip.MustParseAddrPort(hole.LocalAddr().String()))
+	tun.SetFallback(up.URL)
+	get := func() time.Duration {
+		t0 := time.Now()
+		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/x", port))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 200 {
+			t.Fatalf("得到 %d", resp.StatusCode)
+		}
+		return time.Since(t0)
+	}
+	if d := get(); d < 2*time.Second || d > 4*time.Second {
+		t.Fatalf("头一个请求应等约 2.5 秒后走网址，实际 %v", d)
+	}
+	for i := 0; i < 3; i++ {
+		if d := get(); d > 300*time.Millisecond {
+			t.Fatalf("之后的请求不该再等直连，实际 %v", d)
+		}
+	}
+}

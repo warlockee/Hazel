@@ -37,6 +37,9 @@ type Tunnel struct {
 	att       *attempt // 正在进行的建连（同一时间只有一个）
 	attCancel context.CancelFunc
 	failAt    time.Time // 上次直连失败的时间
+	fails     int       // 连续失败次数
+	route     string    // 建连时本机的出口地址
+	routeAt   time.Time
 	fb        http.Handler
 	fbURL     string
 	fbUsed    bool
@@ -171,7 +174,7 @@ func (t *Tunnel) Reset() {
 	if t.attCancel != nil {
 		t.attCancel() // 旧网络上的建连不要了
 	}
-	t.failAt = time.Time{}
+	t.failAt, t.fails = time.Time{}, 0
 	t.mu.Unlock()
 }
 
@@ -180,6 +183,8 @@ var ErrRejected = errors.New("服务器没有接受这台设备")
 
 type attempt struct {
 	done chan struct{}
+	t0   time.Time
+	bg   bool // 后台重试（之前失败过）：请求不等它
 	h    http.Handler
 	err  error
 }
@@ -187,7 +192,8 @@ type attempt struct {
 const (
 	connectBudget = 14 * time.Second
 	fallbackWait  = 2500 * time.Millisecond // 有网址兜底时，请求最多等直连这么久
-	retryDirect   = 45 * time.Second        // 走兜底期间，隔这么久在后台再试一次直连
+	retryDirect   = 45 * time.Second        // 走兜底期间，隔这么久在后台再试一次直连；每失败一次间隔加倍
+	retryMax      = 15 * time.Minute
 )
 
 // handler 返回可用的连接；没有就在后台建连（同一时间只有一个建连，请求都等它的结果）。
@@ -199,16 +205,24 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 		case <-t.cur.Done():
 			t.dropLocked()
 		default:
-			h := t.h
-			t.mu.Unlock()
-			return h, nil
+			if !t.routeChangedLocked() {
+				h := t.h
+				t.mu.Unlock()
+				return h, nil
+			}
+			// 设备换了网络（Wi-Fi ↔ 蜂窝、开关 VPN）：旧连接不等它超时，直接重连
+			t.dropLocked()
+			t.failAt, t.fails = time.Time{}, 0
 		}
+	}
+	if t.cur == nil && !t.failAt.IsZero() && t.routeChangedLocked() {
+		t.failAt, t.fails = time.Time{}, 0 // 换了网络：不等退避，马上再试直连
 	}
 	fb := t.fallbackLocked()
 	a := t.att
-	if a == nil && (fb == nil || time.Since(t.failAt) > retryDirect) {
+	if a == nil && (fb == nil || time.Since(t.failAt) > t.retryAfterLocked()) {
 		actx, cancel := context.WithTimeout(context.Background(), connectBudget)
-		a = &attempt{done: make(chan struct{})}
+		a = &attempt{done: make(chan struct{}), t0: time.Now(), bg: fb != nil && !t.failAt.IsZero()}
 		t.att, t.attCancel = a, cancel
 		go func() {
 			a.h, a.err = t.connect(actx)
@@ -218,6 +232,10 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 			}
 			if a.err != nil {
 				t.failAt = time.Now()
+				t.fails++
+				t.route, t.routeAt = routeIP(), time.Now()
+			} else {
+				t.failAt, t.fails = time.Time{}, 0
 			}
 			t.mu.Unlock()
 			cancel()
@@ -236,7 +254,19 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 	}
 	var limit <-chan time.Time
 	if fb != nil {
-		tm := time.NewTimer(fallbackWait)
+		// 只有头一次建连值得等一等（多数情况几百毫秒就通）；后台重试、已经等够了的，直接走网址
+		left := fallbackWait - time.Since(a.t0)
+		if a.bg || left <= 0 {
+			select {
+			case <-a.done:
+				if a.err == nil {
+					return a.h, nil
+				}
+			default:
+			}
+			return use()
+		}
+		tm := time.NewTimer(left)
 		defer tm.Stop()
 		limit = tm.C
 	}
@@ -302,6 +332,33 @@ func fallbackTransport() *http.Transport {
 		TLSHandshakeTimeout: 8 * time.Second,
 		ReadBufferSize:      256 << 10,
 	}
+}
+
+func (t *Tunnel) retryAfterLocked() time.Duration {
+	d := retryDirect
+	for i := 1; i < t.fails && d < retryMax; i++ {
+		d *= 2
+	}
+	return min(d, retryMax)
+}
+
+// routeIP：系统现在往外发包会用的本机地址（不真的发包）。用来发现“换了网络”。
+func routeIP() string {
+	c, err := net.Dial("udp4", "192.0.2.1:9")
+	if err != nil {
+		return ""
+	}
+	defer c.Close()
+	return c.LocalAddr().(*net.UDPAddr).IP.String()
+}
+
+// routeChangedLocked：和建连时相比，本机的出口地址变了没有。一秒内不重复查。
+func (t *Tunnel) routeChangedLocked() bool {
+	if time.Since(t.routeAt) < time.Second {
+		return false
+	}
+	t.routeAt = time.Now()
+	return routeIP() != t.route
 }
 
 func (t *Tunnel) fallbackLocked() http.Handler {
@@ -512,6 +569,7 @@ func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
 		return nil, ctx.Err()
 	}
 	t.ep, t.cur, t.stat, t.fbUsed = ep, c, st, false
+	t.route, t.routeAt = routeIP(), time.Now()
 	t.h = c.HandlerOnError("", func() { // 这条连接出过错：丢掉，下一个请求重连
 		go func() {
 			t.mu.Lock()

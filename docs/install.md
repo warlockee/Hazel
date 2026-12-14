@@ -7,7 +7,7 @@
 把 `/path/to/media` 换成放影片的文件夹：
 
     docker run -d --name hazel --restart unless-stopped \
-      -p 17680:8080 \
+      -p 17680:8080 -p 17681:17681/udp -p 17681:17681/tcp \
       -v /path/to/media:/media:ro \
       -v hazel_data:/data \
       ghcr.io/warlockee/hazel-server:latest
@@ -55,7 +55,8 @@
 - **片库是空的 / 读不到影片**：服务默认以用户 1000:1000 的身份读文件。在 NAS 上用 `id <你的用户名>` 查到 UID 和 GID，设环境变量 `PUID`、`PGID`（compose 里已留好位置；Unraid 模板默认 99:100）。
 - **App 里的「服务器地址」填什么**：用浏览器打开 `http://<这台机器的局域网 IP>:17680`，页面上会写明服务器地址，照着填。启动日志里也会打印（`docker logs hazel`）。
 - **忘了管理员连接码**：`docker exec hazel node codes.mjs show 管理员`。
-- **从外网访问**：见 `deploy/compose.yml` 里 cloudflared 那一段，不用开路由器端口。有了外网地址后设 `HAZEL_PUBLIC_URL`，邀请链接会用它。
+- **从外网访问**：不用做任何设置。服务器自带远程访问：设备在家里连上过一次（或者用带二维码的邀请加进来），出门后 App 会自己直接连回这台服务器——不用开路由器端口，不用 VPN，影片数据只在你的设备和服务器之间传，不经过任何第三方服务器。端口 17681（UDP 和 TCP）就是它用的；启动日志里有一行 `[net] 远程访问已启用`。设置页「服务器」那一行会写明当前走的是哪条路。不想要就设环境变量 `HAZEL_REMOTE=off`。
+- **想要一个能在浏览器里打开的外网地址**：见 `deploy/compose.yml` 里 cloudflared 那一段。有了外网地址后设 `HAZEL_PUBLIC_URL`，邀请链接会用它；App 直连打不通的时候也会走它。
 - **占多少空间**：转码缓存默认最多 20GB，超过后自动清最久没看的；用环境变量 `CACHE_MAX_GB` 调整。设备清单和密钥都在 `/data`，备份这一个目录就够。
 - **更新**：`docker pull ghcr.io/warlockee/hazel-server:latest` 后重建容器（compose：`docker compose pull && docker compose up -d`）。数据在 `/data`，不会丢。
 - **影片在另一台 NAS 的 SMB 共享里**：先在宿主机上把共享挂载成本地目录，再把这个目录映射到 `/media`。
