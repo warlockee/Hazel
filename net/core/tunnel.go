@@ -142,6 +142,15 @@ const alpnTCP = "hazel-tcp/1"
 
 // Serve 在 tr 上接受远程连接，把每个请求转给本机的 upstream（现有的 Hazel 服务）。
 func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstream *url.URL) error {
+	return serve(ctx, tr, tlsConf, upstream, false)
+}
+
+// ServeOnce 用在批量探测打通的那个端口上：只等一条连接（20 秒内不来就算了），连接结束就返回。
+func ServeOnce(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstream *url.URL) error {
+	return serve(ctx, tr, tlsConf, upstream, true)
+}
+
+func serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstream *url.URL, once bool) error {
 	ln, err := tr.Listen(tlsConf, quicConf())
 	if err != nil {
 		return err
@@ -155,6 +164,31 @@ func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstrea
 	go srv.Serve(sl)
 	defer srv.Close()
 
+	streams := func(conn *quic.Conn) {
+		for {
+			s, err := conn.AcceptStream(conn.Context())
+			if err != nil {
+				return
+			}
+			c := &streamConn{Stream: s, local: conn.LocalAddr(), remote: conn.RemoteAddr()}
+			select {
+			case sl.ch <- c:
+			case <-sl.done:
+				c.Close()
+				return
+			}
+		}
+	}
+	if once {
+		actx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		conn, err := ln.Accept(actx)
+		cancel()
+		if err != nil {
+			return err
+		}
+		streams(conn)
+		return nil
+	}
 	for {
 		conn, err := ln.Accept(ctx)
 		if err != nil {
@@ -163,21 +197,7 @@ func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstrea
 			}
 			return err
 		}
-		go func() {
-			for {
-				s, err := conn.AcceptStream(conn.Context())
-				if err != nil {
-					return
-				}
-				c := &streamConn{Stream: s, local: conn.LocalAddr(), remote: conn.RemoteAddr()}
-				select {
-				case sl.ch <- c:
-				case <-sl.done:
-					c.Close()
-					return
-				}
-			}
-		}()
+		go streams(conn)
 	}
 }
 
@@ -185,7 +205,8 @@ func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstrea
 
 // Client 是到一台服务器的一条已验证身份的连接。
 type Client struct {
-	ht     *http.Transport
+	ht     *http.Transport   // QUIC 和普通 TCP 退路用
+	rt     http.RoundTripper // 非空时用它（打洞打通的那条 TCP 连接，上面是 HTTP/2）
 	remote net.Addr
 	done   <-chan struct{}
 	closer func() error
@@ -261,8 +282,17 @@ func DialTCP(ctx context.Context, addr netip.AddrPort, tlsConf *tls.Config) (*Cl
 func (c *Client) RemoteAddr() net.Addr  { return c.remote }
 func (c *Client) Done() <-chan struct{} { return c.done }
 func (c *Client) Close() error {
-	c.ht.CloseIdleConnections()
+	if c.ht != nil {
+		c.ht.CloseIdleConnections()
+	}
 	return c.closer()
+}
+
+func (c *Client) roundTripper() http.RoundTripper {
+	if c.rt != nil {
+		return c.rt
+	}
+	return c.ht
 }
 
 // Handler 返回本机代理：播放器和界面请求本机地址，请求经通道到服务器。
@@ -274,11 +304,14 @@ func (c *Client) HandlerOnError(token string, onErr func()) http.Handler {
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.Out.URL.Scheme = "http"
+			if c.rt != nil {
+				r.Out.URL.Scheme = "https" // HTTP/2 的连接只认 https；连接本身早已建好并校验过身份
+			}
 			r.Out.URL.Host = "hazel"
 			r.Out.Host = r.In.Host // 原样带过去：服务器返回的播放地址才会指回本机入口
 			r.Out.Header.Del("X-Hazel-Local")
 		},
-		Transport:     c.ht,
+		Transport:     c.roundTripper(),
 		FlushInterval: -1,
 		BufferPool:    bigBufs,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {

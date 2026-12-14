@@ -1,0 +1,192 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/netip"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Host 是服务器一侧的全部：监听、保持外部地址、端口映射、连着牵线服务、配合设备打洞。
+type Host struct {
+	ID       *Identity
+	Broker   BrokerAddr
+	Upstream *url.URL // 本机的 Hazel 服务
+	Allow    func(deviceFP string) bool
+	Listen   string // UDP，例如 ":17681"
+	TCP      string // TCP 退路的监听地址；空 = 不开
+	Stun     string // 逗号分隔，至少两台才能判断网络类型
+	Map      bool   // 向路由器申请端口映射
+	Logf     func(format string, a ...any)
+
+	mu             sync.Mutex
+	nat            NATInfo
+	mapUDP, mapTCP uint16
+}
+
+func (h *Host) logf(f string, a ...any) {
+	if h.Logf != nil {
+		h.Logf(f, a...)
+	}
+}
+
+func (h *Host) Run(ctx context.Context) error {
+	ep, err := NewEndpoint(ctx, h.Listen)
+	if err != nil {
+		return err
+	}
+	defer ep.Close()
+	tlsConf := h.ID.ServerTLS(h.Allow)
+	tcpPort := 0
+	if h.TCP != "" {
+		ln, err := net.Listen("tcp", h.TCP)
+		if err != nil {
+			return err
+		}
+		tcpPort = ln.Addr().(*net.TCPAddr).Port
+		go ServeTCP(ctx, ln, tlsConf, h.Upstream)
+	}
+	h.logf("监听 udp :%d tcp :%d → %s", ep.LocalPort(), tcpPort, h.Upstream)
+
+	go func() { // 定期探测：既得到外部地址和网络类型，也让路由器上的映射保持不过期
+		prev := ""
+		for ctx.Err() == nil {
+			if h.Stun != "" {
+				n := ep.Classify(ctx, strings.Split(h.Stun, ","))
+				h.mu.Lock()
+				h.nat = n
+				h.mu.Unlock()
+				if n.Kind != prev {
+					h.logf("网络类型：%s（各探测服务器看到的端口 %v，本地端口 %d）", n.Kind, n.Ports, ep.LocalPort())
+					prev = n.Kind
+				}
+			}
+			select {
+			case <-ctx.Done():
+			case <-time.After(15 * time.Second):
+			}
+		}
+	}()
+	if h.Map {
+		keep := func(proto string, port int, dst *uint16) {
+			prev := ""
+			KeepMapped(ctx, proto, uint16(port), func(m *Mapping, err error) {
+				now := "失败"
+				h.mu.Lock()
+				*dst = 0
+				if err == nil {
+					*dst, now = m.External, m.Method
+				}
+				h.mu.Unlock()
+				if now != prev {
+					h.logf("端口映射 %s：%s", proto, now)
+					prev = now
+				}
+			})
+		}
+		go keep("udp", ep.LocalPort(), &h.mapUDP)
+		if tcpPort != 0 {
+			go keep("tcp", tcpPort, &h.mapTCP)
+		}
+	}
+	go func() {
+		for ap := range ep.Seen() {
+			kind := "公网"
+			if a := ap.Addr(); a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLoopback() {
+				kind = "局域网"
+			}
+			h.logf("收到对端打洞包，来源=%s，来源端口 %d", kind, ap.Port())
+		}
+	}()
+	go Serve(ctx, ep.Tr, tlsConf, h.Upstream)
+
+	sprays := make(chan struct{}, 2) // 同时最多帮两台设备做批量探测
+	AnnounceOffer(ctx, h.Broker, h.ID, func(device string, o Offer) (Offer, bool) {
+		if !h.Allow(device) {
+			h.logf("牵线：拒绝未授权设备")
+			return Offer{}, false
+		}
+		h.mu.Lock()
+		nat, mapUDP, mapTCP := h.nat, h.mapUDP, h.mapTCP
+		h.mu.Unlock()
+		mine := Offer{NAT: nat.Kind, UDP: LocalCandidates(ep.LocalPort())}
+		if tcpPort != 0 {
+			mine.TCP = LocalCandidates(tcpPort)
+		}
+		if nat.Addr.IsValid() {
+			mine.UDP = append([]netip.AddrPort{nat.Addr}, mine.UDP...)
+			if mapUDP != 0 && mapUDP != nat.Addr.Port() {
+				mine.UDP = append(mine.UDP, netip.AddrPortFrom(nat.Addr.Addr(), mapUDP))
+			}
+			if mapTCP != 0 {
+				mine.TCP = append([]netip.AddrPort{netip.AddrPortFrom(nat.Addr.Addr(), mapTCP)}, mine.TCP...)
+			}
+		}
+		how := "普通打洞"
+		go ep.Punch(ctx, o.UDP, 20*time.Second)
+		switch {
+		case len(o.Hard) > 0 && nat.Kind != NATHard:
+			// 设备是 hard 型：它开了一批端口，朝它的 IP 批量探测
+			how = "批量探测（设备会换端口）"
+			go func() {
+				select {
+				case sprays <- struct{}{}:
+					defer func() { <-sprays }()
+				case <-ctx.Done():
+					return
+				}
+				for _, ip := range o.Hard {
+					ep.Spray(ctx, ip, sprayProbes, sprayTime)
+				}
+			}()
+		case nat.Kind == NATHard && o.NAT != NATHard && nat.Addr.IsValid():
+			// 我是 hard 型：开一批端口朝设备打洞，等设备的批量探测碰上其中一个，然后就在那个端口上接它的连接
+			how = "开一批端口等设备探测（本机会换端口）"
+			mine.Hard = []netip.Addr{nat.Addr.Addr()}
+			go func() {
+				pc, _, err := PunchMany(ctx, sprayOpen, publicOnly(o.UDP), sprayTime+3*time.Second)
+				if err != nil {
+					h.logf("批量探测：没有命中")
+					return
+				}
+				e2 := NewEndpointConn(ctx, pc)
+				defer e2.Close()
+				ServeOnce(ctx, e2.Tr, tlsConf, h.Upstream)
+			}()
+		case nat.Kind == NATHard && o.NAT == NATHard:
+			how = "两边都会换端口，打洞多半不通"
+		}
+		if o.Obs.IsValid() && o.bport != 0 && (o.NAT == NATBlocked || o.NAT == "") {
+			// 设备那边 UDP 不通：两边同时发起 TCP 连接
+			how += " + TCP 打洞"
+			go func() {
+				if err := servePunchedTCP(ctx, o.bport, o.Obs, tlsConf, h.Upstream); err != nil {
+					h.logf("TCP 打洞：没有连上（%v）", errShort(err))
+				}
+			}()
+		}
+		h.logf("牵线：设备来连（设备网络 %s，本机网络 %s，设备候选 %d 个）→ %s", orq(o.NAT), orq(nat.Kind), len(o.UDP), how)
+		return mine, true
+	}, func(on bool) { h.logf("牵线服务在线=%v", on) })
+	return nil
+}
+
+func orq(s string) string {
+	if s == "" {
+		return "?"
+	}
+	return s
+}
+
+// errShort 去掉错误里的地址（日志里不留对端 IP）。
+func errShort(err error) string {
+	var op *net.OpError
+	if errors.As(err, &op) && op.Err != nil {
+		return op.Op + ": " + op.Err.Error()
+	}
+	return err.Error()
+}

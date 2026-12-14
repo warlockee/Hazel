@@ -5,11 +5,13 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -22,6 +24,7 @@ type Tunnel struct {
 	ServerFP string
 	Stun     string // host:port；空 = 不探测（只能连公网可达或同一局域网的服务器）
 	Dir      string // 非空：把上次得到的服务器地址记在这个目录里，下次先直接试（牵线服务连不上时也能用）
+	NoReport bool   // 不向牵线服务报告连接结果
 	ForceTCP bool   // 测试用：不试 QUIC，只走 TCP 退路
 
 	mu   sync.Mutex
@@ -79,13 +82,15 @@ func (t *Tunnel) brokerConn(ctx context.Context) (*tls.Conn, error) {
 // TunnelStatus 给界面和诊断用。
 type TunnelStatus struct {
 	Connected bool   `json:"connected"`
-	Via       string `json:"via,omitempty"`  // direct | punch | tcp
+	Via       string `json:"via,omitempty"`  // direct | punch | spray | tcp | tcp-punch
 	Path      string `json:"path,omitempty"` // lan | wan
 	ConnectMs int64  `json:"connect_ms,omitempty"`
 	StunMs    int64  `json:"stun_ms,omitempty"`
 	LookupMs  int64  `json:"lookup_ms,omitempty"`
 	Cands     int    `json:"cands,omitempty"`
-	Connects  int    `json:"connects"` // 累计连上过几次
+	NAT       string `json:"nat,omitempty"`      // 本机所在网络的类型
+	PeerNAT   string `json:"peer_nat,omitempty"` // 服务器所在网络的类型
+	Connects  int    `json:"connects"`           // 累计连上过几次
 	Err       string `json:"err,omitempty"`
 }
 
@@ -167,6 +172,7 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 	fail := func(err error) (http.Handler, error) {
 		st.Err = err.Error()
 		t.stat = st
+		t.report(st)
 		return nil, err
 	}
 	t0 := time.Now()
@@ -190,7 +196,8 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 		}()
 	}
 	type look struct {
-		udp, tcp       []netip.AddrPort
+		srv            Offer
+		nat            NATInfo
 		err            error
 		stunMs, lookMs int64
 	}
@@ -206,32 +213,35 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 			bch <- bc{c, err}
 		}()
 		var stunMs int64
-		mine := LocalCandidates(ep.LocalPort())
+		var nat NATInfo
+		mine := Offer{UDP: LocalCandidates(ep.LocalPort())}
 		if t.Stun != "" {
-			if sa, err := net.ResolveUDPAddr("udp4", t.Stun); err == nil {
-				sctx, scancel := context.WithTimeout(ctx, 1500*time.Millisecond)
-				if ap, err := ep.Reflexive(sctx, sa); err == nil {
-					mine = append([]netip.AddrPort{ap}, mine...)
-				}
-				scancel()
+			nat = ep.Classify(ctx, strings.Split(t.Stun, ","))
+			mine.NAT = nat.Kind
+			if nat.Addr.IsValid() {
+				mine.UDP = append([]netip.AddrPort{nat.Addr}, mine.UDP...)
+				mine.UDP = append(mine.UDP, predictPorts(nat)...)
+			}
+			if nat.Kind == NATHard {
+				mine.Hard = []netip.Addr{nat.Addr.Addr()}
 			}
 			stunMs = time.Since(t0).Milliseconds()
 		}
 		b := <-bch
 		if b.err != nil {
-			lch <- look{err: b.err, stunMs: stunMs}
+			lch <- look{err: b.err, nat: nat, stunMs: stunMs}
 			return
 		}
 		t1 := time.Now()
-		u, tc, err := lookupOn(b.c, t.ServerFP, mine)
+		o, err := lookupOn(b.c, t.ServerFP, mine)
 		if err != nil && !errors.Is(err, ErrOffline) && !errors.Is(err, ErrDenied) {
 			// 预热的连接可能已经被对面关掉：现建一条再问一次
 			var c2 *tls.Conn
 			if c2, err = t.Broker.dial(ctx, t.ID); err == nil {
-				u, tc, err = lookupOn(c2, t.ServerFP, mine)
+				o, err = lookupOn(c2, t.ServerFP, mine)
 			}
 		}
-		lch <- look{u, tc, err, stunMs, time.Since(t1).Milliseconds()}
+		lch <- look{o, nat, err, stunMs, time.Since(t1).Milliseconds()}
 	}()
 	var r *DialResult
 	var lastErr error
@@ -247,33 +257,72 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 			}
 		case l := <-lch:
 			lookPending = false
-			st.StunMs, st.LookupMs = l.stunMs, l.lookMs
+			st.StunMs, st.LookupMs, st.NAT = l.stunMs, l.lookMs, l.nat.Kind
 			if l.err != nil {
 				lastErr = l.err // 牵线这条路不通：还可以等直接试的结果
 				continue
 			}
-			st.Cands = len(l.udp) + len(l.tcp)
+			st.NAT, st.PeerNAT = l.nat.Kind, l.srv.NAT
+			st.Cands = len(l.srv.UDP) + len(l.srv.TCP)
 			if st.Cands == 0 {
 				lastErr = errors.New("服务器没有给出可连的地址")
 				continue
 			}
-			t.saveKnown(l.udp, l.tcp)
+			t.saveKnown(l.srv.UDP, l.srv.TCP)
 			racing++
 			go func() {
-				r, err := t.race(ctx, ep, l.udp, l.tcp)
+				r, err := t.race(ctx, ep, l.srv.UDP, l.srv.TCP)
 				results <- rr{r, err}
 			}()
+			if l.srv.Obs.IsValid() && l.srv.bport != 0 && (l.nat.Kind == NATBlocked || t.ForceTCP) {
+				// 这边 UDP 不通：两边同时发起 TCP 连接
+				racing++
+				go func() {
+					t0 := time.Now()
+					c, err := dialPunchedTCP(ctx, l.srv.bport, l.srv.Obs, t.ID.ClientTLS(t.ServerFP))
+					if err != nil {
+						results <- rr{nil, err}
+						return
+					}
+					results <- rr{&DialResult{Client: c, Winner: l.srv.Obs, Via: "tcp-punch", Elapsed: time.Since(t0)}, nil}
+				}()
+			}
+			switch {
+			case t.ForceTCP:
+			case l.nat.Kind == NATHard && l.srv.NAT != NATHard:
+				// 我是 hard 型：开一批端口朝服务器打洞，等服务器的批量探测碰上其中一个
+				racing++
+				go func() {
+					r, err := t.dialHard(ctx, publicOnly(l.srv.UDP))
+					results <- rr{r, err}
+				}()
+			case len(l.srv.Hard) > 0 && l.nat.Kind != NATHard:
+				// 服务器是 hard 型：它开了一批端口，我朝它的 IP 批量探测；碰上后对方的包会到，竞速那边会接着拨
+				for _, ip := range l.srv.Hard {
+					go ep.Spray(ctx, ip, sprayProbes, sprayTime)
+				}
+			}
 		}
 	}
 	if r == nil {
 		ep.Close()
+		if st.NAT == NATHard && st.PeerNAT == NATHard {
+			lastErr = fmt.Errorf("两边的路由器都会给每个目的地换端口，无法打洞（%v）", lastErr)
+		}
 		return fail(lastErr)
+	}
+	if r.Ep != nil { // 走的是批量探测打通的那个端口
+		ep.Close()
+		ep = r.Ep
 	}
 	if racing > 0 { // 另一路晚到的不要了
 		go func(n int) {
 			for ; n > 0; n-- {
 				if x := <-results; x.err == nil {
 					x.r.Client.Close()
+					if x.r.Ep != nil {
+						x.r.Ep.Close()
+					}
 				}
 			}
 		}(racing)
@@ -284,6 +333,7 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 		st.Path = "lan"
 	}
 	st.Connects++
+	t.report(st)
 	c := r.Client
 	t.ep, t.cur, t.stat = ep, c, st
 	t.h = c.HandlerOnError("", func() { // 这条连接出过错：丢掉，下一个请求重连
@@ -406,4 +456,39 @@ func (t *Tunnel) saveKnown(udp, tcp []netip.AddrPort) {
 	}
 	b, _ := json.Marshal(knownAddrs{fmtCands(udp), fmtCands(tcp)})
 	os.WriteFile(t.knownPath(), b, 0o600)
+}
+
+// dialHard：本机是 hard 型时的打法，见 PunchMany。
+func (t *Tunnel) dialHard(ctx context.Context, targets []netip.AddrPort) (*DialResult, error) {
+	t0 := time.Now()
+	pc, peer, err := PunchMany(ctx, sprayOpen, targets, sprayTime+3*time.Second)
+	if err != nil {
+		return nil, err
+	}
+	ep := NewEndpointConn(context.Background(), pc)
+	dctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	c, err := Dial(dctx, ep.Tr, net.UDPAddrFromAddrPort(peer), t.ID.ClientTLS(t.ServerFP))
+	if err != nil {
+		ep.Close()
+		return nil, err
+	}
+	return &DialResult{Client: c, Winner: peer, Via: "spray", Elapsed: time.Since(t0), Ep: ep}, nil
+}
+
+// report 把结果（不含任何地址）告诉牵线服务，后台做，不影响连接。
+func (t *Tunnel) report(st TunnelStatus) {
+	if t.NoReport || st.LookupMs == 0 && st.NAT == "" { // 没走到牵线那一步（比如凭记下的地址直接连上）就不报
+		return
+	}
+	res := "fail"
+	if st.Connected {
+		res = "ok/" + st.Via + "/" + st.Path
+	}
+	stat := fmt.Sprintf("%s dev=%s srv=%s", res, orq(st.NAT), orq(st.PeerNAT))
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		Report(ctx, t.Broker, t.ID, stat)
+	}()
 }

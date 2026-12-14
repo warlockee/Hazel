@@ -13,8 +13,12 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net"
+	"net/netip"
+	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -54,6 +58,7 @@ type Broker struct {
 	waiting map[uint64]chan Msg // 询问编号 → 等答复的设备
 	nextID  atomic.Uint64
 	Stats   struct{ Dials, Answers, Offline atomic.Uint64 }
+	results map[string]int // 设备报来的连接结果（“ok/punch/wan dev=easy srv=easy”这样的串）→ 次数
 }
 
 func New() *Broker {
@@ -107,7 +112,7 @@ func (b *Broker) handle(c *tls.Conn) {
 			return
 		}
 		var m Msg
-		if json.Unmarshal(sc.Bytes(), &m) != nil || len(m.Cands) > 16 {
+		if json.Unmarshal(sc.Bytes(), &m) != nil || len(m.Cands) > 96 {
 			return
 		}
 		switch m.T {
@@ -137,7 +142,7 @@ func (b *Broker) handle(c *tls.Conn) {
 			b.mu.Lock()
 			b.waiting[qid] = ch
 			b.mu.Unlock()
-			err := srv.send(Msg{T: "dial", ID: qid, Device: fp, Cands: m.Cands})
+			err := srv.send(Msg{T: "dial", ID: qid, Device: fp, Cands: withObs(m.Cands, c)})
 			var ans Msg
 			if err != nil {
 				ans = Msg{Err: "offline"}
@@ -152,7 +157,22 @@ func (b *Broker) handle(c *tls.Conn) {
 			delete(b.waiting, qid)
 			b.mu.Unlock()
 			b.Stats.Answers.Add(1)
+			if ans.OK {
+				ans.Cands = withObs(ans.Cands, srv.c)
+			}
 			p.send(Msg{T: "answer", ID: m.ID, OK: ans.OK, Cands: ans.Cands, Err: ans.Err})
+		case "result": // 设备报告一次连接尝试的结果（不含地址）
+			if k := m.Err; len(k) > 0 && len(k) < 80 {
+				b.mu.Lock()
+				if b.results == nil {
+					b.results = map[string]int{}
+				}
+				if len(b.results) < 500 || b.results[k] > 0 {
+					b.results[k]++
+				}
+				b.mu.Unlock()
+			}
+			return
 		case "answer": // 服务器对某次询问的答复
 			if !registered {
 				return
@@ -183,6 +203,36 @@ func (b *Broker) LogStats(ctx context.Context, every time.Duration) {
 			n := len(b.servers)
 			b.mu.Unlock()
 			log.Printf("在线服务器 %d，询问 %d，答复 %d，离线 %d", n, b.Stats.Dials.Load(), b.Stats.Answers.Load(), b.Stats.Offline.Load())
+			for _, l := range b.Results() {
+				log.Printf("  结果 %s", l)
+			}
 		}
 	}
+}
+
+// withObs 去掉对方自己写的 obs:（不可信），加上我们实际看到的这条连接的来源地址。
+func withObs(cands []string, c net.Conn) []string {
+	out := make([]string, 0, len(cands)+1)
+	for _, x := range cands {
+		if !strings.HasPrefix(x, "obs:") {
+			out = append(out, x)
+		}
+	}
+	if a, ok := c.RemoteAddr().(*net.TCPAddr); ok {
+		ap := a.AddrPort()
+		out = append(out, "obs:"+netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port()).String())
+	}
+	return out
+}
+
+// Results 返回累计的连接结果统计，每行“次数 结果”。
+func (b *Broker) Results() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []string
+	for k, n := range b.results {
+		out = append(out, fmt.Sprintf("%5d  %s", n, k))
+	}
+	sort.Strings(out)
+	return out
 }

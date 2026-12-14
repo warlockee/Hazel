@@ -194,6 +194,7 @@ type DialResult struct {
 	Winner  netip.AddrPort
 	Via     string // "direct" = 直接拨通候选地址；"punch" = 先收到对端打洞包再拨通
 	Elapsed time.Duration
+	Ep      *Endpoint // 非空：连接跑在这个新端口上（批量探测打通的），调用方负责关
 }
 
 // DialRace 同时尝试所有候选：一边发打洞包，一边对每个候选（以及实际观察到的对端地址）发起 QUIC 握手，
@@ -256,4 +257,31 @@ func (e *Endpoint) DialRace(ctx context.Context, cands []netip.AddrPort, id *Ide
 			return nil, lastErr
 		}
 	}
+}
+
+// StunReply 给一个 STUN Binding 请求生成应答（XOR-MAPPED-ADDRESS = from）；不是这种请求返回 nil。
+func StunReply(req []byte, from netip.AddrPort) []byte {
+	if len(req) < 20 || binary.BigEndian.Uint16(req) != 0x0001 || binary.BigEndian.Uint32(req[4:]) != stunMagic {
+		return nil
+	}
+	ip := from.Addr().Unmap()
+	out := make([]byte, 20, 44)
+	binary.BigEndian.PutUint16(out[0:], 0x0101)
+	binary.BigEndian.PutUint32(out[4:], stunMagic)
+	copy(out[8:20], req[8:20])
+	port := from.Port() ^ uint16(stunMagic>>16)
+	if ip.Is4() {
+		a := ip.As4()
+		out = append(out, 0x00, 0x20, 0x00, 0x08, 0x00, 0x01, byte(port>>8), byte(port))
+		out = binary.BigEndian.AppendUint32(out, binary.BigEndian.Uint32(a[:])^stunMagic)
+	} else {
+		a := ip.As16()
+		key := append(binary.BigEndian.AppendUint32(nil, stunMagic), req[8:20]...)
+		out = append(out, 0x00, 0x20, 0x00, 0x14, 0x00, 0x02, byte(port>>8), byte(port))
+		for k := range a {
+			out = append(out, a[k]^key[k])
+		}
+	}
+	binary.BigEndian.PutUint16(out[2:], uint16(len(out)-20))
+	return out
 }

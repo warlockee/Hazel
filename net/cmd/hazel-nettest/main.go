@@ -17,7 +17,6 @@ import (
 	"os"
 	"os/signal"
 	"strings"
-	"sync"
 	"time"
 
 	"hazel.direct/net/core"
@@ -39,7 +38,6 @@ func main() {
 	fp := fs.String("fp", "", "proxy: 服务器指纹")
 	stun := fs.String("stun", "", "同一端口上做一次 STUN 探测，例如 stun.cloudflare.com:3478")
 	stunOut := fs.String("stun-out", "", "把 STUN 得到的外部地址写进这个文件")
-	punchFile := fs.String("punch-file", "", "serve: 从这个文件读对端地址并朝它打洞（原型里代替牵线服务）")
 	wait := fs.Int("wait", 20, "proxy: 最多等多少秒")
 	brokerAddr := fs.String("broker", "", "牵线服务地址 host:port")
 	brokerFP := fs.String("broker-fp", "", "牵线服务指纹")
@@ -70,7 +68,7 @@ func main() {
 			resp.Body.Close()
 		}
 		st := t.Status()
-		log.Printf("通道：已连接=%v 方式=%s 路径=%s 候选=%d 总计=%d ms（探测 %d，牵线 %d）%s", st.Connected, st.Via, st.Path, st.Cands, st.ConnectMs, st.StunMs, st.LookupMs, st.Err)
+		log.Printf("通道：已连接=%v 方式=%s 路径=%s 本机网络=%s 服务器网络=%s 候选=%d 总计=%d ms（探测 %d，牵线 %d）%s", st.Connected, st.Via, st.Path, st.NAT, st.PeerNAT, st.Cands, st.ConnectMs, st.StunMs, st.LookupMs, st.Err)
 		if *once || !st.Connected {
 			return
 		}
@@ -80,8 +78,6 @@ func main() {
 		if *listen == "" {
 			*listen = ":17681"
 		}
-		ep, err := core.NewEndpoint(ctx, *listen)
-		must(err)
 		if d, ok := strings.CutPrefix(*upstream, "dir:"); ok { // 测试用：直接把一个目录当上游
 			ln, err := net.Listen("tcp", "127.0.0.1:0")
 			must(err)
@@ -97,129 +93,30 @@ func main() {
 			}
 		}
 		log.Printf("服务器指纹 %s", id.Fingerprint())
-		log.Printf("监听 udp :%d → %s", ep.LocalPort(), up)
-		if *stun != "" { // 定期探测：既得到外部地址，也让 NAT 上的映射保持不过期
-			go func() {
-				for ctx.Err() == nil {
-					if ap, ok := probe(ctx, ep, *stun); ok && *stunOut != "" {
-						os.WriteFile(*stunOut, []byte(ap.String()), 0o600)
-					}
-					sleep(ctx, 15*time.Second)
-				}
-			}()
+		h := &core.Host{
+			ID: id, Broker: core.BrokerAddr{Addr: *brokerAddr, FP: *brokerFP}, Upstream: up,
+			Allow:  func(d string) bool { return allowed["any"] || allowed[d] },
+			Listen: *listen, TCP: *tcpListen, Stun: *stun, Map: *doMap, Logf: log.Printf,
 		}
-		if *punchFile != "" { // 原型里用文件代替牵线服务：文件里出现对端地址就朝它打洞
-			go func() {
-				done := map[string]bool{}
-				for ctx.Err() == nil {
-					b, _ := os.ReadFile(*punchFile)
-					for _, f := range strings.Fields(string(b)) {
-						if ap, err := netip.ParseAddrPort(f); err == nil && !done[f] {
-							done[f] = true
-							log.Printf("朝对端打洞（端口 %d）", ap.Port())
-							go ep.Punch(ctx, []netip.AddrPort{ap}, 60*time.Second)
-						}
-					}
-					sleep(ctx, 200*time.Millisecond)
-				}
-			}()
+		must(h.Run(ctx))
+
+	case "stun": // 最小的探测服务器：告诉来问的人“我看到你的地址是什么”
+		if *listen == "" {
+			*listen = ":3478"
 		}
-		if *brokerAddr != "" {
-			if *stun == "" {
-				log.Fatal("--broker 需要同时给 --stun")
+		pc, err := net.ListenPacket("udp", *listen)
+		must(err)
+		log.Printf("探测服务器监听 %s", *listen)
+		buf := make([]byte, 1500)
+		for {
+			n, from, err := pc.ReadFrom(buf)
+			if err != nil {
+				return
 			}
-			var rmu sync.Mutex
-			var reflexive netip.AddrPort
-			var mapUDP, mapTCP uint16 // 路由器答应的外部端口；0 = 没有映射
-			tcpPort := uint16(0)
-			if *tcpListen != "" {
-				tln, err := net.Listen("tcp", *tcpListen)
-				must(err)
-				tcpPort = uint16(tln.Addr().(*net.TCPAddr).Port)
-				log.Printf("监听 tcp :%d（退路）", tcpPort)
-				go core.ServeTCP(ctx, tln, id.ServerTLS(func(d string) bool { return allowed["any"] || allowed[d] }), up)
+			if r := core.StunReply(buf[:n], from.(*net.UDPAddr).AddrPort()); r != nil {
+				pc.WriteTo(r, from)
 			}
-			if *doMap {
-				keep := func(proto string, port uint16, dst *uint16) {
-					prev := "?"
-					core.KeepMapped(ctx, proto, port, func(m *core.Mapping, err error) {
-						now := "失败"
-						rmu.Lock()
-						if err != nil {
-							*dst = 0
-						} else {
-							*dst = m.External
-							now = fmt.Sprintf("%s 外部端口 %d", m.Method, m.External)
-						}
-						rmu.Unlock()
-						if now != prev { // 只在变化时记一行
-							if err != nil {
-								log.Printf("端口映射 %s：失败（%v）", proto, err)
-							} else {
-								log.Printf("端口映射 %s：%s", proto, now)
-							}
-							prev = now
-						}
-					})
-				}
-				go keep("udp", uint16(ep.LocalPort()), &mapUDP)
-				if tcpPort != 0 {
-					go keep("tcp", tcpPort, &mapTCP)
-				}
-			}
-			tcpCands := func() []netip.AddrPort {
-				if tcpPort == 0 {
-					return nil
-				}
-				rmu.Lock()
-				defer rmu.Unlock()
-				out := core.LocalCandidates(int(tcpPort))
-				if reflexive.IsValid() && mapTCP != 0 {
-					out = append([]netip.AddrPort{netip.AddrPortFrom(reflexive.Addr(), mapTCP)}, out...)
-				}
-				return out
-			}
-			go func() {
-				for ctx.Err() == nil {
-					if ap, ok := probeQuiet(ctx, ep, *stun); ok {
-						rmu.Lock()
-						reflexive = ap
-						rmu.Unlock()
-					}
-					sleep(ctx, 15*time.Second)
-				}
-			}()
-			go core.Announce(ctx, core.BrokerAddr{Addr: *brokerAddr, FP: *brokerFP}, id,
-				func(device string, cands []netip.AddrPort) ([]netip.AddrPort, bool) {
-					if !allowed["any"] && !allowed[device] {
-						log.Printf("牵线：拒绝未授权设备")
-						return nil, false
-					}
-					log.Printf("牵线：设备来连，候选 %d 个，开始打洞", len(cands))
-					go ep.Punch(ctx, cands, 20*time.Second)
-					rmu.Lock()
-					mine := core.LocalCandidates(ep.LocalPort())
-					if reflexive.IsValid() {
-						mine = append([]netip.AddrPort{reflexive}, mine...)
-						if mapUDP != 0 && mapUDP != reflexive.Port() {
-							mine = append(mine, netip.AddrPortFrom(reflexive.Addr(), mapUDP))
-						}
-					}
-					rmu.Unlock()
-					return mine, true
-				},
-				func(on bool) { log.Printf("牵线服务在线=%v", on) }, tcpCands)
 		}
-		go func() {
-			for ap := range ep.Seen() {
-				kind := "公网"
-				if a := ap.Addr().Unmap(); a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLoopback() {
-					kind = "局域网"
-				}
-				log.Printf("收到对端打洞包，来源=%s，来源端口 %d", kind, ap.Port())
-			}
-		}()
-		must(core.Serve(ctx, ep.Tr, id.ServerTLS(func(d string) bool { return allowed["any"] || allowed[d] }), up))
 
 	case "proxy":
 		if *listen == "" {

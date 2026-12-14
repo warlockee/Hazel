@@ -41,7 +41,7 @@ type BrokerAddr struct {
 func (b BrokerAddr) dial(ctx context.Context, id *Identity) (*tls.Conn, error) {
 	conf := id.ClientTLS(b.FP)
 	conf.NextProtos = []string{"hazel-broker/1"}
-	d := tls.Dialer{NetDialer: &net.Dialer{Timeout: 5 * time.Second}, Config: conf}
+	d := tls.Dialer{NetDialer: &net.Dialer{Timeout: 5 * time.Second, Control: reuseControl}, Config: conf}
 	c, err := d.DialContext(ctx, "tcp", b.Addr)
 	if err != nil {
 		return nil, err
@@ -55,6 +55,50 @@ func fmtCands(c []netip.AddrPort) []string {
 		out = append(out, a.String())
 	}
 	return out
+}
+
+// Offer 是一侧交给另一侧的全部信息：能试的地址，以及自己所在网络的类型。
+// 在线上它是一个字符串列表：UDP 地址直接写，其余带前缀（tcp: / hard: / nat: / obs:），牵线服务原样转交、不解析。
+type Offer struct {
+	UDP  []netip.AddrPort
+	TCP  []netip.AddrPort // TCP 退路能连的地址
+	Hard []netip.Addr     // “我是 hard 型，在这个 IP 后面开了一批端口，请朝它批量探测”
+	NAT  string           // 自己的网络类型（NATEasy 等），供对方决定打法，也用于诊断
+	Obs  netip.AddrPort   // 只在收到的 Offer 里有：牵线服务看到的对方的 TCP 地址（TCP 打洞用），由牵线服务填写
+
+	bport int // 只在收到的 Offer 里有：本机连牵线服务用的本地端口
+}
+
+func (o Offer) encode() []string {
+	out := fmtCands(o.UDP)
+	out = append(out, fmtTCPCands(o.TCP)...)
+	for _, h := range o.Hard {
+		out = append(out, "hard:"+h.String())
+	}
+	if o.NAT != "" {
+		out = append(out, "nat:"+o.NAT)
+	}
+	return out
+}
+
+func parseOffer(s []string) Offer {
+	o := Offer{UDP: parseCands(s), TCP: parseTCPCands(s)}
+	for _, x := range s {
+		if v, ok := strings.CutPrefix(x, "hard:"); ok {
+			if a, err := netip.ParseAddr(v); err == nil && len(o.Hard) < 2 {
+				o.Hard = append(o.Hard, a.Unmap())
+			}
+		}
+		if v, ok := strings.CutPrefix(x, "nat:"); ok && len(v) < 16 {
+			o.NAT = v
+		}
+		if v, ok := strings.CutPrefix(x, "obs:"); ok {
+			if a, err := netip.ParseAddrPort(v); err == nil {
+				o.Obs = netip.AddrPortFrom(a.Addr().Unmap(), a.Port())
+			}
+		}
+	}
+	return o
 }
 
 // TCP 退路的候选和 UDP 候选放在同一个列表里，前面加 "tcp:"。
@@ -86,16 +130,15 @@ func parseCands(s []string) []netip.AddrPort {
 	return out
 }
 
-// Announce 是服务器一侧：保持与牵线服务的长连接（断了自动重连）。
-// 有设备来问时调用 onDial(设备指纹, 设备候选地址)：返回 (我的候选地址, true) 表示愿意让它连，
-// 此时调用方应同时朝设备的候选地址打洞。
-func Announce(ctx context.Context, b BrokerAddr, id *Identity, onDial func(device string, cands []netip.AddrPort) ([]netip.AddrPort, bool), onState func(online bool), tcp ...func() []netip.AddrPort) {
+// AnnounceOffer 是服务器一侧：一直连着牵线服务（断了自动重连）。
+// 有设备来问时调用 onDial(设备指纹, 设备给的信息)：返回 (我的信息, true) 表示愿意让它连，false 表示拒绝。
+func AnnounceOffer(ctx context.Context, b BrokerAddr, id *Identity, onDial func(device string, o Offer) (Offer, bool), onState func(online bool)) {
 	backoff := time.Second
 	for ctx.Err() == nil {
 		c, err := b.dial(ctx, id)
 		if err == nil {
 			backoff = time.Second
-			announceOnce(ctx, c, onDial, onState, tcp)
+			announceOnce(ctx, c, onDial, onState)
 			c.Close()
 			if onState != nil {
 				onState(false)
@@ -111,7 +154,19 @@ func Announce(ctx context.Context, b BrokerAddr, id *Identity, onDial func(devic
 	}
 }
 
-func announceOnce(ctx context.Context, c *tls.Conn, onDial func(string, []netip.AddrPort) ([]netip.AddrPort, bool), onState func(bool), tcp []func() []netip.AddrPort) {
+// Announce 是只关心地址的简化版（测试和老的命令行工具用）。
+func Announce(ctx context.Context, b BrokerAddr, id *Identity, onDial func(device string, cands []netip.AddrPort) ([]netip.AddrPort, bool), onState func(online bool), tcp ...func() []netip.AddrPort) {
+	AnnounceOffer(ctx, b, id, func(d string, o Offer) (Offer, bool) {
+		mine, ok := onDial(d, o.UDP)
+		out := Offer{UDP: mine}
+		for _, f := range tcp {
+			out.TCP = append(out.TCP, f()...)
+		}
+		return out, ok
+	}, onState)
+}
+
+func announceOnce(ctx context.Context, c *tls.Conn, onDial func(string, Offer) (Offer, bool), onState func(bool)) {
 	var wmu sync.Mutex
 	enc := json.NewEncoder(c)
 	send := func(m sigMsg) error {
@@ -161,16 +216,14 @@ func announceOnce(ctx context.Context, c *tls.Conn, onDial func(string, []netip.
 		first = false
 		if m.T == "dial" {
 			go func() {
-				mine, ok := onDial(m.Device, parseCands(m.Cands))
+				in := parseOffer(m.Cands)
+				in.bport = localPort(c)
+				mine, ok := onDial(m.Device, in)
 				if !ok {
 					send(sigMsg{T: "answer", ID: m.ID, Err: "denied"})
 					return
 				}
-				out := fmtCands(mine)
-				for _, f := range tcp {
-					out = append(out, fmtTCPCands(f())...)
-				}
-				send(sigMsg{T: "answer", ID: m.ID, OK: true, Cands: out})
+				send(sigMsg{T: "answer", ID: m.ID, OK: true, Cands: mine.encode()})
 			}()
 		}
 	}
@@ -188,32 +241,52 @@ func Lookup(ctx context.Context, b BrokerAddr, id *Identity, serverFP string, mi
 	if err != nil {
 		return nil, err
 	}
-	udp, _, err := lookupOn(c, serverFP, mine)
-	return udp, err
+	o, err := lookupOn(c, serverFP, Offer{UDP: mine})
+	return o.UDP, err
 }
 
 // lookupOn 在一条已经建好的牵线连接上问一次，问完关闭。
-func lookupOn(c *tls.Conn, serverFP string, mine []netip.AddrPort) (udp, tcp []netip.AddrPort, err error) {
+func lookupOn(c *tls.Conn, serverFP string, mine Offer) (Offer, error) {
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(8 * time.Second))
-	if err := json.NewEncoder(c).Encode(sigMsg{T: "dial", ID: 1, Server: serverFP, Cands: fmtCands(mine)}); err != nil {
-		return nil, nil, err
+	if err := json.NewEncoder(c).Encode(sigMsg{T: "dial", ID: 1, Server: serverFP, Cands: mine.encode()}); err != nil {
+		return Offer{}, err
 	}
 	sc := bufio.NewScanner(c)
 	sc.Buffer(make([]byte, 0, 4096), 16<<10)
 	if !sc.Scan() {
-		return nil, nil, errors.New("牵线服务没有答复")
+		return Offer{}, errors.New("牵线服务没有答复")
 	}
 	var m sigMsg
 	if err := json.Unmarshal(sc.Bytes(), &m); err != nil {
-		return nil, nil, err
+		return Offer{}, err
 	}
 	switch {
 	case m.OK:
-		return parseCands(m.Cands), parseTCPCands(m.Cands), nil
+		o := parseOffer(m.Cands)
+		o.bport = localPort(c)
+		return o, nil
 	case m.Err == "offline" || m.Err == "timeout":
-		return nil, nil, ErrOffline
+		return Offer{}, ErrOffline
 	default:
-		return nil, nil, ErrDenied
+		return Offer{}, ErrDenied
 	}
+}
+
+func localPort(c net.Conn) int {
+	if a, ok := c.LocalAddr().(*net.TCPAddr); ok {
+		return a.Port
+	}
+	return 0
+}
+
+// Report 把一次连接尝试的结果告诉牵线服务（只有结果和双方网络类型，没有地址）：打洞成功率要靠它来统计和改进。
+func Report(ctx context.Context, b BrokerAddr, id *Identity, stat string) {
+	c, err := b.dial(ctx, id)
+	if err != nil {
+		return
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(5 * time.Second))
+	json.NewEncoder(c).Encode(sigMsg{T: "result", Err: stat})
 }

@@ -106,10 +106,17 @@ class Tunnel {
     if (s == null) return zh ? '尚未连接' : 'Not connected yet';
     if (s['connected'] != true) {
       final e = '${s['err'] ?? ''}';
-      return zh ? '未连接${e.isEmpty ? '' : '：$e'}' : 'Not connected${e.isEmpty ? '' : ': $e'}';
+      final net = s['nat'] == null ? '' : (zh ? '（本机网络 ${s['nat']}，服务器网络 ${s['peer_nat'] ?? '?'}）' : ' (this network: ${s['nat']}, server network: ${s['peer_nat'] ?? '?'})');
+      return zh ? '未连接${e.isEmpty ? '' : '：$e'}$net' : 'Not connected${e.isEmpty ? '' : ': $e'}$net';
     }
     final lan = s['path'] == 'lan';
-    final how = s['via'] == 'tcp' ? (zh ? 'TCP 退路' : 'TCP fallback') : s['via'] == 'punch' ? (zh ? '打洞' : 'hole punch') : (zh ? '直达' : 'direct');
+    final how = switch ('${s['via']}') {
+      'tcp' => zh ? 'TCP 退路' : 'TCP fallback',
+      'tcp-punch' => zh ? 'TCP 打洞' : 'TCP hole punch',
+      'spray' => zh ? '批量探测打洞' : 'port-scan hole punch',
+      'punch' => zh ? '打洞' : 'hole punch',
+      _ => zh ? '直达' : 'direct',
+    };
     final where = lan ? (zh ? '局域网' : 'LAN') : (zh ? '远程' : 'remote');
     return zh
         ? '直连 · $where · $how · 建连 ${s['connect_ms']} 毫秒（探测 ${s['stun_ms']}，牵线 ${s['lookup_ms']}）· 第 ${s['connects']} 次'
