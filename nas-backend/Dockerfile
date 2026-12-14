@@ -28,7 +28,7 @@ VOLUME /data
 # 8080：服务本身；17681（UDP + TCP）：远程直连，设备从外网直接连进来用的（HAZEL_NET_PORT 可改，容器内外要用同一个端口号）
 EXPOSE 8080 17681/udp 17681/tcp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1:${PORT}/health || exit 1
 # 不写 USER：入口脚本先把 /data 的属主改对，再降到 PUID:PGID（默认 1000，即 node 用户）
 ENTRYPOINT ["/sbin/tini", "--", "/app/docker-entrypoint.sh"]
 CMD ["node", "server.mjs"]

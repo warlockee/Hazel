@@ -1,0 +1,35 @@
+# 榛子 Hazel 服务器 —— 主机网络版（只适用于 Linux：NAS、迷你主机、普通 Linux 服务器）。
+# 和 compose.yml 的区别：容器直接用这台机器的网络。远程访问因此多三样本事：
+#   - 能用 IPv6（家里和手机都有 IPv6 时最容易连通，也最快）
+#   - 能请路由器自动开入口（UPnP / NAT-PMP）
+#   - 直接知道这台机器的局域网地址
+# 出门在外连不回家、或 App「设备管理」里远程访问显示黄色提示时，换用这个文件。
+# Windows / macOS 上的 Docker Desktop 不支持主机网络，请用 compose.yml。
+#   1) 把下面 /path/to/media 改成放影片的文件夹
+#   2) docker compose -f compose.host.yml up -d
+#   3) 浏览器打开  http://<这台机器的局域网 IP>:17680/setup
+# 机器上开着防火墙的话，放行 TCP 17680 和 UDP + TCP 17681。
+services:
+  hazel:
+    container_name: hazel
+    image: ghcr.io/warlockee/hazel-server:latest
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      HAZEL_PUBLIC_URL: ${HAZEL_PUBLIC_URL:-}
+      # 主机网络下没有端口映射：服务直接监听这个端口
+      PORT: ${HAZEL_PORT:-17680}
+      HAZEL_HOST_PORT: ${HAZEL_PORT:-17680}
+      HAZEL_REMOTE: ${HAZEL_REMOTE:-on}
+      HAZEL_NET_PORT: ${HAZEL_NET_PORT:-17681}
+    volumes:
+      - ${MEDIA_DIR:-/path/to/media}:/media:ro
+      - data:/data
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  data:

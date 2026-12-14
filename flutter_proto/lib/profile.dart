@@ -371,6 +371,7 @@ class DevicesPage extends StatefulWidget {
 
 class _DevicesPageState extends State<DevicesPage> {
   List<Map>? devices;
+  Map? net;
   String? self, err;
   late final confirm = ConfirmTap(const Duration(seconds: 6), () => mounted ? setState(() {}) : null);
 
@@ -387,6 +388,7 @@ class _DevicesPageState extends State<DevicesPage> {
   }
 
   Future<void> _load() async {
+    widget.api.netStatus().then((n) => mounted ? setState(() => net = n) : null);
     try {
       final d = await widget.api.devices();
       if (!mounted) return;
@@ -505,6 +507,7 @@ class _DevicesPageState extends State<DevicesPage> {
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.only(bottom: 96), children: [
+                if (net != null) RemoteStatusCard(net!),
                 for (final d in ds)
                   ListTile(
                     leading: Icon(d['admin'] == true ? Icons.admin_panel_settings_outlined : Icons.smartphone_rounded),
@@ -541,6 +544,58 @@ class _DevicesPageState extends State<DevicesPage> {
                   ),
               ]),
             ),
+    );
+  }
+}
+
+/// 管理员看的“远程访问”状态：开没开、现在能不能从外面连进来、连不上时该怎么办。
+class RemoteStatusCard extends StatelessWidget {
+  const RemoteStatusCard(this.net, {super.key});
+  final Map net;
+
+  /// 状态归成几类：ready / hard / noudp / offline / off
+  static String kind(Map n) {
+    if (n['enabled'] != true) return 'off';
+    if (n['online'] != true) return 'offline';
+    if (n['mapped'] == true) return 'ready';
+    return switch ('${n['nat'] ?? ''}') { 'hard' => 'hard', 'blocked' => 'noudp', _ => 'ready' };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = kind(net);
+    final good = k == 'ready', off = k == 'off';
+    final text = switch (k) {
+      'ready' => L.remoteReady,
+      'hard' => L.remoteHard,
+      'noudp' => L.remoteNoUdp,
+      'offline' => L.remoteOffline,
+      _ => L.remoteOff,
+    };
+    final fp = '${net['fp'] ?? ''}';
+    return Card(
+      key: Key('remote-$k'),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(good ? Icons.public_rounded : (off ? Icons.public_off_rounded : Icons.warning_amber_rounded),
+              color: good ? Colors.green : (off ? Colors.grey : Colors.orangeAccent)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(L.remoteTitle, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text(text, style: const TextStyle(fontSize: 13)),
+              if (!off && fp.length >= 8) ...[
+                const SizedBox(height: 6),
+                Text('${L.remoteId(fp.substring(0, 8), '${net['port'] ?? ''}')}${net['mapped'] == true ? ' · ${L.remoteMapped}' : ''}',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              ],
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }

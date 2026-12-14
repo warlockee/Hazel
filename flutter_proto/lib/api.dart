@@ -185,18 +185,26 @@ class Api {
   /// 问服务器“能不能直连”：能的话记下它的指纹、地址提示和发给这台设备的配对证明。
   /// 原来用网址连的服务器从此先走直连（出门在外也能连），没打通时照旧经网址。
   Future<void> syncNet() async {
+    if (!Tunnel.available) return;
+    final d = await netStatus();
+    if (d == null || d['enabled'] != true || d['fp'] is! String) return;
+    Tunnel.learn(server, fp: d['fp'] as String, hints: [for (final h in (d['hints'] as List? ?? const [])) '$h'], proof: '${d['proof'] ?? ''}');
+  }
+
+  /// 服务器的远程访问状态（/api/net）；问不到（老服务器、断网）返回 null。
+  Future<Map?> netStatus() async {
     final t = token;
-    if (!Tunnel.available || t == null) return;
+    if (t == null) return null;
     try {
-      final res = await http
-          .get(Uri.parse('$base/api/net?device=${Tunnel.deviceFingerprint()}'), headers: {'Authorization': 'Bearer $t'})
-          .timeout(const Duration(seconds: 10));
-      if (res.statusCode != 200) return;
+      final dev = Tunnel.available ? '?device=${Tunnel.deviceFingerprint()}' : '';
+      final res = await http.get(Uri.parse('$base/api/net$dev'), headers: {'Authorization': 'Bearer $t'}).timeout(const Duration(seconds: 10));
+      if (res.statusCode != 200) return null;
       final j = jsonDecode(utf8.decode(res.bodyBytes));
       final d = j is Map ? j['data'] : null;
-      if (d is! Map || d['enabled'] != true || d['fp'] is! String) return;
-      Tunnel.learn(server, fp: d['fp'] as String, hints: [for (final h in (d['hints'] as List? ?? const [])) '$h'], proof: '${d['proof'] ?? ''}');
-    } catch (_) {}
+      return d is Map ? d : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Paged _paged(dynamic d) => Paged(

@@ -1858,6 +1858,54 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'硬解 {hw}'**
   String decHard(Object hw);
+
+  /// No description provided for @remoteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程访问'**
+  String get remoteTitle;
+
+  /// No description provided for @remoteReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'已就绪：出门在外可以直接连回这台服务器，不经过任何中转。'**
+  String get remoteReady;
+
+  /// No description provided for @remoteHard.
+  ///
+  /// In zh, this message translates to:
+  /// **'已开启，但这台服务器所在的路由器每次连接都换端口：大多数网络下能连，少数网络（对方也这样时）连不上。把服务器接到主路由器下，或在路由器上打开 UPnP，通常能解决。'**
+  String get remoteHard;
+
+  /// No description provided for @remoteNoUdp.
+  ///
+  /// In zh, this message translates to:
+  /// **'已开启，但这台服务器发不出 UDP：只能走较慢的 TCP 直连，部分网络下连不上。检查防火墙是否拦了 UDP。'**
+  String get remoteNoUdp;
+
+  /// No description provided for @remoteOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时连不上牵线服务，出门在外的设备现在连不回来；同一局域网里不受影响。会自动重试。'**
+  String get remoteOffline;
+
+  /// No description provided for @remoteOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有开启。开启后出门在外也能直接连回这台服务器（服务器设置 HAZEL_REMOTE=on，并放行端口）。'**
+  String get remoteOff;
+
+  /// No description provided for @remoteMapped.
+  ///
+  /// In zh, this message translates to:
+  /// **'路由器已开好入口'**
+  String get remoteMapped;
+
+  /// No description provided for @remoteId.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器身份 {fp}… · 端口 {port}'**
+  String remoteId(Object fp, Object port);
 }
 
 class _AppLocalizationsDelegate

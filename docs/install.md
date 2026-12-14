@@ -56,6 +56,7 @@
 - **App 里的「服务器地址」填什么**：用浏览器打开 `http://<这台机器的局域网 IP>:17680`，页面上会写明服务器地址，照着填。启动日志里也会打印（`docker logs hazel`）。
 - **忘了管理员连接码**：`docker exec hazel node codes.mjs show 管理员`。
 - **从外网访问**：不用做任何设置。服务器自带远程访问：设备在家里连上过一次（或者用带二维码的邀请加进来），出门后 App 会自己直接连回这台服务器——不用开路由器端口，不用 VPN，影片数据只在你的设备和服务器之间传，不经过任何第三方服务器。端口 17681（UDP 和 TCP）就是它用的；启动日志里有一行 `[net] 远程访问已启用`。设置页「服务器」那一行会写明当前走的是哪条路。不想要就设环境变量 `HAZEL_REMOTE=off`。
+- **出门后连不回来 / App「设备管理」里远程访问是黄色提示**：换用主机网络版 [`deploy/compose.host.yml`](../deploy/compose.host.yml)（仅 Linux）。容器直接用这台机器的网络后，远程访问能用 IPv6、能请路由器自动开入口（UPnP / NAT-PMP），连通的机会大得多。数据卷不变，换文件后 `docker compose -f compose.host.yml up -d` 即可。
 - **想要一个能在浏览器里打开的外网地址**：见 `deploy/compose.yml` 里 cloudflared 那一段。有了外网地址后设 `HAZEL_PUBLIC_URL`，邀请链接会用它；App 直连打不通的时候也会走它。
 - **占多少空间**：转码缓存默认最多 20GB，超过后自动清最久没看的；用环境变量 `CACHE_MAX_GB` 调整。设备清单和密钥都在 `/data`，备份这一个目录就够。
 - **更新**：`docker pull ghcr.io/warlockee/hazel-server:latest` 后重建容器（compose：`docker compose pull && docker compose up -d`）。数据在 `/data`，不会丢。

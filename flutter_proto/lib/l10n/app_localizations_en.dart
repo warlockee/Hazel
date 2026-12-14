@@ -1027,4 +1027,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String decHard(Object hw) {
     return 'Hardware $hw';
   }
+
+  @override
+  String get remoteTitle => 'Remote access';
+
+  @override
+  String get remoteReady =>
+      'Ready: devices away from home connect straight back to this server, with no relay in between.';
+
+  @override
+  String get remoteHard =>
+      'On, but this server\'s router uses a new port for every connection. Most networks will connect; a few (where the other side does the same) won\'t. Plugging the server into your main router, or turning on UPnP there, usually fixes it.';
+
+  @override
+  String get remoteNoUdp =>
+      'On, but this server can\'t send UDP, so only the slower TCP path works and some networks won\'t connect. Check whether a firewall blocks UDP.';
+
+  @override
+  String get remoteOffline =>
+      'Can\'t reach the matchmaking service right now, so devices away from home can\'t connect back. Devices on the same network are unaffected. It retries by itself.';
+
+  @override
+  String get remoteOff =>
+      'Off. When on, devices away from home connect straight back to this server (set HAZEL_REMOTE=on on the server and allow its port).';
+
+  @override
+  String get remoteMapped => 'router port opened';
+
+  @override
+  String remoteId(Object fp, Object port) {
+    return 'Server identity $fp… · port $port';
+  }
 }

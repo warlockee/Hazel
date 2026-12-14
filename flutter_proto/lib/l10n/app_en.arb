@@ -293,5 +293,13 @@
   "statsLine": "Start {start} (URL {api} + first frame {first})\nSeek {seek}",
   "resetZoom": "Reset {z}×",
   "rating": "Rating {s}",
-  "decHard": "Hardware {hw}"
+  "decHard": "Hardware {hw}",
+  "remoteTitle": "Remote access",
+  "remoteReady": "Ready: devices away from home connect straight back to this server, with no relay in between.",
+  "remoteHard": "On, but this server's router uses a new port for every connection. Most networks will connect; a few (where the other side does the same) won't. Plugging the server into your main router, or turning on UPnP there, usually fixes it.",
+  "remoteNoUdp": "On, but this server can't send UDP, so only the slower TCP path works and some networks won't connect. Check whether a firewall blocks UDP.",
+  "remoteOffline": "Can't reach the matchmaking service right now, so devices away from home can't connect back. Devices on the same network are unaffected. It retries by itself.",
+  "remoteOff": "Off. When on, devices away from home connect straight back to this server (set HAZEL_REMOTE=on on the server and allow its port).",
+  "remoteMapped": "router port opened",
+  "remoteId": "Server identity {fp}… · port {port}"
 }
