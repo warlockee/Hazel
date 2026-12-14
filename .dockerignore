@@ -1,0 +1,8 @@
+# 服务器镜像的构建上下文是仓库根目录，只需要这两个目录
+*
+!nas-backend
+!net
+nas-backend/cache
+nas-backend/node_modules
+nas-backend/*.md
+nas-backend/setup-subtitles.sh

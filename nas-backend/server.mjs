@@ -22,6 +22,7 @@ import { faststartPlan, sendParts } from "./faststart.mjs";
 import { vmkvPlan, sendVmkv } from "./vmkv.mjs";
 import { normCode, idOf, formatCode, addDevice, revokeDevice, listDevices, getDeviceCode } from "./codes-lib.mjs";
 import { langOf, localize } from "./i18n.mjs";
+import { startNet, pairProof, validFp } from "./net.mjs";
 
 const execFileP = promisify(execFile);
 // 环境变量都以 HAZEL_ 开头
@@ -840,7 +841,12 @@ const isPrivateIp = (ip) => {
 };
 const directLan = (req) => !req.headers["cf-connecting-ip"] && !req.headers["x-forwarded-for"] && !req.headers["x-real-ip"] && !req.headers.forwarded && isPrivateIp(req.socket.remoteAddress);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const joinLink = (server, code) => `${JOIN_BASE}#s=${encodeURIComponent(server)}&c=${normCode(code)}`;
+/** 邀请链接。启用了远程访问时带上服务器指纹（f）和局域网里的地址提示（h）：新设备凭它们直接连，换了网络也能连回来；
+ *  s 仍然带着网址，给不支持直连的客户端用，也是直连打不通时的兜底。 */
+const joinLink = (server, code) => {
+  const st = NET.status(), hints = NET.hints();
+  return `${JOIN_BASE}#s=${encodeURIComponent(server)}&c=${normCode(code)}` + (st ? `&f=${st.fp}` + (hints.length ? `&h=${hints.join(",")}` : "") : "");
+};
 function setupPage(req, res, origin) {
   const zh = langOf(req) === "zh";   // 浏览器的语言：中文给中文页，其它给英文页
   const T = (z, e) => (zh ? z : e);
@@ -876,7 +882,14 @@ function setupPage(req, res, origin) {
 const server = http.createServer(async (req, res) => {
   const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
   const origin = `${proto}://${req.headers.host}`;
-  let base = origin;
+  // 经 App 里的本机入口转发、走网址兜底时，App 会带上入口地址：返回的播放地址指回入口，直连通了以后能接着用
+  const hb = String(req.headers["x-hazel-base"] || "");
+  const linkOrigin = /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(hb) ? hb : origin;
+  // 经远程直连进来的请求（hazel-net 从回环地址转发，Host 是设备那边的本机入口，不能写进邀请）
+  const viaTunnel = req.headers["x-hazel-remote"] === "1" && /^(::ffff:)?127\.|^::1$/.test(req.socket.remoteAddress || "");
+  const inviteOrigin = viaTunnel ? (envOf("PUBLIC_URL") || (NET.status() ? `hazel:${NET.status().fp}` : origin)).replace(/\/+$/, "") : origin;
+  if (!viaTunnel && directLan(req)) NET.noteLan(String(req.headers.host || "").replace(/:\d+$/, ""));
+  let base = linkOrigin;
   const url = new URL(req.url, origin);
   try {
     if (req.method === "POST" && url.pathname === "/ios/enroll") return await iosEnroll(req, res);
@@ -891,7 +904,7 @@ const server = http.createServer(async (req, res) => {
       // 没令牌的请求只是被拒绝，不计入「猜密码」：客户端启动时的几个未登录请求不能把自己锁在门外。
       // 只有登录时输错连接码才计数（见下面的登录分支）；已登录的设备永远不受限流影响。
       if (!sess && !isLogin) return deny(401, "未授权");
-      if (sess) base = `${origin}/k/${sess}`;
+      if (sess) base = `${linkOrigin}/k/${sess}`;
       req.session = sess;
       req.entry = sess ? codes().bySession.get(sess) : null;
       req.authed = !!sess;
@@ -901,7 +914,16 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith("/admin/")) {
       if (!AUTH_ON) return void res.writeHead(404).end("not found");
       if (!req.entry?.admin) return sendJson(res, { status: 0, msg: "需要管理员权限" }, 403);
-      return adminRoute(req, res, url, origin);
+      return adminRoute(req, res, url, inviteOrigin);
+    }
+    // 远程访问：已登录的设备来问“这台服务器能不能直连”。带上自己的设备指纹，就顺便拿到配对证明（不用再输连接码）。
+    if (url.pathname === "/api/net") {
+      const st = NET.status();
+      if (!st) return sendJson(res, { status: 1, data: { enabled: false } });
+      const dev = url.searchParams.get("device") || "";
+      const code = AUTH_ON && req.entry ? [...codes().byCode].find(([, e]) => e === req.entry)?.[0] : "";
+      return sendJson(res, { status: 1, data: { enabled: true, fp: st.fp, online: !!st.online, nat: st.nat || "", port: st.port, mapped: !!(st.map_udp || st.map_tcp), hints: NET.hints(),
+        ...(code && validFp(dev) ? { proof: pairProof(code, st.fp, dev) } : {}) } });
     }
     if (req.method === "POST" && url.pathname === "/diag/report") {
       if (AUTH_ON && !req.authed) return sendJson(res, { status: 0, msg: "未授权" }, 401);
@@ -1030,7 +1052,10 @@ server.headersTimeout = 125_000;
 server.requestTimeout = 0;
 
 // 退出时带走所有 ffmpeg 子进程（被 SIGSTOP 暂停的也要杀掉，否则会变成孤儿进程一直占着文件）
-const killJobs = () => { subs.shutdown(); for (const j of hlsJobs.values()) try { j.proc?.kill("SIGKILL"); } catch {} for (const k of [...odJobs.keys()]) odStop(k); };
+// 远程访问组件（没有装、或 HAZEL_REMOTE=off 时什么也不做）
+const NET = startNet({ dataDir: DATA_DIR, codesFile: CODES_FILE, upstream: `http://127.0.0.1:${PORT}` });
+
+const killJobs = () => { NET.stop(); subs.shutdown(); for (const j of hlsJobs.values()) try { j.proc?.kill("SIGKILL"); } catch {} for (const k of [...odJobs.keys()]) odStop(k); };
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { killJobs(); process.exit(0); });
 process.on("exit", killJobs);
 

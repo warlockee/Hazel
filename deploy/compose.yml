@@ -16,11 +16,18 @@ services:
       HAZEL_PUBLIC_URL: ${HAZEL_PUBLIC_URL:-}
       # 让日志里打印的服务器地址带上对外的端口（和下面 ports 左边那个一致）
       HAZEL_HOST_PORT: ${HAZEL_PORT:-17680}
+      # 远程访问：出门在外也能直接连回这台服务器，不用开路由器端口、不用 VPN，影片数据不经过任何第三方。
+      # 不想要就设成 off（并删掉下面 ports 里带 NET 的两行）
+      HAZEL_REMOTE: ${HAZEL_REMOTE:-on}
+      HAZEL_NET_PORT: ${HAZEL_NET_PORT:-17681}
     volumes:
       - ${MEDIA_DIR:-/path/to/media}:/media:ro
       - data:/data        # 设备清单、签名密钥、转码缓存（默认最多 20GB）
     ports:
       - "${HAZEL_PORT:-17680}:8080"
+      # 远程访问用的端口（容器内外必须是同一个号，改的话改 HAZEL_NET_PORT）
+      - "${HAZEL_NET_PORT:-17681}:${HAZEL_NET_PORT:-17681}/udp"
+      - "${HAZEL_NET_PORT:-17681}:${HAZEL_NET_PORT:-17681}/tcp"
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }

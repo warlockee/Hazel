@@ -335,6 +335,25 @@ func (c *Client) roundTripper() http.RoundTripper {
 	return c.ht
 }
 
+// Probe 发一个最小的请求确认通道真的可用。TLS 1.3 里客户端先于服务器完成握手：
+// 服务器不认这台设备时，客户端这边看起来已经“连上”了，要等第一个请求才知道被拒。
+func (c *Client) Probe(ctx context.Context) error {
+	scheme := "http"
+	if c.rt != nil {
+		scheme = "https"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, scheme+"://hazel/health", nil)
+	if err != nil {
+		return err
+	}
+	resp, err := c.roundTripper().RoundTrip(req)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	return nil
+}
+
 // Handler 返回本机代理：播放器和界面请求本机地址，请求经通道到服务器。
 // token 非空时要求请求带同样的 ?t= 或 X-Hazel-Local 头（本机其他程序拿不到）。
 func (c *Client) Handler(token string) http.Handler { return c.HandlerOnError(token, nil) }

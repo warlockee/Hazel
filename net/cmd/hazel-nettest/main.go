@@ -46,6 +46,8 @@ func main() {
 	forceTCP := fs.Bool("force-tcp", false, "tunnel: 不试 QUIC，只走 TCP 退路")
 	codesFile := fs.String("codes", "", "serve: 服务端的设备清单 codes.json；给了就按连接码配对授权（代替 --allow）")
 	code := fs.String("code", "", "tunnel: 设备连接码（第一次连、需要配对时给）")
+	hint := fs.String("hint", "", "tunnel: 已知的服务器地址 ip:port，逗号分隔（相当于邀请里带来的地址）")
+	fallback := fs.String("fallback", "", "tunnel: 兜底网址（直连没通时经它转发）")
 	once := fs.Bool("once", false, "proxy: 连上后打印耗时就退出")
 	fs.Parse(os.Args[2:])
 
@@ -62,6 +64,14 @@ func main() {
 		must(err)
 		if *code != "" {
 			t.SetCode(*code)
+		}
+		for _, a := range strings.Split(*hint, ",") {
+			if ap, err := netip.ParseAddrPort(a); err == nil {
+				t.AddKnown(ap)
+			}
+		}
+		if *fallback != "" {
+			must(t.SetFallback(*fallback))
 		}
 		if *listen != "" { // 固定端口方便脚本用
 			ln, err := net.Listen("tcp", *listen)

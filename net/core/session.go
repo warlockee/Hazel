@@ -175,6 +175,9 @@ func (t *Tunnel) Reset() {
 	t.mu.Unlock()
 }
 
+// ErrRejected：找到了服务器，但它不接受这台设备（没配对过、连接码不对或已被吊销）。
+var ErrRejected = errors.New("服务器没有接受这台设备")
+
 type attempt struct {
 	done chan struct{}
 	h    http.Handler
@@ -481,6 +484,14 @@ func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
 				}
 			}
 		}(racing)
+	}
+	pctx, pcancel := context.WithTimeout(ctx, 4*time.Second)
+	perr := r.Client.Probe(pctx)
+	pcancel()
+	if perr != nil {
+		r.Client.Close()
+		ep.Close()
+		return fail(fmt.Errorf("%w（%v）", ErrRejected, perr))
 	}
 	st.Connected, st.Via, st.ConnectMs = true, r.Via, time.Since(t0).Milliseconds()
 	st.Path = "wan"

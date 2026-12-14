@@ -10,7 +10,7 @@ Docker + 放影片的文件夹，就这些（群晖、飞牛、Unraid 的装法�
     docker run -d --name hazel --restart unless-stopped -p 17680:8080 \
       -v /path/to/media:/media:ro -v hazel_data:/data ghcr.io/warlockee/hazel-server:latest
 
-镜像由 `.github/workflows/server-image.yml` 在 `nas-backend/` 有改动时自动发布。自己构建：`docker build -t hazel-server nas-backend`。
+镜像由 `.github/workflows/server-image.yml` 在 `nas-backend/` 或 `net/` 有改动时自动发布。自己构建（在仓库根目录）：`docker build -t hazel-server -f nas-backend/Dockerfile .`。
 
 - 用浏览器打开 `http://<这台机器的局域网 IP>:17680/setup`，用手机相机扫页面上的二维码，装好 App 就连上了（第一台设备是管理员，扫完这个页面就关闭）。命令行兜底：`docker logs hazel` 里有管理员连接码。
 - 之后在 App「我的 → 设备管理」里邀请其它设备（二维码或邀请链接），或撤销丢失的设备。命令行：`docker exec hazel node codes.mjs add "设备名" [--admin] | list | revoke | set-admin`。

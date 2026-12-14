@@ -1,11 +1,11 @@
 name: Server image
 
 # 服务器镜像：ghcr.io/warlockee/hazel-server（amd64 + arm64）。
-# nas-backend/ 有改动推到 main 时自动发 latest 和版本号两个标签；也可以手动触发。先跑服务端测试，不过不发。
+# nas-backend/ 或 net/（远程访问组件）有改动推到 main 时自动发 latest 和版本号两个标签；也可以手动触发。先跑服务端测试，不过不发。
 on:
   push:
     branches: [main]
-    paths: ["nas-backend/**", ".github/workflows/server-image.yml"]
+    paths: ["nas-backend/**", "net/**", ".dockerignore", ".github/workflows/server-image.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -23,10 +23,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: net/go.mod, cache-dependency-path: net/go.sum }
       - name: 服务端测试
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          for t in nas-auth nas-bootstrap nas-seek faststart vmkv prep; do node scripts/test-$t.mjs; done
+          (cd net && go vet ./... && go test ./...)
+          for t in nas-auth nas-bootstrap nas-seek faststart vmkv prep net; do node scripts/test-$t.mjs; done
       - name: 版本号
         id: v
         run: |
@@ -40,7 +43,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
-          context: nas-backend
+          context: .
+          file: nas-backend/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |

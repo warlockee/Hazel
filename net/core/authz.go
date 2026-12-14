@@ -64,6 +64,7 @@ type Authz struct {
 	bound  map[string]string // 设备指纹 → 连接码编号
 	loaded bool
 	fails  []time.Time
+	bad    map[string]bool // 已经判过不对的（设备, 证明）：同一个再来不重复计数（设备会自动重试，不能因此把配对锁死）
 }
 
 const (
@@ -135,7 +136,15 @@ func (a *Authz) Allowed(deviceFP string) bool {
 func (a *Authz) Pair(deviceFP, proof string) (bool, string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.at = time.Time{} // 刚建的连接码马上就会有人来配对：这里不用缓存，直接看文件有没有变
+	before := a.mtime
 	a.refresh()
+	if !a.mtime.Equal(before) || a.bad == nil || len(a.bad) > 512 {
+		a.bad = map[string]bool{} // 清单变了：以前不对的现在可能对了
+	}
+	if a.bad[deviceFP+proof] {
+		return false, "证明不对（重复）"
+	}
 	now := time.Now()
 	keep := a.fails[:0]
 	for _, t := range a.fails {
@@ -172,5 +181,6 @@ func (a *Authz) Pair(deviceFP, proof string) (bool, string) {
 		return true, "配对成功"
 	}
 	a.fails = append(a.fails, now)
+	a.bad[deviceFP+proof] = true
 	return false, "证明不对"
 }
