@@ -30,7 +30,8 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _load();
+    // 不一打开就弹系统的权限框：先说明要它做什么，点了「允许」才问
+    _load(ask: false);
   }
 
   @override
@@ -69,7 +70,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
       appBar: AppBar(title: const Text('本机视频'), automaticallyImplyLeading: !widget.embedded, actions: [if (widget.embedded) IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: '设置')]),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _load,
+          onRefresh: () => _load(ask: false),
           child: ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, 32 + widget.bottomInset), children: [
             Row(children: [
               const Spacer(),
@@ -78,7 +79,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
             const SizedBox(height: 4),
             if (Platform.isAndroid) ...[
               if (denied)
-                _empty(hint, '要先允许 Hazel 读取这台设备上的视频，才能把它们列在这里。', '允许读取视频', _load)
+                _empty(hint, '允许 Hazel 读取这台设备上的视频后，它们会列在这里。\n视频只在这台设备上播放，不会上传到任何地方。\n不允许也可以用「打开文件或网址」单独选一个来播。', '允许读取视频', _load)
               else if (vs == null)
                 const Padding(padding: EdgeInsets.only(top: 80), child: Center(child: CircularProgressIndicator()))
               else if (vs.isEmpty)

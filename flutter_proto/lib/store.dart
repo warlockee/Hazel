@@ -83,6 +83,8 @@ class Store extends ChangeNotifier {
   bool muteOnStartup = true;
   /// 播放页上显示起播 / 跳转耗时和解码方式（排查「慢」用）
   bool showStats = false;
+  /// 播放手势的提示看过了（只出现一次）
+  bool gestureHintSeen = false;
   SubMode subMode = SubMode.zh;
   bool dark = true;
 
@@ -133,6 +135,7 @@ class Store extends ChangeNotifier {
     volume = ((j['volume'] as num?)?.toDouble() ?? 0.7).clamp(0.0, 1.0);
     muteOnStartup = j['muteOnStartup'] != false;
     showStats = j['showStats'] == true;
+    gestureHintSeen = j['gestureHintSeen'] == true;
     playStatsOn = showStats;
     subMode = SubMode.values.firstWhere((m) => m.name == j['subMode'], orElse: () => SubMode.zh);
   }
@@ -200,6 +203,7 @@ class Store extends ChangeNotifier {
         'volume': volume,
         'muteOnStartup': muteOnStartup,
         'showStats': showStats,
+        'gestureHintSeen': gestureHintSeen,
         'subMode': subMode.name,
         'dark': dark,
       };
@@ -249,6 +253,11 @@ class Store extends ChangeNotifier {
     token = null;
     isAdmin = false;
     wantRemote = true;
+    changed(now: true);
+  }
+
+  void seenGestureHint() {
+    gestureHintSeen = true;
     changed(now: true);
   }
 

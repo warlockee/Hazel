@@ -132,8 +132,8 @@ class _LandingState extends State<Landing> {
     const barH = 60.0;
     return Scaffold(
       body: Stack(fit: StackFit.expand, children: [
-        IndexedStack(index: tab == 3 ? 0 : 1, children: [
-          const LocalHome(embedded: true, bottomInset: barH),
+        // 页面序号和进了服务器之后一样（0 远端 · 1 搜索 · 2 我的 · 3 本机），底部四个标签的位置不变
+        IndexedStack(index: tab, children: [
           ServerChooser(
             bottomInset: barH,
             onAdd: ([server]) {
@@ -141,9 +141,40 @@ class _LandingState extends State<Landing> {
               setState(() => connect = true);
             },
           ),
+          _Outside(title: '搜索', icon: Icons.search_rounded, text: '搜的是服务器上的片子。\n先在「远端」选一台服务器进去。', onRemote: () => setState(() => tab = 0)),
+          _Outside(title: '我的', icon: Icons.person_outline_rounded, text: '收藏和观看历史是跟着服务器存的。\n先在「远端」选一台服务器进去。', onRemote: () => setState(() => tab = 0)),
+          const LocalHome(embedded: true, bottomInset: barH),
         ]),
-        Positioned(left: 0, right: 0, bottom: 0, child: _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: false, items: _TabBar.outside)),
+        Positioned(left: 0, right: 0, bottom: 0, child: _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: false)),
       ]),
+    );
+  }
+}
+
+/// 没进服务器时的「搜索」「我的」：说明要先选服务器，给一个过去的按钮
+class _Outside extends StatelessWidget {
+  const _Outside({required this.title, required this.icon, required this.text, required this.onRemote});
+  final String title, text;
+  final IconData icon;
+  final VoidCallback onRemote;
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = Theme.of(context).hintColor;
+    return Scaffold(
+      appBar: AppBar(title: Text(title), automaticallyImplyLeading: false, actions: [IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: '设置')]),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 0, 32, 120),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 48, color: hint),
+            const SizedBox(height: 12),
+            Text(text, textAlign: TextAlign.center, style: TextStyle(color: hint, height: 1.5)),
+            const SizedBox(height: 16),
+            FilledButton.tonal(onPressed: onRemote, child: const Text('去「远端」')),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -485,20 +516,17 @@ class _ShellState extends State<Shell> {
 
 /// 底部标签栏：首页压在视频上时是半透明深色
 class _TabBar extends StatelessWidget {
-  const _TabBar({required this.tab, required this.onTab, required this.height, required this.overVideo, this.items = inside});
+  const _TabBar({required this.tab, required this.onTab, required this.height, required this.overVideo});
   final int tab;
   final void Function(int) onTab;
   final double height;
   final bool overVideo;
-  final List<(int, IconData, IconData, String)> items;
 
   // (页面序号, 图标…)：「本机」排在最前面，也是打开 App 时先看到的那页；「远端」= 服务器上的片子
   static const _local = (3, Icons.smartphone_rounded, Icons.smartphone_rounded, '本机');
   static const _remote = (0, Icons.cloud_outlined, Icons.cloud_rounded, '远端');
-  /// 进了一台服务器之后
-  static const inside = [_local, _remote, (1, Icons.search_rounded, Icons.search_rounded, '搜索'), (2, Icons.person_outline_rounded, Icons.person_rounded, '我的')];
-  /// 还没进任何服务器
-  static const outside = [_local, _remote];
+  /// 四个标签的位置不管进没进服务器都一样
+  static const items = [_local, _remote, (1, Icons.search_rounded, Icons.search_rounded, '搜索'), (2, Icons.person_outline_rounded, Icons.person_rounded, '我的')];
 
   @override
   Widget build(BuildContext context) {

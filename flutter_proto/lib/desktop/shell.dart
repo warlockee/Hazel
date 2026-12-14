@@ -2,6 +2,7 @@
 // 标题栏（44px：字标、侧边栏开关、拖动区、深浅色、搜索；Windows/Linux 自带最小化/最大化/关闭，macOS 用系统红绿灯）
 // + 侧边栏（236px 完整 / 72px 图标 / 隐藏）+ 主区域（右、下留 12px，圆角 13；叠加的页面在里面从右滑入）。
 // 全局快捷键：/ 搜索 · 1/2/3 首页/搜索/我的 · Esc 关掉最上面的页面 · Ctrl/Cmd+B 侧边栏
+import '../local.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -171,6 +172,7 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
                                 HomePage(api: widget.api, active: tabN.value == 0 && pageDepth.value == 0, bottomInset: 0, onSearch: () => goTab(1), controller: home),
                                 SearchPage(api: widget.api, focus: searchFocus),
                                 ProfilePage(api: widget.api, onSignOut: _signOut),
+                                const LocalHome(embedded: true),
                               ]),
                             ),
                           ),
@@ -326,9 +328,12 @@ class _Sidebar extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _item(context, Icons.home_outlined, Icons.home_rounded, '首页', tab == 0, () => onTab(0)),
+          _item(context, Icons.computer_outlined, Icons.computer_rounded, '本机', tab == 3, () => onTab(3)),
           _item(context, Icons.person_outline_rounded, Icons.person_rounded, '我的', tab == 2, () => onTab(2)),
           _item(context, Icons.settings_outlined, Icons.settings_rounded, '设置', false, onSettings),
           const Spacer(),
+          // 回到服务器列表（连接留着）：换一台、添加、改名都在那
+          ListenableBuilder(listenable: Store.i, builder: (_, __) => _item(context, Icons.swap_horiz_rounded, Icons.swap_horiz_rounded, '换服务器', false, Store.i.leave)),
           ListenableBuilder(
             listenable: Store.i,
             builder: (_, __) => _account(context),
@@ -397,7 +402,7 @@ class _Sidebar extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.on, fontSize: 13)),
-                    Text(st.isAdmin ? '管理员' : '这台设备已连接', style: TextStyle(color: t.dim, fontSize: 11)),
+                    Text('${st.labelOf(st.server)}${st.isAdmin ? ' · 管理员' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.dim, fontSize: 11)),
                   ]),
                 ),
               ]),

@@ -495,10 +495,18 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     }
   }
 
+  /// 全屏时的「上一部 / 下一部」（竖屏靠上下滑，全屏时滑不了）
+  bool _canStep(int d) => index + d >= 0 && index + d < widget.films.length;
+  void _step(int d) {
+    if (!_canStep(d)) return;
+    // 全屏时竖滑的那一列不参与布局，翻页指令不生效：直接换片，退出全屏时再把那一列挪到位
+    fullscreen ? _onPage(index + d) : pages.jumpToPage(index + d);
+  }
+
   void _handleEnd() {
     if (widget.onEnded?.call(index) == true) return;
     if (widget.autoNext && index + 1 < widget.films.length) {
-      pages.animateToPage(index + 1, duration: const Duration(milliseconds: 320), curve: Curves.easeOut);
+      fullscreen ? _step(1) : pages.animateToPage(index + 1, duration: const Duration(milliseconds: 320), curve: Curves.easeOut);
       return;
     }
     toast('播放完了，点一下画面重播');
@@ -538,6 +546,9 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
   void _exitFull() {
     setState(() => fullscreen = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && pages.hasClients && pages.page?.round() != index) pages.jumpToPage(index);
+    });
     fullscreenOn.value = false;
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     Native.orientation('portrait');
@@ -1009,6 +1020,7 @@ class _OverlayState extends State<_Overlay> {
           if (!fs) ..._portraitChrome(bottom, pad),
           if (fs && show) ..._fullscreenChrome(pad),
           if (feed.locked) _lockShield(),
+          if (!isDesktop && !smoke && !Store.i.gestureHintSeen && s.ready && !feed.locked) _gestureHint(),
         ]);
       },
     );
@@ -1176,6 +1188,22 @@ class _OverlayState extends State<_Overlay> {
                 },
                 icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white),
               ),
+              if (feed.widget.films.length > 1) ...[
+                IconButton(
+                  onPressed: feed._canStep(-1) ? () => feed._step(-1) : null,
+                  icon: const Icon(Icons.skip_previous_rounded),
+                  color: Colors.white,
+                  disabledColor: Colors.white30,
+                  tooltip: '上一部',
+                ),
+                IconButton(
+                  onPressed: feed._canStep(1) ? () => feed._step(1) : null,
+                  icon: const Icon(Icons.skip_next_rounded),
+                  color: Colors.white,
+                  disabledColor: Colors.white30,
+                  tooltip: '下一部',
+                ),
+              ],
               Expanded(child: _bar()),
               TextButton(
                 onPressed: () {
@@ -1200,6 +1228,40 @@ class _OverlayState extends State<_Overlay> {
       ),
     ];
   }
+
+  /// 第一次放起来时提示一次手势；点「知道了」之后不再出现
+  Widget _gestureHint() => Positioned.fill(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: Store.i.seenGestureHint,
+          child: ColoredBox(
+            color: Colors.black54,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (final (icon, text) in const [
+                    (Icons.touch_app_outlined, '双击左 / 右半边：退 / 进 10 秒'),
+                    (Icons.swipe_rounded, '按住左右拖：拖得越远跳得越多，松手才跳'),
+                    (Icons.fast_forward_rounded, '按住不动：2 倍速，上滑锁定'),
+                    (Icons.pinch_outlined, '双指：放大画面'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Row(children: [
+                        Icon(icon, color: Colors.white, size: 22),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.3))),
+                      ]),
+                    ),
+                  const SizedBox(height: 12),
+                  Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: Store.i.seenGestureHint, child: const Text('知道了'))),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
 
   Widget _lockShield() => Positioned.fill(
         child: GestureDetector(
