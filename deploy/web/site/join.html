@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-title-en="Connect to a library · Hazel">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -27,34 +27,34 @@ code{font-size:18px;letter-spacing:1px;color:#F3E9DC}
 <main>
 <div style="display:flex;align-items:center;gap:10px"><svg width="29" height="40" viewBox="38 10 124 170" aria-hidden="true"><path d="M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z" fill="#D08A3C"/><path d="M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z" fill="#F0B56A"/><path d="M100 34l5-18" stroke="#F0B56A" stroke-width="7" stroke-linecap="round"/><path d="M88 102l36 21-36 21z" fill="#16110D"/></svg><b style="font-size:20px">Hazel</b><span style="color:#F0B56A;letter-spacing:3px;font-weight:600">榛子</span></div>
 <div id="bad" hidden>
-  <h1>邀请链接不完整</h1>
-  <p>请把管理员发来的链接完整复制过来再打开，或者直接让管理员重新生成一个。</p>
-  <a class="btn alt" href="/">去下载页</a>
+  <h1 data-en="This invite link is incomplete">邀请链接不完整</h1>
+  <p data-en="Copy the whole link the admin sent you and open it again, or ask the admin to create a new one.">请把管理员发来的链接完整复制过来再打开，或者直接让管理员重新生成一个。</p>
+  <a class="btn alt" href="/" data-en="Go to the download page">去下载页</a>
 </div>
 <div id="ok" hidden>
-  <h1>连接到片库</h1>
-  <p>有人邀请你连接到 <b id="host"></b>。</p>
+  <h1 data-en="Connect to a library">连接到片库</h1>
+  <p data-en="You&#x27;ve been invited to connect to &lt;b id=&quot;host&quot;&gt;&lt;/b&gt;.">有人邀请你连接到 <b id="host"></b>。</p>
   <div id="phone" hidden>
-    <a class="btn" id="open">在 App 里打开</a>
-    <p>还没装 App？<a href="/" style="color:#F0B56A">先去下载页安装</a>，装好后回到这一页再点上面的按钮。</p>
+    <a class="btn" id="open" data-en="Open in the app">在 App 里打开</a>
+    <p data-en="Don&#x27;t have the app yet? &lt;a href=&quot;/&quot; style=&quot;color:#F0B56A&quot;&gt;Install it from the download page&lt;/a&gt;, then come back to this page and tap the button above.">还没装 App？<a href="/" style="color:#F0B56A">先去下载页安装</a>，装好后回到这一页再点上面的按钮。</p>
   </div>
   <div id="desk" hidden>
     <div class="card">
-      <p style="margin-top:0"><b>手机上用：</b>用手机相机扫这个码。</p>
+      <p style="margin-top:0" data-en="&lt;b&gt;On a phone:&lt;/b&gt; scan this code with the phone&#x27;s camera."><b>手机上用：</b>用手机相机扫这个码。</p>
       <div class="qr" id="qr"></div>
     </div>
     <div class="card">
-      <p style="margin-top:0"><b>电脑上用：</b>装好电脑版以后点下面的按钮；打不开的话复制链接，在 App 首屏点「粘贴邀请链接」。</p>
-      <a class="btn" id="open-desk">在电脑版里打开</a>
-      <button class="btn alt" id="copy" type="button">复制邀请链接</button>
+      <p style="margin-top:0" data-en="&lt;b&gt;On a computer:&lt;/b&gt; install the desktop app, then click the button below. If it doesn&#x27;t open, copy the link and use “Paste invite link” on the app&#x27;s first screen."><b>电脑上用：</b>装好电脑版以后点下面的按钮；打不开的话复制链接，在 App 首屏点「粘贴邀请链接」。</p>
+      <a class="btn" id="open-desk" data-en="Open in the desktop app">在电脑版里打开</a>
+      <button class="btn alt" id="copy" type="button" data-en="Copy invite link">复制邀请链接</button>
     </div>
   </div>
   <div class="card">
-    <p style="margin-top:0">也可以在 App 首屏手动填写：</p>
-    <div class="kv"><span>服务器</span><b id="server"></b></div>
-    <div class="kv"><span>连接码</span><code id="code"></code></div>
+    <p style="margin-top:0" data-en="Or enter these on the app&#x27;s first screen:">也可以在 App 首屏手动填写：</p>
+    <div class="kv"><span data-en="Server">服务器</span><b id="server"></b></div>
+    <div class="kv"><span data-en="Access code">连接码</span><code id="code"></code></div>
   </div>
-  <p style="font-size:13px">这个链接相当于钥匙，别转发给不认识的人。链接里的信息只在你的浏览器里读取，不会发到本站。</p>
+  <p style="font-size:13px" data-en="This link works like a key, so don&#x27;t forward it to people you don&#x27;t know. The details in the link are read only in your browser and are never sent to this site.">这个链接相当于钥匙，别转发给不认识的人。链接里的信息只在你的浏览器里读取，不会发到本站。</p>
 </div>
 </main>
 <script type="module" src="join.js"></script>

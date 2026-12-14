@@ -28,3 +28,9 @@ void applyLang(String pref) {
 }
 
 set langPref(String v) => _pref = v;
+
+/// 更新说明：清单里 notes 是中文，notesEn 是英文（没写英文就都用 notes）
+String pickNotes(Map a) {
+  final zh = (a['notes'] ?? '').toString(), en = (a['notesEn'] ?? '').toString();
+  return isZh || en.isEmpty ? zh : en;
+}

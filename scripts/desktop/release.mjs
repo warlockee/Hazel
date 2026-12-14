@@ -9,7 +9,7 @@
  *   node scripts/desktop/release.mjs --bump patch --notes "……"
  *   node scripts/desktop/release.mjs --dry-run              # 构建、下载、校验，不上传
  *   node scripts/desktop/release.mjs --run-id <id>          # 不重新构建，用那次 CI 的产物（版本号必须一致；没跑完会等，没分到机器的会重跑）
- * 其它：--version x.y.z  --notes-file <路径>  --min-version-code <n>  --platforms both|windows|macos  --host <ssh 别名，默认 alien-hub>
+ * 其它：--version x.y.z  --notes-en "…"  --notes-file <路径>  --min-version-code <n>  --platforms both|windows|macos  --host <ssh 别名，默认 alien-hub>
  *       --mac-host <ssh 别名，默认 mbp>  --mac-ci（macOS 也用 CI 构建；用 --run-id 时默认就是这样）
  * 需要：gh（已登录，有 warlockee/Hazel 的权限）、ssh 到 alien-hub。
  */
@@ -51,6 +51,7 @@ const cur = /^version:\s*(\d+\.\d+\.\d+)/m.exec(pub)?.[1] || die("pubspec.yaml �
 const version = opt("--version") || (opt("--bump") ? bumpVersion(cur, opt("--bump")) : cur);
 const versionCode = versionCodeOf(version);
 const notes = opt("--notes-file") ? readFileSync(opt("--notes-file"), "utf8").trim() : (opt("--notes") || "");
+const notesEn = opt("--notes-en") || "";   // 英文的更新说明（英文界面和下载站英文页显示）
 const minVersionCode = Number(opt("--min-version-code") || 0);
 if (cmpVersion(version, cur) < 0) die(`新版本 ${version} 比当前 ${cur} 还低`);
 
@@ -186,7 +187,7 @@ let existing = null;
 try { existing = cur0.trim() ? JSON.parse(cur0) : null; } catch { die("服务器上的 latest.json 不是合法 JSON，先手动看一下"); }
 const releasedAt = new Date().toISOString();
 const manifest = desktopEntries({
-  existing, version, notes, releasedAt, minVersionCode,
+  existing, version, notes, notesEn, releasedAt, minVersionCode,
   windows: exe && { file: `Hazel-${version}-setup.exe`, ...exe },
   macos: zip && { file: `Hazel-${version}-macos.zip`, ...zip, dmg: { file: `Hazel-${version}.dmg`, ...files[`Hazel-${version}.dmg`] } },
 });

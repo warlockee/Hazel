@@ -19,6 +19,7 @@ test("首页：HTML、不缓存、安全头", async () => {
   assert.match(r.headers.get("content-security-policy"), /default-src 'none'/);
   const html = await r.text();
   assert.ok(html.includes("下载安卓版") && html.includes("怎么安装"));
+  assert.ok(html.includes('data-en="Download for Android"'), "带英文文案");
   assert.ok(!/https?:\/\/(?!get\.infer\.ing)[^"'\s)]+/.test(html.replace(/xmlns='http:\/\/www\.w3\.org[^']*'/g, "").replace(/http:\/\/www\.w3\.org\/2000\/svg/g, "")), "页面不引用外部地址");
 });
 
@@ -86,7 +87,7 @@ test("邀请页 /join：HTML、不缓存、join.js 带版本号、链接解析",
   assert.ok(js, "join.js 带内容哈希");
   const src = await (await get("/" + js[1])).text();
   assert.ok(src.includes("parseInvite") && src.includes("hazel://connect"));
-  const { parseInvite } = await import("data:text/javascript," + encodeURIComponent(src.replace(/^import .*$/m, "const qrSvg = () => '';").replace(/^const inv[\s\S]*$/m, "")));
+  const { parseInvite } = await import("data:text/javascript," + encodeURIComponent(src.replace(/^import .*$/gm, "").replace(/^/, "const qrSvg = () => '', t = (z) => z;\n").replace(/^const inv[\s\S]*$/m, "")));
   assert.deepEqual(parseInvite("#s=" + encodeURIComponent("http://192.168.1.10:17680/") + "&c=abcd-efgh-2345"), { server: "http://192.168.1.10:17680", code: "ABCDEFGH2345" });
   assert.equal(parseInvite("#s=javascript%3Aalert(1)&c=ABCDEFGH2345"), null, "只认 http/https 地址");
   assert.equal(parseInvite("#s=https%3A%2F%2Fa.b&c=123"), null, "连接码必须 12 位");

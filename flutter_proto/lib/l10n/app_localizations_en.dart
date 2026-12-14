@@ -20,14 +20,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nameServerHelp =>
-      'Shown only on this device. Leave empty to show the address.';
+      'Shown only on this device. Leave blank to show the server address.';
 
   @override
   String get removeServerBody =>
-      'This device\'s connection, favorites and watch history for this server will be deleted. To connect again you\'ll need to enter the access code.';
+      'Removing this server deletes its connection details, favorites, and watch history from this device. You\'ll need the access code to reconnect.';
 
   @override
-  String get signOutAndRemove => 'Sign out and remove';
+  String get signOutAndRemove => 'Remove';
 
   @override
   String get tabServers => 'Servers';
@@ -41,10 +41,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serversPick =>
-      'Choose a server. Each server has its own access code, issued by that server\'s admin.';
+      'Choose a server. Each one has its own access code, which you can get from its admin.';
 
   @override
-  String get needCodeAgain => 'Access code needed again';
+  String get needCodeAgain => 'Re-enter access code';
 
   @override
   String get admin => 'Admin';
@@ -95,32 +95,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get currentServer => 'Current server';
 
   @override
-  String get tapToSwitch => 'Tap to switch';
+  String get tapToSwitch => 'Switch to this server';
 
   @override
   String get serverList => 'Server list';
 
   @override
-  String get serverListSub => 'Add, rename or sign out of servers';
+  String get serverListSub => 'Add, rename, or remove servers';
 
   @override
   String get errTimeout => 'Connection to the server timed out';
 
   @override
-  String get errOffline => 'Can\'t reach the server. Check your network.';
+  String get errOffline => 'Can\'t reach the server. Check your connection.';
 
   @override
   String get errCodeExpired =>
-      'This device\'s access code is no longer valid. Please enter it again.';
+      'This access code is no longer valid. Enter a valid access code to reconnect.';
 
   @override
-  String get errTooMany => 'Too many wrong attempts. Try again later.';
+  String get errTooMany => 'Too many failed attempts. Try again later.';
 
   @override
   String get errBadResponse => 'Unexpected response from the server';
 
   @override
-  String get errNeedAdmin => 'Admin permission required';
+  String get errNeedAdmin => 'Admin access required';
 
   @override
   String get errFailed => 'Something went wrong';
@@ -129,12 +129,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errNoUrl => 'Couldn\'t get a playback URL';
 
   @override
-  String get updBadPackage =>
-      'The download failed verification. Please try again.';
+  String get updBadPackage => 'Couldn\'t verify the download. Try again.';
 
   @override
   String get updNeedPermission =>
-      'Allow “Install unknown apps” first: tap the button below to turn it on, then come back and tap Install.';
+      'Tap Open Settings and allow Hazel to install unknown apps. Then return here and tap Install.';
 
   @override
   String get later => 'Later';
@@ -153,13 +152,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localPermBody =>
-      'Once you allow Hazel to read the videos on this device, they\'ll be listed here.\nVideos play only on this device and are never uploaded.\nYou can also skip this and pick a single file with “Open file or URL”.';
+      'Allow Hazel to access your videos to see them here.\nYour videos stay on this device and are never uploaded.\nYou can also choose “Open file or URL” to play a video without granting access.';
 
   @override
   String get allowVideos => 'Allow access to videos';
 
   @override
-  String get localEmpty => 'No videos on this device yet.';
+  String get localEmpty => 'No videos on this device yet';
 
   @override
   String get openVideoFile => 'Open a video file…';
@@ -182,21 +181,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get outsideSearch =>
-      'Search covers videos on a server.\nChoose a server under “Servers” first.';
+      'Search for videos on a server.\nGo to Servers and choose one to get started.';
 
   @override
   String get outsideMe =>
-      'Favorites and watch history are kept per server.\nChoose a server under “Servers” first.';
+      'Each server has its own favorites and watch history.\nGo to Servers and choose one to get started.';
 
   @override
   String get goToServers => 'Go to Servers';
 
   @override
   String get enterServerFirst =>
-      'Enter the server address first (tap “Change” above)';
+      'Enter the server address first (use “Change” above)';
 
   @override
-  String get codeFormat => 'The access code is 12 letters and digits';
+  String get codeFormat =>
+      'Access codes are 12 characters: letters and numbers only';
 
   @override
   String get clipboardEmpty => 'No invite link or access code on the clipboard';
@@ -209,7 +209,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverAddrHelp =>
-      'Self-hosted: the address is on the server\'s settings page';
+      'If you set up the server yourself, you can find its address in the server settings.';
 
   @override
   String get restoreDefault => 'Reset';
@@ -226,7 +226,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Open the invite link from the admin to connect automatically. You can also paste the link or type the access code.';
 
   @override
-  String get noServerYet => 'No server set';
+  String get noServerYet => 'No server address entered';
 
   @override
   String get change => 'Change';
@@ -244,17 +244,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connect => 'Connect';
 
   @override
-  String get skipToLocal => 'Not now, watch videos on this device';
+  String get skipToLocal => 'Watch local videos instead';
 
   @override
-  String get backAgain => 'Press back again to exit';
+  String get backAgain => 'Press Back again to exit';
 
   @override
   String get tabLocal => 'Local';
 
   @override
-  String get updBadFile =>
-      'The download failed verification. Please try again.';
+  String get updBadFile => 'Couldn\'t verify the download. Try again.';
 
   @override
   String get updUnzipFailed => 'Couldn\'t unpack the update';
@@ -275,7 +274,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateNow => 'Update now';
 
   @override
-  String get collapseQ => 'Close (Q)';
+  String get collapseQ => 'Collapse (Q)';
 
   @override
   String get searchHint => 'Search titles or categories';
@@ -300,10 +299,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queueEmpty =>
-      'Up Next is empty\nTap ⊕ next to a video in the library to add it';
+      'Up Next is empty\nUse ⊕ next to a video in Library to add it';
 
   @override
-  String get tapAgainClear => 'Tap again to clear';
+  String get tapAgainClear => 'Press again to clear';
 
   @override
   String get clear => 'Clear';
@@ -352,7 +351,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subNoSpeech =>
-      'No speech detected (it may be all music or silence)';
+      'No speech detected. The video may contain only music or background sounds.';
 
   @override
   String get subReady => 'Subtitles are ready';
@@ -384,14 +383,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subSrtTip =>
-      'You can also put an .srt file with the same name (e.g. “Title.zh.srt”) next to the video. It loads automatically.';
+      'You can also save an .srt file in the same folder as the video, for example Title.zh.srt for Title.mp4. Hazel loads it automatically.';
 
   @override
   String get subWhichLang => 'What language is spoken in the video?';
 
   @override
   String get subLangTip =>
-      'Auto-detect can guess wrong when the video opens with music or silence. Pick the language if you know it.';
+      'Language detection may be less accurate if the video starts with music or silence. Choose the language if you know it.';
 
   @override
   String get back => 'Back';
@@ -400,7 +399,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subRegen => 'Regenerate';
 
   @override
-  String get subGenerate => 'Generate subtitles';
+  String get subGenerate => 'Generate Chinese subtitles';
 
   @override
   String get subtitles => 'Subtitles';
@@ -410,7 +409,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get disconnectBody =>
-      'You\'ll need this server\'s access code to connect again. Favorites and watch history stay on this device. If you just want another server, use “Switch server” instead.';
+      'You\'ll need this server\'s access code to reconnect. Your favorites and watch history will stay on this device. To switch servers without disconnecting, choose “Switch server”.';
 
   @override
   String get disconnect => 'Disconnect';
@@ -426,7 +425,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesSub =>
-      'Create access codes for new devices, revoke old ones';
+      'Create access codes for new devices and revoke access for others';
 
   @override
   String get localVideosSub =>
@@ -436,14 +435,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clearHistoryTitle => 'Clear watch history?';
 
   @override
-  String get clearHistoryBody => 'Resume positions will be cleared too.';
+  String get clearHistoryBody =>
+      'This will also clear your saved playback progress.';
 
   @override
-  String get historyEmpty => 'Nothing watched yet';
+  String get historyEmpty => 'No watch history yet';
 
   @override
   String get favsEmpty =>
-      'No favorites yet\nTap “Favorite” on the right side of the player';
+      'No favorites yet\nUse “Favorite” on the right side of the player';
 
   @override
   String get watchHistory => 'Watch history';
@@ -470,27 +470,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get muteOnStartOn => 'Always start muted';
 
   @override
-  String get muteOnStartOff => 'Remember the last sound setting';
+  String get muteOnStartOff => 'Remember whether sound was on or off';
 
   @override
   String get showStats => 'Show playback stats';
 
   @override
   String get showStatsSub =>
-      'Show startup time, seek time and the decoder on the player';
+      'Show startup time, seek time, and decoding method during playback';
 
   @override
   String get secLocalData => 'Local data';
 
   @override
-  String get favsAndHistory => 'Favorites and history';
+  String get favsAndHistory => 'Favorites and watch history';
 
   @override
   String get clearCache => 'Clear cache';
 
   @override
   String get clearCacheSub =>
-      'Removes cached cover images. Favorites, history and sign-ins are kept.';
+      'Removes cached cover images. Favorites, watch history, and saved connections are kept.';
 
   @override
   String get cacheCleared => 'Cache cleared';
@@ -511,7 +511,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkUpdates => 'Check for updates';
 
   @override
-  String get updCheckFailed => 'Update check failed. Check your network.';
+  String get updCheckFailed =>
+      'Couldn\'t check for updates. Check your connection.';
 
   @override
   String get updChecking => 'Checking for updates…';
@@ -530,10 +531,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get changeCodeBody =>
-      'This disconnects and returns to the access code screen. Favorites and watch history stay on this device.';
+      'You\'ll be disconnected and asked to enter an access code. Your favorites and watch history will stay on this device.';
 
   @override
-  String get changeCodeConfirm => 'Disconnect and re-enter';
+  String get changeCodeConfirm => 'Disconnect and enter code';
 
   @override
   String get localhostWarn =>
@@ -580,7 +581,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get invite => 'Invite';
 
   @override
-  String get tapAgainRevoke => 'Tap again to revoke';
+  String get tapAgainRevoke => 'Press again to revoke access';
 
   @override
   String get revoke => 'Revoke';
@@ -592,14 +593,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categories => 'Categories';
 
   @override
-  String get categoriesFailed => 'Couldn\'t load categories. Tap to retry.';
+  String get categoriesFailed => 'Couldn\'t load categories. Retry';
 
   @override
   String get newCodeTitle => 'Use the new access code?';
 
   @override
   String get newCodeBody =>
-      'You received a new access code. This disconnects and reconnects with the new code. Favorites and watch history stay on this device.';
+      'You\'ve received a new access code. Hazel will disconnect and reconnect using the new code. Your favorites and watch history will stay on this device.';
 
   @override
   String get sidebarTip => 'Sidebar (Ctrl/⌘+B)';
@@ -614,7 +615,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchTip => 'Search (/)';
 
   @override
-  String get searchPrompt => 'Search for something';
+  String get searchPrompt => 'Search for videos';
 
   @override
   String get home => 'Home';
@@ -641,16 +642,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unlock => 'Unlock';
 
   @override
-  String get prevTip => 'Previous (PageUp)';
+  String get prevTip => 'Previous (Page Up)';
 
   @override
-  String get nextTip => 'Next (PageDown)';
+  String get nextTip => 'Next (Page Down)';
 
   @override
   String get inQueue => 'In Up Next';
 
   @override
-  String get inQueueShort => 'In Up Next';
+  String get inQueueShort => 'Added';
 
   @override
   String get upNext => 'Up Next';
@@ -712,13 +713,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get speedLockedToast =>
-      'Locked at 2.0x · tap the label at the top to release';
+      'Locked at 2× · tap the label at the top to unlock';
 
   @override
-  String get releaseToLock => 'Release to lock 2.0x';
+  String get releaseToLock => 'Release to lock 2× speed';
 
   @override
-  String get holdSpeed => '2.0x speed · swipe up to lock';
+  String get holdSpeed => '2× speed · swipe up to lock';
 
   @override
   String get unmute => 'Unmute';
@@ -755,17 +756,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hintDoubleTap =>
-      'Double-tap the left / right half: back / forward 10 s';
+      'Double-tap the left or right side to skip back or ahead 10 seconds';
 
   @override
   String get hintDrag =>
-      'Drag left or right: the further you drag, the further it jumps. It seeks when you let go';
+      'Drag left or right to rewind or fast-forward. Drag farther to skip more. Release to jump';
 
   @override
-  String get hintHold => 'Press and hold: 2x speed, swipe up to lock';
+  String get hintHold => 'Press and hold for 2× speed. Swipe up to lock';
 
   @override
-  String get hintPinch => 'Pinch: zoom the picture';
+  String get hintPinch => 'Pinch to zoom';
 
   @override
   String get gotIt => 'Got it';
@@ -799,12 +800,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String signOutOf(Object name) {
-    return 'Sign out of $name?';
+    return 'Remove $name from this device?';
   }
 
   @override
   String queueNextToast(Object title) {
-    return 'Playing next from Up Next: $title';
+    return 'Now playing from Up Next: $title';
   }
 
   @override
@@ -885,7 +886,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$n videos',
       one: '1 video',
     );
-    return '$_temp0, played in order · hold ≡ on the right and drag to reorder';
+    return '$_temp0 · plays in order · drag ≡ on the right to reorder';
   }
 
   @override
@@ -928,7 +929,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String dataSummary(Object f, Object h, Object q) {
-    return 'Favorites $f · History $h · Up Next $q';
+    return 'Favorites $f · Watch history $h · Up Next $q';
   }
 
   @override
@@ -948,7 +949,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inviteHow(Object name) {
-    return 'Invite “$name”: scan the code with that phone\'s camera, or send it the link.';
+    return 'To connect “$name”, scan the QR code with that device or open the invite link on it.';
   }
 
   @override
@@ -961,7 +962,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String revoked(Object name) {
-    return 'Revoked “$name”';
+    return 'Access revoked for “$name”';
   }
 
   @override
@@ -981,7 +982,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inviteSwitchBody(Object name) {
-    return 'You received an invite. This switches from $name, the server you\'re on now, to the new one. The old one stays in your Servers list, so you can switch back anytime.';
+    return 'Accepting this invite will switch you from $name to the new server. You can switch back to $name anytime in Servers.';
   }
 
   @override
@@ -996,12 +997,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String speedLockedAt(Object v) {
-    return 'Locked at ${v}x · tap to release';
+    return 'Locked at $v× · tap to unlock';
   }
 
   @override
   String speedAt(Object v) {
-    return '${v}x speed';
+    return '$v× speed';
   }
 
   @override

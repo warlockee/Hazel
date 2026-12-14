@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-title-en="Hazel · Download">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -64,99 +64,99 @@ footer{color:#8E7D6B;font-size:12.5px;text-align:center;margin-top:24px}
 <main id="app">
   <div class="brand">
     <svg class="logo" viewBox="38 10 124 170" aria-hidden="true"><path d="M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z" fill="#D08A3C"/><path d="M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z" fill="#F0B56A"/><path d="M100 34l5-18" stroke="#F0B56A" stroke-width="7" stroke-linecap="round"/><path d="M88 102l36 21-36 21z" fill="#16110D"/></svg>
-    <h1 class="word"><span style="font-size:34px;letter-spacing:-.5px">Hazel</span><small>榛子</small></h1>
+    <h1 class="word"><span style="font-size:34px;letter-spacing:-.5px">Hazel</span><small data-en="">榛子</small></h1>
   </div>
-  <p class="sub">自带服务器的私人媒体库 · 安卓 / iPhone / Windows / macOS</p>
+  <p class="sub" data-en="A private media library on your own server · Android / iPhone / Windows / macOS">自带服务器的私人媒体库 · 安卓 / iPhone / Windows / macOS</p>
 
-  <div id="inapp" class="card notice" hidden>
+  <div id="inapp" class="card notice" hidden data-en="&lt;b&gt;Switch to your system browser first&lt;/b&gt;&lt;br&gt;Pages opened inside apps such as WeChat or QQ can&#x27;t download the installer. Tap “⋯” at the top right, choose “Open in browser”, then tap the download button below.">
     <b>请先换到系统浏览器</b><br>微信、QQ 等应用里打开的页面不能直接下载安装包。点右上角「⋯」，选择「在浏览器打开」，再点下面的下载按钮。
   </div>
 
   <section class="card" id="desk" hidden>
-    <h2>电脑版</h2>
+    <h2 data-en="Desktop">电脑版</h2>
     <a id="desk-main" class="btn" href="#"></a>
     <div id="desk-main-meta" class="meta"></div>
     <a id="desk-alt" class="btn2" href="#" hidden></a>
-    <details style="margin-top:12px"><summary>Windows：提示「Windows 已保护你的电脑」</summary><p>安装程序没有购买代码签名证书，SmartScreen 会这样提醒。点「更多信息」→「仍要运行」。装好后以后的更新在应用里完成，不会再提示。支持 Windows 10 / 11（64 位）。</p></details>
-    <details><summary>macOS 怎么装</summary><p>打开下载的 dmg，把 Hazel 拖到「应用程序」，双击打开。安装包经过苹果公证，不会再提示「无法验证开发者」。以后的更新在应用里完成。需要 macOS 12 或更新的系统（Intel 和 Apple 芯片都可以）。</p></details>
+    <details style="margin-top:12px"><summary data-en="Windows: “Windows protected your PC”">Windows：提示「Windows 已保护你的电脑」</summary><p data-en="The installer isn&#x27;t signed with a paid code-signing certificate, so SmartScreen shows this warning. Click “More info” → “Run anyway”. Later updates happen inside the app without this prompt. Supports Windows 10 / 11 (64-bit).">安装程序没有购买代码签名证书，SmartScreen 会这样提醒。点「更多信息」→「仍要运行」。装好后以后的更新在应用里完成，不会再提示。支持 Windows 10 / 11（64 位）。</p></details>
+    <details><summary data-en="Installing on macOS">macOS 怎么装</summary><p data-en="Open the downloaded dmg, drag Hazel to Applications, then double-click it. The app is notarized by Apple, so there is no “unverified developer” warning. Later updates happen inside the app. Requires macOS 12 or later (Intel or Apple silicon).">打开下载的 dmg，把 Hazel 拖到「应用程序」，双击打开。安装包经过苹果公证，不会再提示「无法验证开发者」。以后的更新在应用里完成。需要 macOS 12 或更新的系统（Intel 和 Apple 芯片都可以）。</p></details>
   </section>
 
   <section class="card android-only" id="dl" aria-live="polite">
-    <div id="state" class="sub" style="margin:0;text-align:center">正在读取最新版本…</div>
-    <a id="btn" class="btn" href="#" aria-disabled="true" hidden>下载安卓版</a>
+    <div id="state" class="sub" style="margin:0;text-align:center" data-en="Checking the latest version…">正在读取最新版本…</div>
+    <a id="btn" class="btn" href="#" aria-disabled="true" hidden data-en="Download for Android">下载安卓版</a>
     <div id="meta" class="meta" hidden></div>
   </section>
 
   <section class="card" id="ios" hidden>
-    <h2>iPhone / iPad <span style="font-weight:400;color:var(--mut);font-size:14px">测试版</span></h2>
-    <p id="ios-none" style="margin:0;color:var(--mut);font-size:15px">iPhone 版还没好，好了会在这里通知。</p>
+    <h2>iPhone / iPad <span style="font-weight:400;color:var(--mut);font-size:14px" data-en="beta">测试版</span></h2>
+    <p id="ios-none" style="margin:0;color:var(--mut);font-size:15px" data-en="The iPhone version isn&#x27;t ready yet. It will be announced here.">iPhone 版还没好，好了会在这里通知。</p>
     <!-- 在 iPhone 上看到的：两步 -->
     <div id="ios-phone" hidden>
       <ol class="steps" style="margin-top:4px">
-        <li><b>登记这台 iPhone（只要一次）</b><span>点下面的按钮 → 提示下载配置描述文件时点「允许」→ 打开「设置」，最上面点「已下载描述文件」→「安装」，输入锁屏密码 → 自动跳回「已收到」页面。然后告诉管理员你登记了。</span></li>
+        <li><b data-en="Register this iPhone (once)">登记这台 iPhone（只要一次）</b><span data-en="Tap the button below → tap “Allow” when asked to download a configuration profile → open Settings, tap “Profile Downloaded” at the top → “Install”, enter your passcode → you&#x27;ll land back on a “Received” page. Then tell the admin you&#x27;ve registered.">点下面的按钮 → 提示下载配置描述文件时点「允许」→ 打开「设置」，最上面点「已下载描述文件」→「安装」，输入锁屏密码 → 自动跳回「已收到」页面。然后告诉管理员你登记了。</span></li>
       </ol>
-      <a id="ios-enroll" class="btn2" href="/ios/enroll.mobileconfig" style="margin-bottom:16px">登记这台 iPhone</a>
+      <a id="ios-enroll" class="btn2" href="/ios/enroll.mobileconfig" style="margin-bottom:16px" data-en="Register this iPhone">登记这台 iPhone</a>
       <ol class="steps" style="counter-reset:s 1">
-        <li><b>安装</b><span id="ios-install-tip">管理员登记好、出了新安装包后，回到这个页面点「安装」。</span></li>
+        <li><b data-en="Install">安装</b><span id="ios-install-tip" data-en="Once the admin has registered your device and published a new build, come back to this page and tap “Install”.">管理员登记好、出了新安装包后，回到这个页面点「安装」。</span></li>
       </ol>
-      <a id="ios-install" class="btn" href="#" aria-disabled="true">还没有可以安装的版本</a>
+      <a id="ios-install" class="btn" href="#" aria-disabled="true" data-en="No build available to install yet">还没有可以安装的版本</a>
       <div id="ios-meta" class="meta"></div>
-      <details style="margin-top:12px"><summary>点了「安装」没反应 / 提示「无法安装」</summary><p>只能在 iPhone 自带的 Safari 里点（微信、QQ、Chrome 里装不了）。提示「无法安装」说明这台 iPhone 还没进这一版的安装包：先登记，等管理员出新包。点安装后回到桌面能看到榛子图标在下载。</p></details>
-      <details><summary>登记时系统说描述文件没装上</summary><p>正常。这个描述文件只用来读设备号，读完就结束，手机上不会留下任何东西。只要最后跳到了「已收到」页面就行。</p></details>
+      <details style="margin-top:12px"><summary data-en="Nothing happens after tapping “Install” / “Unable to Install”">点了「安装」没反应 / 提示「无法安装」</summary><p data-en="This only works in Safari on the iPhone (not in Chrome or in-app browsers). “Unable to Install” means this iPhone isn&#x27;t included in the current build yet: register first, then wait for the admin to publish a new build. After tapping Install, go to the Home Screen to see the Hazel icon downloading.">只能在 iPhone 自带的 Safari 里点（微信、QQ、Chrome 里装不了）。提示「无法安装」说明这台 iPhone 还没进这一版的安装包：先登记，等管理员出新包。点安装后回到桌面能看到榛子图标在下载。</p></details>
+      <details><summary data-en="The system says the profile failed to install">登记时系统说描述文件没装上</summary><p data-en="That&#x27;s expected. The profile is only used to read the device ID and then it&#x27;s done. Nothing is left on the phone. As long as you end up on the “Received” page, it worked.">正常。这个描述文件只用来读设备号，读完就结束，手机上不会留下任何东西。只要最后跳到了「已收到」页面就行。</p></details>
     </div>
     <!-- 在电脑上看到的：去 iPhone 上打开 -->
     <div id="ios-pc" hidden>
-      <p style="margin:0;color:var(--mut);font-size:15px">用 <b style="color:var(--text)">iPhone 相机扫下面的二维码</b>，在 <b style="color:var(--text)">Safari</b> 里打开本页，按提示「登记这台 iPhone」，管理员登记好后在同一页面点「安装」。</p>
-      <details id="ios-sideload" style="margin-top:12px" hidden><summary>备用：在电脑上用 Sideloadly 装</summary>
-        <p>不想登记的话，可以下载未签名的安装包，用 Sideloadly 以你自己的 Apple ID 签名后装到 iPhone（要数据线；普通 Apple ID 签的 7 天后要重装）。</p>
-        <a id="ios-btn" class="btn2" href="#">下载 .ipa</a>
+      <p style="margin:0;color:var(--mut);font-size:15px" data-en="&lt;b style=&quot;color:var(--text)&quot;&gt;Scan the QR code below with the iPhone camera&lt;/b&gt;, open this page in &lt;b style=&quot;color:var(--text)&quot;&gt;Safari&lt;/b&gt;, and follow “Register this iPhone”. Once the admin has registered it, tap “Install” on the same page.">用 <b style="color:var(--text)">iPhone 相机扫下面的二维码</b>，在 <b style="color:var(--text)">Safari</b> 里打开本页，按提示「登记这台 iPhone」，管理员登记好后在同一页面点「安装」。</p>
+      <details id="ios-sideload" style="margin-top:12px" hidden><summary data-en="Alternative: install from a computer with Sideloadly">备用：在电脑上用 Sideloadly 装</summary>
+        <p data-en="If you&#x27;d rather not register, download the unsigned package and use Sideloadly to sign it with your own Apple ID and install it on the iPhone (needs a cable; with a free Apple ID you have to reinstall after 7 days).">不想登记的话，可以下载未签名的安装包，用 Sideloadly 以你自己的 Apple ID 签名后装到 iPhone（要数据线；普通 Apple ID 签的 7 天后要重装）。</p>
+        <a id="ios-btn" class="btn2" href="#" data-en="Download .ipa">下载 .ipa</a>
         <ol style="margin:8px 0 0;padding-left:20px;color:var(--mut);font-size:14px;line-height:1.7">
-          <li>到 sideloadly.io 下载安装 Sideloadly；用数据线连上 iPhone，手机上点「信任此电脑」。</li>
-          <li>打开 Sideloadly，把 .ipa 拖进去，填你的 Apple ID，点 Start。</li>
-          <li>iPhone 上到「设置 → 通用 → VPN 与设备管理」信任你的 Apple ID；iOS 16 以上还要在「设置 → 隐私与安全性」打开「开发者模式」并重启。</li>
+          <li data-en="Download and install Sideloadly from sideloadly.io. Connect the iPhone with a cable and tap “Trust This Computer” on the phone.">到 sideloadly.io 下载安装 Sideloadly；用数据线连上 iPhone，手机上点「信任此电脑」。</li>
+          <li data-en="Open Sideloadly, drag in the .ipa, enter your Apple ID and click Start.">打开 Sideloadly，把 .ipa 拖进去，填你的 Apple ID，点 Start。</li>
+          <li data-en="On the iPhone, go to Settings → General → VPN &amp; Device Management and trust your Apple ID. On iOS 16 or later, also turn on Developer Mode under Settings → Privacy &amp; Security and restart.">iPhone 上到「设置 → 通用 → VPN 与设备管理」信任你的 Apple ID；iOS 16 以上还要在「设置 → 隐私与安全性」打开「开发者模式」并重启。</li>
         </ol>
       </details>
     </div>
   </section>
 
   <section class="card qrbox" id="qrbox">
-    <h2>用手机扫码下载</h2>
+    <h2 data-en="Scan to download on your phone">用手机扫码下载</h2>
     <div class="qr" id="qr"></div>
-    <div class="sub" style="margin:0">用手机相机或浏览器扫一扫，在手机上打开本页</div>
+    <div class="sub" style="margin:0" data-en="Scan with your phone&#x27;s camera to open this page on the phone">用手机相机或浏览器扫一扫，在手机上打开本页</div>
   </section>
 
 
   <section class="card android-only" id="notes-card" hidden>
-    <h2>更新说明</h2>
+    <h2 data-en="What&#x27;s new">更新说明</h2>
     <p class="notes" id="notes"></p>
   </section>
 
   <section class="card android-only">
-    <h2>怎么安装安卓版（三步）</h2>
+    <h2 data-en="Installing on Android (three steps)">怎么安装安卓版（三步）</h2>
     <ol class="steps">
-      <li><b>下载</b><span>点上面的「下载安卓版」，等文件下载完（建议连 Wi-Fi）。</span></li>
-      <li><b>允许「安装未知应用」</b><span>第一次安装时，手机会提示「出于安全考虑，不允许安装未知来源应用」。点「设置」，给你正在用的浏览器（或「文件」）打开「允许安装应用」开关，再返回。</span></li>
-      <li><b>安装</b><span>在下载完成的提示里点「打开」，或到「文件 / 下载」里点榛子的安装包（Hazel-…apk），再点「安装」。装好后打开榛子，点管理员发来的邀请链接，或输入连接码即可。</span></li>
+      <li><b data-en="Download">下载</b><span data-en="Tap “Download for Android” above and wait for the file to finish (Wi-Fi recommended).">点上面的「下载安卓版」，等文件下载完（建议连 Wi-Fi）。</span></li>
+      <li><b data-en="Allow “Install unknown apps”">允许「安装未知应用」</b><span data-en="The first time, your phone says that for your security it can&#x27;t install unknown apps from this source. Tap “Settings”, turn on “Allow from this source” for the browser (or Files app) you&#x27;re using, then go back.">第一次安装时，手机会提示「出于安全考虑，不允许安装未知来源应用」。点「设置」，给你正在用的浏览器（或「文件」）打开「允许安装应用」开关，再返回。</span></li>
+      <li><b data-en="Install">安装</b><span data-en="Tap “Open” on the download notification, or find the Hazel package (Hazel-…apk) under Files / Downloads, then tap “Install”. Open Hazel, then tap the invite link from the admin or enter the access code.">在下载完成的提示里点「打开」，或到「文件 / 下载」里点榛子的安装包（Hazel-…apk），再点「安装」。装好后打开榛子，点管理员发来的邀请链接，或输入连接码即可。</span></li>
     </ol>
-    <p style="margin:14px 0 0;color:var(--mut);font-size:14px">已经装过的：<b style="color:var(--text)">不用再来这里</b>。应用打开后会自己检查新版本，在应用里点「立即更新」就行。</p>
+    <p style="margin:14px 0 0;color:var(--mut);font-size:14px" data-en="Already installed? &lt;b style=&quot;color:var(--text)&quot;&gt;You don&#x27;t need to come back here.&lt;/b&gt; The app checks for new versions itself. Just tap “Update now” in the app.">已经装过的：<b style="color:var(--text)">不用再来这里</b>。应用打开后会自己检查新版本，在应用里点「立即更新」就行。</p>
   </section>
 
   <section class="card android-only">
-    <h2>安卓版常见提示怎么办</h2>
-    <details><summary>提示「应用未安装」或「解析软件包时出现问题」</summary><p>多半是下载没下完整。删掉下载的文件，换到 Wi-Fi 再下载一次；也可以对照下面的 SHA-256 校验。</p></details>
-    <details><summary>提示「此应用可能有害」或 Play 保护机制拦截</summary><p>安装包没有上架应用商店，系统会这样提醒。确认是从本页下载的，点「更多详情」→「仍然安装」。</p></details>
-    <details><summary>找不到「安装未知应用」开关</summary><p>到「设置 → 应用 → 特殊应用权限 → 安装未知应用」，找到刚才下载用的浏览器，打开「允许来自此来源」。不同品牌手机叫法略有不同。</p></details>
-    <details><summary>提示和已装的版本冲突、签名不一致</summary><p>以前装过别的来源打的包就会这样。先卸载那个再装（连接码需要重新输入）。</p></details>
-    <details><summary>下载到一半断了</summary><p>重新点下载即可，浏览器一般会接着下。</p></details>
+    <h2 data-en="Common Android prompts">安卓版常见提示怎么办</h2>
+    <details><summary data-en="“App not installed” or “There was a problem parsing the package”">提示「应用未安装」或「解析软件包时出现问题」</summary><p data-en="The download is probably incomplete. Delete the file and download it again over Wi-Fi. You can also compare it with the SHA-256 below.">多半是下载没下完整。删掉下载的文件，换到 Wi-Fi 再下载一次；也可以对照下面的 SHA-256 校验。</p></details>
+    <details><summary data-en="“This app may be harmful” or blocked by Play Protect">提示「此应用可能有害」或 Play 保护机制拦截</summary><p data-en="The app isn&#x27;t distributed through an app store, so the system warns about it. If you downloaded it from this page, tap “More details” → “Install anyway”.">安装包没有上架应用商店，系统会这样提醒。确认是从本页下载的，点「更多详情」→「仍然安装」。</p></details>
+    <details><summary data-en="Can&#x27;t find the “Install unknown apps” switch">找不到「安装未知应用」开关</summary><p data-en="Go to Settings → Apps → Special app access → Install unknown apps, find the browser you downloaded with, and turn on “Allow from this source”. The wording varies slightly between phone brands.">到「设置 → 应用 → 特殊应用权限 → 安装未知应用」，找到刚才下载用的浏览器，打开「允许来自此来源」。不同品牌手机叫法略有不同。</p></details>
+    <details><summary data-en="Conflict with an installed version / signature mismatch">提示和已装的版本冲突、签名不一致</summary><p data-en="This happens if you installed a build from another source before. Uninstall it first, then install again (you&#x27;ll need to re-enter the access code).">以前装过别的来源打的包就会这样。先卸载那个再装（连接码需要重新输入）。</p></details>
+    <details><summary data-en="The download was interrupted">下载到一半断了</summary><p data-en="Just tap download again. Browsers usually resume where they stopped.">重新点下载即可，浏览器一般会接着下。</p></details>
   </section>
 
   <section class="card android-only" id="sha-card" hidden>
-    <div class="row"><h2 style="margin:0">安装包校验</h2><button class="link" id="copy" type="button">复制</button></div>
-    <div style="color:var(--mut);font-size:13.5px;margin-top:4px">SHA-256（想核对文件是否完整时用）</div>
+    <div class="row"><h2 style="margin:0" data-en="Verify the download">安装包校验</h2><button class="link" id="copy" type="button" data-en="Copy">复制</button></div>
+    <div style="color:var(--mut);font-size:13.5px;margin-top:4px" data-en="SHA-256 (to check that the file is intact)">SHA-256（想核对文件是否完整时用）</div>
     <div class="hash" id="sha"></div>
   </section>
 
-  <footer>榛子 Hazel · <span id="foot-ver"></span></footer>
+  <footer data-en="Hazel · &lt;span id=&quot;foot-ver&quot;&gt;&lt;/span&gt;">榛子 Hazel · <span id="foot-ver"></span></footer>
 </main>
 <script type="module" src="app.js"></script>
 </body>

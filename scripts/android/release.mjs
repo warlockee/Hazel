@@ -7,7 +7,7 @@
  *
  *   node scripts/android/release.mjs --bump minor --notes "……"
  *   node scripts/android/release.mjs --dry-run          # 只构建、校验，不上传
- * 其它：--version x.y.z  --notes-file <路径>  --min-version-code <n>  --host <ssh 别名，默认 alien-hub>  --reuse-build
+ * 其它：--version x.y.z  --notes-en "…"  --notes-file <路径>  --min-version-code <n>  --host <ssh 别名，默认 alien-hub>  --reuse-build
  * 发完把 flutter_proto/pubspec.yaml 提交，提交信息写 "release: vX.Y.Z"。
  */
 import { spawnSync } from "node:child_process";
@@ -48,6 +48,7 @@ const cur = /^version:\s*(\d+\.\d+\.\d+)/m.exec(pub)?.[1] || die("pubspec.yaml �
 const version = opt("--version") || (opt("--bump") ? bumpVersion(cur, opt("--bump")) : cur);
 const versionCode = versionCodeOf(version) ?? die(`版本号不对：${version}`);
 const notes = opt("--notes-file") ? readFileSync(opt("--notes-file"), "utf8").trim() : (opt("--notes") || "");
+const notesEn = opt("--notes-en") || "";   // 英文的更新说明（英文界面和下载站英文页显示）
 const minVersionCode = Number(opt("--min-version-code") || 0);
 if (cmpVersion(version, cur) < 0) die(`新版本 ${version} 比当前 ${cur} 还低`);
 if (version !== cur) {
@@ -97,7 +98,7 @@ if (!dryRun) {
   try { existing = cur0.trim() ? JSON.parse(cur0) : null; } catch { existing = null; }
   if (existing?.android?.versionCode > versionCode) die(`服务器上已经是更高的版本 ${existing.android.version}，不能降级发布`);
 }
-const manifest = buildManifest({ version, sha256, size, notes, releasedAt: new Date().toISOString().replace(/\.\d+Z$/, "Z"), minVersionCode, existing });
+const manifest = buildManifest({ version, sha256, size, notes, notesEn, releasedAt: new Date().toISOString().replace(/\.\d+Z$/, "Z"), minVersionCode, existing });
 const mf = join(outDir, "latest.json");
 writeFileSync(mf, JSON.stringify(manifest, null, 2) + "\n");
 if (dryRun) { log("--dry-run：不上传。产物在 release-out/"); process.exit(0); }

@@ -37,7 +37,7 @@ export function sha256File(path) {
 }
 
 /** 生成 latest.json 内容：只改 android 条目（榛子 Hazel-x.y.z.apk），别的键原样保留 */
-export function buildManifest({ version, sha256, size, notes, releasedAt, minVersionCode = 0, existing = null }) {
+export function buildManifest({ version, sha256, size, notes, notesEn = "", releasedAt, minVersionCode = 0, existing = null }) {
   const keep = existing && typeof existing === "object" ? existing : {};
   return {
     ...keep,
@@ -49,6 +49,7 @@ export function buildManifest({ version, sha256, size, notes, releasedAt, minVer
       sha256,
       size,
       notes: notes || "",
+      ...(notesEn ? { notesEn } : {}),   // 英文的更新说明；没写就都显示 notes
       releasedAt,
       minVersionCode,
     },
@@ -83,10 +84,10 @@ export function pruneList(fileNames, currentVersion, keep = 5) {
 }
 
 /** 桌面版条目写进 latest.json：只动 windows / macos（没给的平台保留原样），别的键原样保留 */
-export function desktopEntries({ existing = null, version, notes = "", releasedAt, minVersionCode = 0, windows = null, macos = null }) {
+export function desktopEntries({ existing = null, version, notes = "", notesEn = "", releasedAt, minVersionCode = 0, windows = null, macos = null }) {
   const keep = existing && typeof existing === "object" ? existing : {};
   const q = (f) => `releases/${f.file}?v=${f.sha256.slice(0, 12)}`;
-  const base = { version, versionCode: versionCodeOf(version), notes: notes || "", releasedAt, minVersionCode };
+  const base = { version, versionCode: versionCodeOf(version), notes: notes || "", ...(notesEn ? { notesEn } : {}), releasedAt, minVersionCode };
   return {
     ...keep,
     windows: windows ? { ...base, url: q(windows), sha256: windows.sha256, size: windows.size } : (keep.windows ?? null),

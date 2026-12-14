@@ -7,7 +7,7 @@
  * 版本号用 pubspec.yaml 里现在的（和安卓、桌面共用），构建的是 origin/main 的最新提交。
  * 新 iPhone 登记后要重新跑一次，新手机才能装（描述文件里要有它）。登记见 scripts/ios/devices.mjs。
  *
- *   node scripts/ios/release.mjs [--notes "……"] [--unsigned] [--mac-host mbp] [--host alien-hub] [--dry-run]
+ *   node scripts/ios/release.mjs [--notes "……"] [--notes-en "…"] [--unsigned] [--mac-host mbp] [--host alien-hub] [--dry-run]
  */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, statSync, writeFileSync, openSync, readSync, closeSync } from "node:fs";
@@ -107,7 +107,7 @@ try { manifest = JSON.parse(cur); } catch { die("服务器上的 latest.json 不
 manifest.ios = {
   version, signed, ipa: `releases/${name}?v=${sha256.slice(0, 12)}`, size, sha256,
   ...(signed ? { install: `itms-services://?action=download-manifest&url=${encodeURIComponent(`${PUBLIC_URL}/releases/${manifestName}`)}` } : {}),
-  notes: opt("--notes") || "", releasedAt: new Date().toISOString(),
+  notes: opt("--notes") || "", ...(opt("--notes-en") ? { notesEn: opt("--notes-en") } : {}), releasedAt: new Date().toISOString(),
 };
 const mf = join(dl, "latest.json");
 writeFileSync(mf, JSON.stringify(manifest, null, 2) + "\n");

@@ -21,6 +21,7 @@ import { qrSvg } from "./qr.mjs";
 import { faststartPlan, sendParts } from "./faststart.mjs";
 import { vmkvPlan, sendVmkv } from "./vmkv.mjs";
 import { normCode, idOf, formatCode, addDevice, revokeDevice, listDevices, getDeviceCode } from "./codes-lib.mjs";
+import { langOf, localize } from "./i18n.mjs";
 
 const execFileP = promisify(execFile);
 // 环境变量都以 HAZEL_ 开头
@@ -761,7 +762,7 @@ function saveDiag(report, entry) {
 }
 
 function sendJson(res, obj, code = 200) {
-  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(obj));
+  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(localize(obj, langOf(res.req))));
 }
 
 /** 设备管理（管理员专用）：列出 / 创建 / 撤销设备连接码。创建时才返回完整的码，列表只给后 4 位。 */
@@ -841,22 +842,32 @@ const directLan = (req) => !req.headers["cf-connecting-ip"] && !req.headers["x-f
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const joinLink = (server, code) => `${JOIN_BASE}#s=${encodeURIComponent(server)}&c=${normCode(code)}`;
 function setupPage(req, res, origin) {
-  const page = (body) => void res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer" }).end(
-    `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>服务器设置</title>` +
+  const zh = langOf(req) === "zh";   // 浏览器的语言：中文给中文页，其它给英文页
+  const T = (z, e) => (zh ? z : e);
+  const page = (body) => void res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", Vary: "Accept-Language" }).end(
+    `<!doctype html><html lang="${T("zh-CN", "en")}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${T("服务器设置", "Hazel server setup")}</title>` +
     `<style>body{font:16px/1.6 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 20px;color:#1d1d1f}h1{font-size:24px}code{font-size:20px;letter-spacing:1px;background:#f2f2f2;padding:2px 8px;border-radius:6px}.qr{width:240px;height:240px;margin:16px 0}.note{color:#666;font-size:14px}a{color:#0a66c2}</style>${body}</html>`);
   const id = setupPending();
-  if (!id) return page(`<h1>服务器已在运行</h1><p>设置已完成。添加新设备：在已连接的 App 里打开「我的 → 设置 → 设备管理」。</p>`);
-  if (!directLan(req)) return page(`<h1>请在局域网里打开</h1><p>为了安全，管理员连接码只给同一局域网里直接访问的浏览器看。请用和服务器同一网络的电脑或手机打开 <b>http://&lt;服务器的局域网 IP&gt;:&lt;端口&gt;/setup</b>。</p>`);
+  if (!id) return page(T(`<h1>服务器已在运行</h1><p>设置已完成。添加新设备：在已连接的 App 里打开「我的 → 设置 → 设备管理」。</p>`,
+    `<h1>The server is running</h1><p>Setup is complete. To add a device, open Me → Settings → Devices in an app that's already connected.</p>`));
+  if (!directLan(req)) return page(T(`<h1>请在局域网里打开</h1><p>为了安全，管理员连接码只给同一局域网里直接访问的浏览器看。请用和服务器同一网络的电脑或手机打开 <b>http://&lt;服务器的局域网 IP&gt;:&lt;端口&gt;/setup</b>。</p>`,
+    `<h1>Open this page on your local network</h1><p>For security, the admin access code is shown only to browsers that reach the server directly on the same local network. On a computer or phone on the server's network, open <b>http://&lt;server LAN IP&gt;:&lt;port&gt;/setup</b>.</p>`));
   let code;
-  try { code = getDeviceCode(CODES_FILE, id).code; } catch { return page(`<h1>服务器已在运行</h1><p>第一个管理员设备已被撤销。命令行可以重新创建：<br><code style="font-size:14px">node codes.mjs add 管理员 --admin</code></p>`); }
+  try { code = getDeviceCode(CODES_FILE, id).code; } catch {
+    return page(T(`<h1>服务器已在运行</h1><p>第一个管理员设备已被撤销。命令行可以重新创建：<br><code style="font-size:14px">node codes.mjs add 管理员 --admin</code></p>`,
+      `<h1>The server is running</h1><p>The first admin device has been revoked. Create a new one from the command line:<br><code style="font-size:14px">node codes.mjs add Admin --admin</code></p>`));
+  }
   const local = /^(localhost|127\.|\[::1\])/.test(String(req.headers.host || ""));
   const link = joinLink(origin, code);
-  page(`<h1>服务器装好了</h1><p>用手机相机扫这个码，按提示装好 App 后会自动连上这台服务器（第一台设备是管理员）。</p>` +
-    (local ? `<p class="note"><b>注意：</b>你是用 localhost 打开的，手机连不上这个地址。请换成服务器的局域网 IP 打开这一页再扫，比如 http://192.168.1.10:${esc(String(req.headers.host).split(":")[1] || PORT)}/setup。</p>` : "") +
+  const port = esc(String(req.headers.host).split(":")[1] || PORT);
+  page(T(`<h1>服务器装好了</h1><p>用手机相机扫这个码，按提示装好 App 后会自动连上这台服务器（第一台设备是管理员）。</p>`,
+      `<h1>Your server is ready</h1><p>Scan this code with your phone's camera and follow the prompts to install the app. It connects to this server automatically (the first device is the admin).</p>`) +
+    (local ? T(`<p class="note"><b>注意：</b>你是用 localhost 打开的，手机连不上这个地址。请换成服务器的局域网 IP 打开这一页再扫，比如 http://192.168.1.10:${port}/setup。</p>`,
+      `<p class="note"><b>Note:</b> you opened this page via localhost, which your phone can't reach. Open it with the server's LAN IP instead and scan again, e.g. http://192.168.1.10:${port}/setup.</p>`) : "") +
     `<div class="qr">${qrSvg(link)}</div>` +
-    `<p>电脑上：装好 App 后在首屏粘贴这个链接：<br><a href="${esc(link)}">${esc(link)}</a></p>` +
-    `<p>或者手动填写：服务器 <code style="font-size:15px">${esc(origin)}</code> 连接码 <code>${esc(code)}</code></p>` +
-    `<p class="note">第一台设备连上后这一页就关闭。之后在 App 的「设备管理」里给家人和其它设备生成邀请。</p>`);
+    `<p>${T("电脑上：装好 App 后在首屏粘贴这个链接：", "On a computer: install the app, then paste this link on its first screen:")}<br><a href="${esc(link)}">${esc(link)}</a></p>` +
+    `<p>${T("或者手动填写：服务器", "Or enter it manually: server")} <code style="font-size:15px">${esc(origin)}</code> ${T("连接码", "access code")} <code>${esc(code)}</code></p>` +
+    `<p class="note">${T("第一台设备连上后这一页就关闭。之后在 App 的「设备管理」里给家人和其它设备生成邀请。", "This page closes once the first device connects. After that, create invites for family and other devices under Devices in the app.")}</p>`);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -869,7 +880,7 @@ const server = http.createServer(async (req, res) => {
     if (AUTH_ON && req.method === "GET" && (url.pathname === "/setup" || (url.pathname === "/" && /text\/html/.test(req.headers.accept || "")))) return setupPage(req, res, origin);
     if (AUTH_ON && url.pathname !== "/health") {
       const ip = clientIp(req);
-      const deny = (code, msg) => void res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify({ status: 0, msg }));
+      const deny = (code, msg) => void res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(localize({ status: 0, msg }, langOf(req))));
       const pre = /^\/k\/([^/]+)(\/.*)?$/.exec(url.pathname);
       let sess = sessionFor(bearer(req));
       if (!sess && pre) { sess = sessionFor(decodeURIComponent(pre[1])); if (sess) url.pathname = pre[2] || "/"; }
@@ -915,7 +926,7 @@ const server = http.createServer(async (req, res) => {
         const lp = String(env.path || "").split("?")[0];
         const isLoginPath = lp === "/api/account/loginByPassword";
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-        if (isLoginPath && blocked(req.clientIp)) { res.end(JSON.stringify(fail("尝试次数过多，请 10 分钟后再试"))); return; }
+        if (isLoginPath && blocked(req.clientIp)) { res.end(JSON.stringify(localize(fail("尝试次数过多，请 10 分钟后再试"), langOf(req)))); return; }
         const sess = isLoginPath ? sessionForPassword(body?.password) : "";
         if (sess) {
           const pend = setupPending();
@@ -924,7 +935,7 @@ const server = http.createServer(async (req, res) => {
           res.end(JSON.stringify(ok({ token: sess, user: { ...USER, username: name, nickname: name, media_key: sess, ...(codes().bySession.get(sess)?.admin ? { is_admin: true } : {}) } })));
         } else {
           if (isLoginPath) noteFail(req.clientIp);   // 只有输错连接码才计数
-          res.end(JSON.stringify(fail(isLoginPath ? "连接码不正确" : "未授权")));
+          res.end(JSON.stringify(localize(isLoginPath ? fail("连接码不正确") : { ...fail("未授权"), code: "unauthorized" }, langOf(req))));   // code：App 靠它认「会话失效」，文字会按语言变
         }
         return;
       }
@@ -932,7 +943,7 @@ const server = http.createServer(async (req, res) => {
       const out = await route((env.method || "GET").toUpperCase(), env.path || "/", body, base, { admin: !!req.entry?.admin, name: req.entry?.name }).catch((e) => { console.error(e); return fail(String(e.message || e)); });
       const ms = Date.now() - t0;
       if (ms > 500 || process.env.VERBOSE) console.log(`[api] ${env.method} ${env.path} -> ${out.status} ${ms}ms`);
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify(out));
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify(localize(out, langOf(req))));
       return;
     }
     let m;
@@ -1034,7 +1045,10 @@ if (CODES_FILE && listDevices(CODES_FILE).filter((d) => !d.revoked).length === 0
   const pub = envOf("PUBLIC_URL") || "";
   console.log(`\n${bar}\n  还没有设备，已创建第一个管理员设备。\n\n      连接码：${formatCode(code)}\n\n  最方便：在局域网里用浏览器打开  http://<这台机器的 IP>:<端口>/setup\n  用手机扫页面上的二维码。` +
     (pub ? `\n  或者在 App 首屏粘贴：${joinLink(pub, code)}` : "") +
-    `\n  忘了这个码：docker exec hazel node codes.mjs show 管理员\n${bar}\n`);
+    `\n  忘了这个码：docker exec hazel node codes.mjs show 管理员\n` +
+    `\n  No devices yet, so the first admin device was created. Access code: ${formatCode(code)}\n  Easiest: on your local network open  http://<this machine's IP>:<port>/setup  and scan the QR code with your phone.` +
+    (pub ? `\n  Or paste this on the app's first screen: ${joinLink(pub, code)}` : "") +
+    `\n  Forgot the code: docker exec hazel node codes.mjs show 管理员\n${bar}\n`);
 }
 
 await scan();

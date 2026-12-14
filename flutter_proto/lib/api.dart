@@ -105,7 +105,7 @@ class Api {
     try {
       res = await http
           .post(Uri.parse('$server/api/edge/request'),
-              headers: {'Content-Type': 'application/json', if (token != null) 'Authorization': 'Bearer $token'},
+              headers: {'Content-Type': 'application/json', 'Accept-Language': appLocale.languageCode, if (token != null) 'Authorization': 'Bearer $token'},
               body: jsonEncode(env))
           .timeout(timeout);
     } on TimeoutException {
@@ -127,7 +127,7 @@ class Api {
     }
     if (j is! Map || j['status'] != 1) {
       final msg = j is Map ? '${j['msg'] ?? L.errBadResponse}' : L.errBadResponse;
-      if (msg == '未授权' && !isLogin) {
+      if (j is Map && j['code'] == 'unauthorized' && !isLogin) {
         onAuthLost?.call();
         throw ApiError(L.errCodeExpired, auth: true);
       }
@@ -141,7 +141,7 @@ class Api {
     final sep = path.contains('?') ? '&' : '?';
     final http.Response res;
     try {
-      res = await http.get(Uri.parse('$keyed$path${sep}_=${DateTime.now().millisecondsSinceEpoch}')).timeout(timeout);
+      res = await http.get(Uri.parse('$keyed$path${sep}_=${DateTime.now().millisecondsSinceEpoch}'), headers: {'Accept-Language': appLocale.languageCode}).timeout(timeout);
     } catch (_) {
       throw ApiError(L.errOffline);
     }

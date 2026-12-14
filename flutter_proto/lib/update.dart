@@ -34,7 +34,7 @@ class Release {
     final u = manifest.resolve(url);
     if (u.scheme != 'https' || u.host != manifest.host) return null;
     final min = a['minVersionCode'];
-    return Release(ver, code, u.toString(), sha, size, (a['notes'] ?? '').toString(), min is int ? min : 0);
+    return Release(ver, code, u.toString(), sha, size, pickNotes(a), min is int ? min : 0);
   }
 }
 
