@@ -2,6 +2,7 @@
 //   https://get.infer.ing/join#s=<服务器>&c=<码>   管理员分享出去的链接（二维码里也是它）
 //   hazel://connect?s=<服务器>&c=<码>               邀请页「在 App 里打开」唤起的链接
 //   hazel://connect?c=<码>、XXXX-XXXX-XXXX          只有码：用当前服务器
+import 'tunnel.dart';
 import 'api.dart';
 
 const joinBase = 'https://get.infer.ing/join';
@@ -27,6 +28,7 @@ class Invite {
   static String? normServer(String? s) {
     var t = (s ?? '').trim();
     if (t.isEmpty) return null;
+    if (Tunnel.valid(t.toLowerCase())) return t.toLowerCase(); // 远程直连：hazel:<服务器指纹>
     if (!t.contains('://')) {
       // 局域网地址（IP、localhost、没有点的主机名、.local/.lan）一般没有证书：当 http；其它当 https
       final host = t.split('/').first.replaceAll(RegExp(r':\d+$'), '').toLowerCase();
@@ -66,6 +68,7 @@ class Invite {
 
 /// 服务器地址显示用：只要主机名（带非默认端口）
 String serverLabel(String server) {
+  if (Tunnel.isDirect(server)) return 'Hazel · ${server.substring(6, server.length < 12 ? server.length : 12)}';
   final u = Uri.tryParse(server);
   if (u == null || u.host.isEmpty) return server;
   return u.hasPort ? '${u.host}:${u.port}' : u.host;

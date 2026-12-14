@@ -1,6 +1,7 @@
 // 服务端接口（nas-backend/server.mjs）。
 // /api/* 都装进信封 POST 到 /api/edge/request，带 Bearer 会话；其余（/sub、/library、/admin、/diag、媒体）
 // 把会话放在路径里：<server>/k/<会话>/…
+import 'tunnel.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -92,7 +93,10 @@ class Api {
   /// 会话失效（服务端回「未授权」）时调用：回到输码页
   static void Function()? onAuthLost;
 
-  String get keyed => '$server/k/$token';
+  /// 发请求实际用的地址（直连服务器是本机入口，见 tunnel.dart）
+  String get base => Tunnel.baseOf(server);
+
+  String get keyed => '$base/k/$token';
 
   Future<dynamic> edge(String method, String path, {Object? body, Duration timeout = const Duration(seconds: 20)}) async {
     final env = {
@@ -104,7 +108,7 @@ class Api {
     final http.Response res;
     try {
       res = await http
-          .post(Uri.parse('$server/api/edge/request'),
+          .post(Uri.parse('$base/api/edge/request'),
               headers: {'Content-Type': 'application/json', 'Accept-Language': appLocale.languageCode, if (token != null) 'Authorization': 'Bearer $token'},
               body: jsonEncode(env))
           .timeout(timeout);

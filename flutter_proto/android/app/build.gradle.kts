@@ -28,6 +28,10 @@ android {
     defaultConfig {
         // 榛子 Hazel：和 iPhone 版同一个标识
         applicationId = "com.aimesh.player"
+        // 测试包：gradle.properties 里写 hazelIdSuffix=.nt 就能和正式版并排安装（换包名和桌面上的名字）
+        val idSuffix = (project.findProperty("hazelIdSuffix") as String?) ?: ""
+        if (idSuffix.isNotEmpty()) applicationIdSuffix = idSuffix
+        manifestPlaceholders["appLabel"] = if (idSuffix.isNotEmpty()) "Hazel 直连测试" else "@string/app_name"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

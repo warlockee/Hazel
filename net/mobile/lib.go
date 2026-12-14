@@ -6,29 +6,23 @@ package main
 */
 import "C"
 
-import "unsafe"
-
 import (
-	"context"
-	"net"
-	"net/http"
+	"encoding/json"
 	"sync"
-	"time"
+	"unsafe"
 
 	"hazel.direct/net/core"
 )
 
 var (
-	mu    sync.Mutex
-	next  C.int = 1
-	conns       = map[C.int]*session{}
-	last  string
+	mu      sync.Mutex
+	tunnels = map[string]*entry{} // 服务器指纹 → 本机入口
+	last    string
 )
 
-type session struct {
-	c   *core.Client
-	ep  *core.Endpoint
-	srv *http.Server
+type entry struct {
+	t    *core.Tunnel
+	port int
 }
 
 func fail(err error) C.int {
@@ -50,76 +44,64 @@ func HazelFingerprint(dir *C.char) *C.char {
 	return C.CString(id.Fingerprint())
 }
 
-// HazelConnect 连接服务器并在本机回环地址开一个 http 入口。
-// 成功返回句柄（>0），端口写入 *port；失败返回 -1，原因见 HazelLastError。
+// HazelTunnel 为一台服务器开本机入口，返回回环端口（>0）；同一指纹重复调用返回同一个端口。
+// 只开监听，不联网：第一个请求到来时才去找服务器。失败返回 -1，原因见 HazelLastError。
 //
-//export HazelConnect
-func HazelConnect(dir, addr, serverFP, token *C.char, timeoutMs C.int, port *C.int) C.int {
+//export HazelTunnel
+func HazelTunnel(dir, broker, brokerFP, serverFP, stun *C.char) C.int {
+	fp := C.GoString(serverFP)
+	mu.Lock()
+	if e := tunnels[fp]; e != nil {
+		mu.Unlock()
+		return C.int(e.port)
+	}
+	mu.Unlock()
 	id, err := core.LoadOrCreate(C.GoString(dir))
 	if err != nil {
 		return fail(err)
 	}
-	ua, err := net.ResolveUDPAddr("udp", C.GoString(addr))
+	t := &core.Tunnel{
+		ID:       id,
+		Broker:   core.BrokerAddr{Addr: C.GoString(broker), FP: C.GoString(brokerFP)},
+		ServerFP: fp,
+		Stun:     C.GoString(stun),
+	}
+	port, err := t.Start()
 	if err != nil {
 		return fail(err)
 	}
-	ep, err := core.NewEndpoint(context.Background(), ":0")
-	if err != nil {
-		return fail(err)
-	}
-	tr := ep.Tr
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutMs)*time.Millisecond)
-	defer cancel()
-	c, err := core.Dial(ctx, tr, ua, id.ClientTLS(C.GoString(serverFP)))
-	if err != nil {
-		ep.Close()
-		return fail(err)
-	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		c.Close()
-		ep.Close()
-		return fail(err)
-	}
-	srv := &http.Server{Handler: c.Handler(C.GoString(token))}
-	go srv.Serve(ln)
-	*port = C.int(ln.Addr().(*net.TCPAddr).Port)
 	mu.Lock()
 	defer mu.Unlock()
-	h := next
-	next++
-	conns[h] = &session{c: c, ep: ep, srv: srv}
-	return h
+	if e := tunnels[fp]; e != nil { // 两个线程同时开：留先到的
+		t.Close()
+		return C.int(e.port)
+	}
+	tunnels[fp] = &entry{t: t, port: port}
+	return C.int(port)
 }
 
-// HazelAlive：连接还在返回 1。
+// HazelStatus 返回这台服务器当前连接状态的 JSON（用 HazelFree 释放）；没开过入口返回 NULL。
 //
-//export HazelAlive
-func HazelAlive(h C.int) C.int {
+//export HazelStatus
+func HazelStatus(serverFP *C.char) *C.char {
 	mu.Lock()
-	s := conns[h]
+	e := tunnels[C.GoString(serverFP)]
 	mu.Unlock()
-	if s == nil {
-		return 0
+	if e == nil {
+		return nil
 	}
-	select {
-	case <-s.c.Done():
-		return 0
-	default:
-		return 1
-	}
+	b, _ := json.Marshal(e.t.Status())
+	return C.CString(string(b))
 }
 
-//export HazelClose
-func HazelClose(h C.int) {
+// HazelReset 丢掉所有现有连接（网络变了的时候调），下一个请求自动重连。
+//
+//export HazelReset
+func HazelReset() {
 	mu.Lock()
-	s := conns[h]
-	delete(conns, h)
-	mu.Unlock()
-	if s != nil {
-		s.srv.Close()
-		s.c.Close()
-		s.ep.Close()
+	defer mu.Unlock()
+	for _, e := range tunnels {
+		e.t.Reset()
 	}
 }
 

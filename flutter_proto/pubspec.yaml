@@ -51,6 +51,7 @@ dependencies:
   media_kit_libs_linux: ^1.2.1
   package_info_plus: ^10.2.2
   path_provider: ^2.1.6
+  ffi: ^2.1.0
   screen_retriever: ^0.2.0
   app_links: ^7.2.2
   # 文件选择器只要桌面和 iPhone 的实现：安卓用系统自带的（MainActivity），而且 file_selector_android 的 lint 会让打包失败

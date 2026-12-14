@@ -19,8 +19,8 @@ import (
 func quicConf() *quic.Config {
 	return &quic.Config{
 		HandshakeIdleTimeout:           8 * time.Second,
-		MaxIdleTimeout:                 45 * time.Second,
-		KeepAlivePeriod:                15 * time.Second,
+		MaxIdleTimeout:                 10 * time.Second, // 路径断了（换网络、对端消失）10 秒内发现
+		KeepAlivePeriod:                3 * time.Second,
 		InitialStreamReceiveWindow:     2 << 20,
 		MaxStreamReceiveWindow:         16 << 20,
 		InitialConnectionReceiveWindow: 4 << 20,
@@ -77,7 +77,20 @@ func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstrea
 	sl := &streamListener{ch: make(chan net.Conn), done: make(chan struct{}), addr: tr.Conn.LocalAddr()}
 	defer close(sl.done)
 
-	rp := httputil.NewSingleHostReverseProxy(upstream)
+	rp := &httputil.ReverseProxy{
+		// Rewrite 模式会先丢掉对端自带的 X-Forwarded-* / Forwarded 头，再由我们按真实来源填写：
+		// 上游据此知道这是远程请求（否则回环地址来的请求会被当成局域网内的访问）。
+		Rewrite: func(r *httputil.ProxyRequest) {
+			r.SetURL(upstream)
+			r.Out.Host = r.In.Host // 上游按 Host 拼播放地址，要保持设备那边看到的本机地址
+			for _, h := range []string{"Cf-Connecting-Ip", "X-Real-Ip", "True-Client-Ip"} {
+				r.Out.Header.Del(h)
+			}
+			r.SetXForwarded()
+			r.Out.Header.Set("X-Forwarded-Proto", "http")
+			r.Out.Header.Set("X-Hazel-Remote", "1")
+		},
+	}
 	rp.FlushInterval = -1 // 立刻转发，不攒包
 	rp.Transport = &http.Transport{
 		MaxIdleConnsPerHost: 32,
@@ -160,12 +173,15 @@ func (c *Client) Close() error {
 
 // Handler 返回本机代理：播放器和界面请求本机地址，请求经通道到服务器。
 // token 非空时要求请求带同样的 ?t= 或 X-Hazel-Local 头（本机其他程序拿不到）。
-func (c *Client) Handler(token string) http.Handler {
+func (c *Client) Handler(token string) http.Handler { return c.HandlerOnError(token, nil) }
+
+// HandlerOnError 同 Handler；请求因通道本身出错（不是调用方取消）时调用 onErr。
+func (c *Client) HandlerOnError(token string, onErr func()) http.Handler {
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.Out.URL.Scheme = "http"
 			r.Out.URL.Host = "hazel"
-			r.Out.Host = "hazel"
+			r.Out.Host = r.In.Host // 原样带过去：服务器返回的播放地址才会指回本机入口
 			r.Out.Header.Del("X-Hazel-Local")
 		},
 		Transport:     c.ht,
@@ -175,6 +191,10 @@ func (c *Client) Handler(token string) http.Handler {
 			if errors.Is(err, context.Canceled) {
 				return
 			}
+			if onErr != nil {
+				onErr()
+			}
+			w.Header().Set("X-Hazel-Tunnel-Error", "1")
 			http.Error(w, "hazel tunnel: "+err.Error(), http.StatusBadGateway)
 		},
 	}

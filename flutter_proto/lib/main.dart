@@ -3,6 +3,7 @@
 // 各部分：api.dart 接口 · store.dart 本地状态与旧版迁移 · feed.dart 信息流与播放器 · home.dart 首页 ·
 // library.dart 片库与队列 · search.dart 搜索 · profile.dart 我的 / 设置 / 设备管理 · subtitles.dart 字幕 ·
 // update.dart 应用内更新 · crash.dart 崩溃上报 · native.dart 原生通道
+import 'tunnel.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -41,11 +42,12 @@ Future<void> main() async {
     MediaKitVideoPlayer.registerWith();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
+  await Tunnel.init();
   await Store.i.load();
   await smokeLogin();
   // 播放器和服务端之间的本机代理：连接常热、提前取片头（见 netproxy.dart）。起不来就算了，播放照旧直连
   MediaProxy.i.base = () => Store.i.api?.keyed;
-  unawaited(MediaProxy.i.start().then((_) { final s = Store.i.api?.server; if (s != null) MediaProxy.i.warm(s); }, onError: (_) {}));
+  unawaited(MediaProxy.i.start().then((_) { final s = Store.i.api?.base; if (s != null) MediaProxy.i.warm(s); }, onError: (_) {}));
   Api.onAuthLost = () => Store.i.signOut(notice: L.errCodeExpired);
   if (!isDesktop) Native.orientation('portrait');
   runApp(const App());

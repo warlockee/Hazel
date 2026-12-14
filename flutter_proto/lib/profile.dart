@@ -1,6 +1,7 @@
 // 「我的」页：设备卡片、收藏 / 观看历史（各最多 12 个）、设置入口、设备管理（管理员）、断开连接。
 // 设置页：外观、启动时静音、本地数据、清理缓存、服务器连接、检查更新、关于。
 // 设备管理：列出 / 新建（显示连接码）/ 查看连接码 / 吊销（点两次）。
+import 'tunnel.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -306,7 +307,8 @@ class _SettingsPageState extends State<SettingsPage> {
               _section(L.secConnection),
               ListTile(
                 title: Text(L.server),
-                subtitle: Text(host),
+                subtitle: Text(Tunnel.isDirect(st.server) ? '${serverLabel(st.server)}\n${Tunnel.describe(st.server, zh: isZh)}' : host),
+                isThreeLine: Tunnel.isDirect(st.server),
                 trailing: TextButton(onPressed: () => _changeCode(context), child: Text(L.changeCode)),
               ),
             ],
