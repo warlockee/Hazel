@@ -14,6 +14,8 @@ services:
       PGID: ${PGID:-1000}
       # 有外网地址（比如 https://media.example.com）就填上，邀请链接会用它
       HAZEL_PUBLIC_URL: ${HAZEL_PUBLIC_URL:-}
+      # 让日志里打印的服务器地址带上对外的端口（和下面 ports 左边那个一致）
+      HAZEL_HOST_PORT: ${HAZEL_PORT:-17680}
     volumes:
       - ${MEDIA_DIR:-/path/to/media}:/media:ro
       - data:/data        # 设备清单、签名密钥、转码缓存（默认最多 20GB）

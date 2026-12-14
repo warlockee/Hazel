@@ -53,6 +53,7 @@
 ## 常见问题
 
 - **片库是空的 / 读不到影片**：服务默认以用户 1000:1000 的身份读文件。在 NAS 上用 `id <你的用户名>` 查到 UID 和 GID，设环境变量 `PUID`、`PGID`（compose 里已留好位置；Unraid 模板默认 99:100）。
+- **App 里的「服务器地址」填什么**：用浏览器打开 `http://<这台机器的局域网 IP>:17680`，页面上会写明服务器地址，照着填。启动日志里也会打印（`docker logs hazel`）。
 - **忘了管理员连接码**：`docker exec hazel node codes.mjs show 管理员`。
 - **从外网访问**：见 `deploy/compose.yml` 里 cloudflared 那一段，不用开路由器端口。有了外网地址后设 `HAZEL_PUBLIC_URL`，邀请链接会用它。
 - **占多少空间**：转码缓存默认最多 20GB，超过后自动清最久没看的；用环境变量 `CACHE_MAX_GB` 调整。设备清单和密钥都在 `/data`，备份这一个目录就够。

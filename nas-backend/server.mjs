@@ -848,8 +848,11 @@ function setupPage(req, res, origin) {
     `<!doctype html><html lang="${T("zh-CN", "en")}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${T("服务器设置", "Hazel server setup")}</title>` +
     `<style>body{font:16px/1.6 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 20px;color:#1d1d1f}h1{font-size:24px}code{font-size:20px;letter-spacing:1px;background:#f2f2f2;padding:2px 8px;border-radius:6px}.qr{width:240px;height:240px;margin:16px 0}.note{color:#666;font-size:14px}a{color:#0a66c2}</style>${body}</html>`);
   const id = setupPending();
-  if (!id) return page(T(`<h1>服务器已在运行</h1><p>设置已完成。添加新设备：在已连接的 App 里打开「我的 → 设置 → 设备管理」。</p>`,
-    `<h1>The server is running</h1><p>Setup is complete. To add a device, open Me → Settings → Devices in an app that's already connected.</p>`));
+  // 服务器地址 = 浏览器打开这一页用的地址：用户在 App 里要填的就是它
+  const addr = `<p>${T("服务器地址（在 App 里添加服务器时填这个）：", "Server address (enter this when adding a server in the app):")}<br><code style="font-size:16px">${esc(origin)}</code></p>` +
+    (/^(localhost|127\.|\[::1\])/.test(String(req.headers.host || "")) ? `<p class="note">${T("你是用 localhost 打开的，这个地址只有这台机器自己能用。别的设备要填这台机器的局域网 IP，比如 http://192.168.1.10:端口。", "You opened this page via localhost, which only works on this machine. Other devices need this machine's LAN IP, e.g. http://192.168.1.10:port.")}</p>` : "");
+  if (!id) return page(T(`<h1>服务器已在运行</h1>${addr}<p>设置已完成。添加新设备：在已连接的 App 里打开「我的 → 设置 → 设备管理」，生成邀请。</p>`,
+    `<h1>The server is running</h1>${addr}<p>Setup is complete. To add a device, open Me → Settings → Devices in an app that's already connected and create an invite.</p>`));
   if (!directLan(req)) return page(T(`<h1>请在局域网里打开</h1><p>为了安全，管理员连接码只给同一局域网里直接访问的浏览器看。请用和服务器同一网络的电脑或手机打开 <b>http://&lt;服务器的局域网 IP&gt;:&lt;端口&gt;/setup</b>。</p>`,
     `<h1>Open this page on your local network</h1><p>For security, the admin access code is shown only to browsers that reach the server directly on the same local network. On a computer or phone on the server's network, open <b>http://&lt;server LAN IP&gt;:&lt;port&gt;/setup</b>.</p>`));
   let code;
@@ -866,7 +869,7 @@ function setupPage(req, res, origin) {
       `<p class="note"><b>Note:</b> you opened this page via localhost, which your phone can't reach. Open it with the server's LAN IP instead and scan again, e.g. http://192.168.1.10:${port}/setup.</p>`) : "") +
     `<div class="qr">${qrSvg(link)}</div>` +
     `<p>${T("电脑上：装好 App 后在首屏粘贴这个链接：", "On a computer: install the app, then paste this link on its first screen:")}<br><a href="${esc(link)}">${esc(link)}</a></p>` +
-    `<p>${T("或者手动填写：服务器", "Or enter it manually: server")} <code style="font-size:15px">${esc(origin)}</code> ${T("连接码", "access code")} <code>${esc(code)}</code></p>` +
+    `<p>${T("或者在 App 里手动填写：", "Or enter these in the app manually:")}<br>${T("服务器地址", "Server address")} <code style="font-size:15px">${esc(origin)}</code><br>${T("连接码", "Access code")} <code>${esc(code)}</code></p>` +
     `<p class="note">${T("第一台设备连上后这一页就关闭。之后在 App 的「设备管理」里给家人和其它设备生成邀请。", "This page closes once the first device connects. After that, create invites for family and other devices under Devices in the app.")}</p>`);
 }
 
@@ -1037,16 +1040,29 @@ if (envOf("PARENT_PID")) {
   setInterval(() => { try { process.kill(parent, 0); } catch { killJobs(); process.exit(0); } }, 2000).unref();
 }
 
+/** 这台服务器对外的地址，给人看的（日志里用）。设了 HAZEL_PUBLIC_URL 就是它；否则列出本机的局域网地址。
+ *  在 Docker 里看到的是容器内部的 IP 和端口，不能用：只知道宿主机映射的端口（compose 传进来的 HAZEL_HOST_PORT），IP 留给用户填 */
+function serverUrls() {
+  const pub = envOf("PUBLIC_URL");
+  if (pub) return [pub.replace(/\/+$/, "")];
+  const port = envOf("HOST_PORT") || PORT;
+  if (fs.existsSync("/.dockerenv")) return [`http://<这台机器的局域网 IP / this machine's LAN IP>:${port}`];
+  // 虚拟网卡（Docker 网桥、虚拟机、VPN）的地址别的设备连不上，不列
+  const ips = Object.entries(os.networkInterfaces()).filter(([name]) => !/^(docker|br-|veth|virbr|vmnet|vbox|tun|tap|tailscale|wg|utun|zt)/i.test(name))
+    .flatMap(([, list]) => list || []).filter((a) => a.family === "IPv4" && !a.internal).map((a) => a.address);
+  return ips.length ? ips.map((ip) => `http://${ip}:${port}`) : [`http://127.0.0.1:${port}`];
+}
+
 // 第一次启动、还没有任何设备：自动建第一个管理员设备，连接码打印到日志，同时在 /setup 页面给出二维码（见 setupPage）
 if (CODES_FILE && listDevices(CODES_FILE).filter((d) => !d.revoked).length === 0) {
   const { code } = addDevice(CODES_FILE, "管理员", { admin: true });
   if (SETUP_FILE) fs.writeFileSync(SETUP_FILE, idOf(code), { mode: 0o600 });
   const bar = "═".repeat(52);
   const pub = envOf("PUBLIC_URL") || "";
-  console.log(`\n${bar}\n  还没有设备，已创建第一个管理员设备。\n\n      连接码：${formatCode(code)}\n\n  最方便：在局域网里用浏览器打开  http://<这台机器的 IP>:<端口>/setup\n  用手机扫页面上的二维码。` +
+  console.log(`\n${bar}\n  还没有设备，已创建第一个管理员设备。\n\n      连接码：${formatCode(code)}\n\n  最方便：在局域网里用浏览器打开  ${serverUrls()[0]}/setup\n  用手机扫页面上的二维码。` +
     (pub ? `\n  或者在 App 首屏粘贴：${joinLink(pub, code)}` : "") +
     `\n  忘了这个码：docker exec hazel node codes.mjs show 管理员\n` +
-    `\n  No devices yet, so the first admin device was created. Access code: ${formatCode(code)}\n  Easiest: on your local network open  http://<this machine's IP>:<port>/setup  and scan the QR code with your phone.` +
+    `\n  No devices yet, so the first admin device was created. Access code: ${formatCode(code)}\n  Easiest: on your local network open  ${serverUrls()[0]}/setup  and scan the QR code with your phone.` +
     (pub ? `\n  Or paste this on the app's first screen: ${joinLink(pub, code)}` : "") +
     `\n  Forgot the code: docker exec hazel node codes.mjs show 管理员\n${bar}\n`);
 }
@@ -1056,4 +1072,8 @@ setInterval(() => scan().catch(console.error), 5 * 60 * 1000).unref(); // 网络
 evictSoon();
 prewarm().catch(console.error);
 if (PREGEN) pregenLoop().catch(console.error);
-server.listen(PORT, "0.0.0.0", () => console.log(`[http] 监听 0.0.0.0:${PORT}，客户端接入地址填 http://<本机IP>:${PORT}`));
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`[http] 监听 0.0.0.0:${PORT}`);
+  console.log(`[http] 服务器地址（在 App 里填这个 / enter this in the app）：${serverUrls().join("  或  ")}`);
+  if (!envOf("PUBLIC_URL")) console.log("[http] 不确定的话用浏览器打开上面的地址，页面上会显示确切的服务器地址 / open it in a browser to see the exact address");
+});
