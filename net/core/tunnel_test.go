@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"sync/atomic"
 	"testing"
@@ -245,5 +246,58 @@ func BenchmarkThroughput(b *testing.B) {
 		if m != n {
 			b.Fatalf("只收到 %d", m)
 		}
+	}
+}
+
+func TestDialRaceSkipsDeadCandidates(t *testing.T) {
+	r := newRig(t, nil)
+	ctx := context.Background()
+	ep, err := NewEndpoint(ctx, "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ep.Close()
+	good := r.addr.(*net.UDPAddr).AddrPort()
+	dead := netip.MustParseAddrPort("127.0.0.1:9") // 没人听
+	res, err := ep.DialRace(ctx, []netip.AddrPort{dead, good}, r.devID, r.srvID.Fingerprint(), 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Client.Close()
+	if res.Winner != good {
+		t.Fatalf("胜出的应是可达的候选，得到 %v", res.Winner)
+	}
+	ts := httptest.NewServer(res.Client.Handler(""))
+	defer ts.Close()
+	req, _ := http.NewRequest("GET", ts.URL+"/file", nil)
+	req.Header.Set("Range", "bytes=0-99")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil || resp.StatusCode != 206 {
+		t.Fatalf("竞速返回后连接必须仍可用: %v", err)
+	}
+	resp.Body.Close()
+	t.Logf("竞速用时 %d ms", res.Elapsed.Milliseconds())
+}
+
+func TestStunAndPunchShareThePort(t *testing.T) {
+	ctx := context.Background()
+	a, _ := NewEndpoint(ctx, "127.0.0.1:0")
+	b, _ := NewEndpoint(ctx, "127.0.0.1:0")
+	defer a.Close()
+	defer b.Close()
+	bAddr := netip.MustParseAddrPort(fmt.Sprintf("127.0.0.1:%d", b.LocalPort()))
+	go a.Punch(ctx, []netip.AddrPort{bAddr}, time.Second)
+	select {
+	case got := <-b.Seen():
+		if int(got.Port()) != a.LocalPort() {
+			t.Fatalf("观察到的端口 %d != %d", got.Port(), a.LocalPort())
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("没收到打洞包")
+	}
+	select { // b 回了应答，a 也应观察到 b
+	case <-a.Seen():
+	case <-time.After(2 * time.Second):
+		t.Fatal("没收到打洞应答")
 	}
 }

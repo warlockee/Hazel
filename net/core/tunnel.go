@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -128,6 +129,9 @@ type Client struct {
 func Dial(ctx context.Context, tr *quic.Transport, addr net.Addr, tlsConf *tls.Config) (*Client, error) {
 	conn, err := tr.Dial(ctx, addr, tlsConf, quicConf())
 	if err != nil {
+		if strings.Contains(err.Error(), ErrWrongServer.Error()) {
+			return nil, ErrWrongServer
+		}
 		return nil, err
 	}
 	c := &Client{conn: conn}

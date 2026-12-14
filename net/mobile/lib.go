@@ -15,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quic-go/quic-go"
 	"hazel.direct/net/core"
 )
 
@@ -28,8 +27,7 @@ var (
 
 type session struct {
 	c   *core.Client
-	tr  *quic.Transport
-	pc  net.PacketConn
+	ep  *core.Endpoint
 	srv *http.Server
 }
 
@@ -65,24 +63,22 @@ func HazelConnect(dir, addr, serverFP, token *C.char, timeoutMs C.int, port *C.i
 	if err != nil {
 		return fail(err)
 	}
-	pc, err := net.ListenUDP("udp", nil)
+	ep, err := core.NewEndpoint(context.Background(), ":0")
 	if err != nil {
 		return fail(err)
 	}
-	tr := &quic.Transport{Conn: pc}
+	tr := ep.Tr
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutMs)*time.Millisecond)
 	defer cancel()
 	c, err := core.Dial(ctx, tr, ua, id.ClientTLS(C.GoString(serverFP)))
 	if err != nil {
-		tr.Close()
-		pc.Close()
+		ep.Close()
 		return fail(err)
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		c.Close()
-		tr.Close()
-		pc.Close()
+		ep.Close()
 		return fail(err)
 	}
 	srv := &http.Server{Handler: c.Handler(C.GoString(token))}
@@ -92,7 +88,7 @@ func HazelConnect(dir, addr, serverFP, token *C.char, timeoutMs C.int, port *C.i
 	defer mu.Unlock()
 	h := next
 	next++
-	conns[h] = &session{c: c, tr: tr, pc: pc, srv: srv}
+	conns[h] = &session{c: c, ep: ep, srv: srv}
 	return h
 }
 
@@ -123,8 +119,7 @@ func HazelClose(h C.int) {
 	if s != nil {
 		s.srv.Close()
 		s.c.Close()
-		s.tr.Close()
-		s.pc.Close()
+		s.ep.Close()
 	}
 }
 
