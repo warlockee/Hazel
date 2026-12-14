@@ -49,3 +49,7 @@ app.*.map.json
 
 # 自己编的播放内核（scripts/libmpv/android/build.sh），校验和在 android/app/libmpv.sha256
 /android/app/src/main/jniLibs/
+
+# 自己编的播放内核：构建时下载到包目录里，不进仓库
+/third_party/*/*/.cache/
+/third_party/*/*/Frameworks/
