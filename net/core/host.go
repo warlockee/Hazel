@@ -143,7 +143,7 @@ func (h *Host) Run(ctx context.Context) error {
 					ep.Spray(ctx, ip, sprayProbes, sprayTime)
 				}
 			}()
-		case nat.Kind == NATHard && o.NAT != NATHard && nat.Addr.IsValid():
+		case nat.Kind == NATHard && o.NAT != NATHard && o.NAT != NATBlocked && nat.Addr.IsValid():
 			// 我是 hard 型：开一批端口朝设备打洞，等设备的批量探测碰上其中一个，然后就在那个端口上接它的连接
 			how = "开一批端口等设备探测（本机会换端口）"
 			mine.Hard = []netip.Addr{nat.Addr.Addr()}
@@ -164,7 +164,7 @@ func (h *Host) Run(ctx context.Context) error {
 			// 设备那边 UDP 不通：两边同时发起 TCP 连接
 			how += " + TCP 打洞"
 			go func() {
-				if err := servePunchedTCP(ctx, o.bport, o.Obs, tlsConf, h.Upstream); err != nil {
+				if err := servePunchedTCP(ctx, o.bport, o.Obs, tlsConf, h.Upstream, nat.Kind == NATHard); err != nil {
 					h.logf("TCP 打洞：没有连上（%v）", errShort(err))
 				}
 			}()

@@ -6,6 +6,7 @@
 #     家里：easy | hard | easy2（两层路由）| hard2 | open（服务器直接在公网）
 #     设备：easy | hard | noudp（封 UDP）| noudp-hard | open
 #   lab.sh matrix          跑完整的组合表
+#   V6=1 lab.sh hard hard  两边再各有一段 IPv6（只支持单层路由的组合）；V=1 打印每次的详细结果
 #   lab.sh down            清理
 #
 # 需要 BIN 目录里有 hazel-nettest 和 hazel-broker（linux/amd64，静态链接）。
@@ -25,19 +26,27 @@ image() {
   d image inspect $IMG >/dev/null 2>&1 && return
   printf 'FROM alpine:3\nRUN apk add --no-cache iptables ip6tables iproute2 curl\n' | d build -q -t $IMG - >/dev/null 2>&1
 }
-net() { d network create -d macvlan --internal --subnet "$2" $P-$1 >/dev/null; }
+# V6=1 时每个网络再给一段 IPv6（2001:db8:N::/64），路由器对 IPv6 只做防火墙（外面来的未请求连接不放行）、不做地址转换
+net() {
+  local v6=(); [ "${V6:-}" = 1 ] && v6=(--ipv6 --subnet "2001:db8:$3::/64")
+  d network create -d macvlan --internal --subnet "$2" "${v6[@]}" $P-$1 >/dev/null
+}
+# ip6 网络号 主机号 → --ip6 参数（V6=1 时）
+ip6() { [ "${V6:-}" = 1 ] && echo "--ip6 2001:db8:$1::a$2"; }
 # run 名字 网络 IP [docker 参数...] -- 命令
 run() {
   local name=$1 net=$2 ip=$3; shift 3
   local extra=()
   while [ "$1" != "--" ]; do extra+=("$1"); shift; done; shift
-  d run -d --name $P-$name --network $P-$net --ip $ip --cap-add NET_ADMIN -v "$BIN":/bin/hz:ro "${extra[@]}" $IMG sh -c "$*" >/dev/null
+  d run -d --name $P-$name --network $P-$net --ip $ip --cap-add NET_ADMIN --sysctl net.ipv6.conf.all.disable_ipv6=0 -v "$BIN":/bin/hz:ro "${extra[@]}" $IMG sh -c "$*" >/dev/null
 }
 # router 名字 外侧网络 外侧IP 内侧网络 内侧IP 模式 [外侧的下一跳]
 router() {
   local name=$1 wnet=$2 wip=$3 lnet=$4 lip=$5 mode=$6 gw=${7:-}
-  d run -d --name $P-$name --network $P-$wnet --ip $wip --cap-add NET_ADMIN --sysctl net.ipv4.ip_forward=1 $IMG sleep infinity >/dev/null
-  d network connect --ip $lip $P-$lnet $P-$name
+  local w6="" l6=""
+  if [ "${V6:-}" = 1 ]; then w6="--ip6 2001:db8:${R6W}::a${wip##*.}"; l6="--ip6 2001:db8:${R6L}::a${lip##*.}"; fi
+  d run -d --name $P-$name --network $P-$wnet --ip $wip $w6 --cap-add NET_ADMIN --sysctl net.ipv4.ip_forward=1 --sysctl net.ipv6.conf.all.disable_ipv6=0 --sysctl net.ipv6.conf.all.forwarding=1 $IMG sleep infinity >/dev/null
+  d network connect --ip $lip $l6 $P-$lnet $P-$name
   local rnd=""; case $mode in hard*|noudp-hard) rnd="--random-fully";; esac
   d exec $P-$name sh -c "
     W=\$(ip -o -4 addr | grep ' $wip/' | awk '{print \$2}')
@@ -49,6 +58,12 @@ router() {
     iptables -A FORWARD ! -i \$W -j ACCEPT
     case $mode in noudp*) iptables -I FORWARD -p udp -j DROP;; esac
     [ -n '$gw' ] && ip route replace default via $gw
+    if [ '${V6:-}' = 1 ]; then
+      ip6tables -P FORWARD DROP
+      ip6tables -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+      ip6tables -A FORWARD ! -i \$W -j ACCEPT
+      case $mode in noudp*) ip6tables -I FORWARD -p udp -j DROP;; esac
+    fi
     true"
 }
 via() { d exec $P-$1 ip route replace default via $2; }
@@ -56,7 +71,7 @@ via() { d exec $P-$1 ip route replace default via $2; }
 up() {
   local H=$1 D=$2
   down; image
-  net wan 198.18.0.0/24; net lanh 10.99.1.0/24; net lanh0 10.99.3.0/24; net land 10.99.2.0/24
+  net wan 198.18.0.0/24 0; net lanh 10.99.1.0/24 1; net lanh0 10.99.3.0/24 3; net land 10.99.2.0/24 2
   run broker wan 198.18.0.10 -- "/bin/hz/hazel-broker --dir /tmp/b --listen :443"
   run stun1 wan 198.18.0.11 -- "/bin/hz/hazel-nettest stun --dir /tmp/i"
   run stun2 wan 198.18.0.12 -- "/bin/hz/hazel-nettest stun --dir /tmp/i"
@@ -66,8 +81,8 @@ up() {
   case $H in
     open) run server wan 198.18.0.20 -- "$srv" ;;
     easy|hard)
-      router rh wan 198.18.0.2 lanh 10.99.1.2 $H
-      run server lanh 10.99.1.10 -- "ip route replace default via 10.99.1.2; $srv" ;;
+      R6W=0 R6L=1 router rh wan 198.18.0.2 lanh 10.99.1.2 $H
+      run server lanh 10.99.1.10 $(ip6 1 10) -- "ip route replace default via 10.99.1.2; ${V6:+ip -6 route replace default via 2001:db8:1::a2;} $srv" ;;
     easy2|hard2) # 两层：外层永远是 easy（运营商设备），内层按模式
       router rh0 wan 198.18.0.2 lanh0 10.99.3.2 easy
       router rh lanh0 10.99.3.3 lanh 10.99.1.2 ${H%2} 10.99.3.2
@@ -75,9 +90,13 @@ up() {
   esac
   case $D in
     open) run device wan 198.18.0.30 -- "sleep infinity" ;;
-    *) router rd wan 198.18.0.3 land 10.99.2.2 $D
-       run device land 10.99.2.10 -- "ip route replace default via 10.99.2.2; sleep infinity" ;;
+    *) R6W=0 R6L=2 router rd wan 198.18.0.3 land 10.99.2.2 $D
+       run device land 10.99.2.10 $(ip6 2 10) -- "ip route replace default via 10.99.2.2; ${V6:+ip -6 route replace default via 2001:db8:2::a2;} sleep infinity" ;;
   esac
+  if [ "${V6:-}" = 1 ]; then # 两个路由器互相知道对方后面的那段 IPv6
+    d exec $P-rh ip -6 route replace 2001:db8:2::/64 via 2001:db8:0::a3 2>/dev/null
+    d exec $P-rd ip -6 route replace 2001:db8:1::/64 via 2001:db8:0::a2 2>/dev/null
+  fi
   sleep 3
   SFP=$(d exec $P-server /bin/hz/hazel-nettest id --dir /tmp/s)
 }

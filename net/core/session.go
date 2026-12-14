@@ -82,7 +82,7 @@ func (t *Tunnel) brokerConn(ctx context.Context) (*tls.Conn, error) {
 // TunnelStatus 给界面和诊断用。
 type TunnelStatus struct {
 	Connected bool   `json:"connected"`
-	Via       string `json:"via,omitempty"`  // direct | punch | spray | tcp | tcp-punch
+	Via       string `json:"via,omitempty"`  // direct | punch | spray | tcp | tcp-punch | tcp-spray
 	Path      string `json:"path,omitempty"` // lan | wan
 	ConnectMs int64  `json:"connect_ms,omitempty"`
 	StunMs    int64  `json:"stun_ms,omitempty"`
@@ -166,7 +166,7 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 			return t.h, nil
 		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 14*time.Second)
 	defer cancel()
 	st := TunnelStatus{Connects: t.stat.Connects}
 	fail := func(err error) (http.Handler, error) {
@@ -227,6 +227,9 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 			}
 			stunMs = time.Since(t0).Milliseconds()
 		}
+		if t.ForceTCP { // 测试：装作这边 UDP 不通
+			nat.Kind, mine.NAT, mine.Hard = NATBlocked, NATBlocked, nil
+		}
 		b := <-bch
 		if b.err != nil {
 			lch <- look{err: b.err, nat: nat, stunMs: stunMs}
@@ -279,12 +282,12 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 				racing++
 				go func() {
 					t0 := time.Now()
-					c, err := dialPunchedTCP(ctx, l.srv.bport, l.srv.Obs, t.ID.ClientTLS(t.ServerFP))
+					c, via, err := dialPunchedTCP(ctx, l.srv.bport, l.srv.Obs, t.ID.ClientTLS(t.ServerFP), l.srv.NAT == NATHard)
 					if err != nil {
 						results <- rr{nil, err}
 						return
 					}
-					results <- rr{&DialResult{Client: c, Winner: l.srv.Obs, Via: "tcp-punch", Elapsed: time.Since(t0)}, nil}
+					results <- rr{&DialResult{Client: c, Winner: l.srv.Obs, Via: via, Elapsed: time.Since(t0)}, nil}
 				}()
 			}
 			switch {

@@ -113,6 +113,7 @@ class Tunnel {
     final how = switch ('${s['via']}') {
       'tcp' => zh ? 'TCP 退路' : 'TCP fallback',
       'tcp-punch' => zh ? 'TCP 打洞' : 'TCP hole punch',
+      'tcp-spray' => zh ? 'TCP 批量探测打洞' : 'TCP port-scan hole punch',
       'spray' => zh ? '批量探测打洞' : 'port-scan hole punch',
       'punch' => zh ? '打洞' : 'hole punch',
       _ => zh ? '直达' : 'direct',

@@ -124,14 +124,14 @@ func (e *Endpoint) Reflexive(ctx context.Context, server net.Addr) (netip.AddrPo
 		delete(e.stun, string(req[8:20]))
 		e.mu.Unlock()
 	}()
-	for try := 0; try < 4; try++ {
+	for try := 0; try < 6; try++ {
 		if _, err := e.Tr.WriteTo(req, server); err != nil {
 			return netip.AddrPort{}, err
 		}
 		select {
 		case ap := <-ch:
 			return ap, nil
-		case <-time.After(500 * time.Millisecond):
+		case <-time.After(200 * time.Millisecond):
 		case <-ctx.Done():
 			return netip.AddrPort{}, ctx.Err()
 		}

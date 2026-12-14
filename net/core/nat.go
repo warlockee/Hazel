@@ -31,7 +31,7 @@ type NATInfo struct {
 
 // Classify 用同一个端口同时问几台探测服务器（至少两台、IP 不同才分得出 easy / hard）。
 func (e *Endpoint) Classify(ctx context.Context, servers []string) NATInfo {
-	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	ctx, cancel := context.WithTimeout(ctx, 1000*time.Millisecond)
 	defer cancel()
 	got := make([]netip.AddrPort, len(servers))
 	var wg sync.WaitGroup
