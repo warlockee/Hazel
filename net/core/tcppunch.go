@@ -28,7 +28,7 @@ func punchTCP(ctx context.Context, localPort int, peer netip.AddrPort, d time.Du
 	defer cancel()
 	var last error = errors.New("超时")
 	for ctx.Err() == nil {
-		dl := net.Dialer{Timeout: 1500 * time.Millisecond, LocalAddr: &net.TCPAddr{Port: localPort}, Control: reuseControl, KeepAlive: 15 * time.Second}
+		dl := net.Dialer{Timeout: 1500 * time.Millisecond, LocalAddr: &net.TCPAddr{Port: localPort}, Control: reuseControl, KeepAlive: tcpKeepAlive}
 		c, err := dl.DialContext(ctx, "tcp4", peer.String())
 		if err == nil {
 			return c, nil
@@ -58,7 +58,7 @@ func tcpOpenMany(ctx context.Context, n int, peer netip.AddrPort, d time.Duratio
 	won := make(chan bool, n)
 	for i := 0; i < n; i++ {
 		go func() {
-			dl := net.Dialer{Control: reuseControl, KeepAlive: 15 * time.Second}
+			dl := net.Dialer{Control: reuseControl, KeepAlive: tcpKeepAlive}
 			c, err := dl.DialContext(ctx, "tcp4", peer.String())
 			if err != nil {
 				won <- false
@@ -93,7 +93,7 @@ func tcpSpray(ctx context.Context, localPort int, ip netip.Addr, n int, d time.D
 		port := uint16(1024 + perm[i])
 		sent++
 		go func() {
-			dl := net.Dialer{Timeout: per + time.Second, LocalAddr: &net.TCPAddr{Port: localPort}, Control: reuseControl, KeepAlive: 15 * time.Second}
+			dl := net.Dialer{Timeout: per + time.Second, LocalAddr: &net.TCPAddr{Port: localPort}, Control: reuseControl, KeepAlive: tcpKeepAlive}
 			c, err := dl.DialContext(ctx, "tcp4", netip.AddrPortFrom(ip, port).String())
 			if err != nil {
 				won <- false

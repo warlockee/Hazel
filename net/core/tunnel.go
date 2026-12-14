@@ -19,9 +19,11 @@ import (
 // quicConf：窗口按高码率视频放大（默认窗口在高延迟链路上会限速）。
 func quicConf() *quic.Config {
 	return &quic.Config{
-		HandshakeIdleTimeout:           8 * time.Second,
-		MaxIdleTimeout:                 10 * time.Second, // 路径断了（换网络、对端消失）10 秒内发现
-		KeepAlivePeriod:                3 * time.Second,
+		HandshakeIdleTimeout: 8 * time.Second,
+		// 不用 QUIC 自带的保活：每隔几秒一个包，手机在后台也停不下来。保活和“路径还通不通”由设备一侧
+		// 按使用情况自己探（见 session.go 的 watch）：用着的时候探得勤，安静下来就疏，久了干脆断开。
+		// 服务器一侧从不主动发包。
+		MaxIdleTimeout:                 60 * time.Second,
 		InitialStreamReceiveWindow:     2 << 20,
 		MaxStreamReceiveWindow:         16 << 20,
 		InitialConnectionReceiveWindow: 4 << 20,
@@ -155,6 +157,9 @@ func (c *closeNotify) Close() error {
 
 const alpnTCP = "hazel-tcp/1"
 
+// tcpKeepAlive：系统层的 TCP 保活放得很疏（只为最终发现死连接）；平时靠设备一侧自己探。
+const tcpKeepAlive = 2 * time.Minute
+
 // Serve 在 tr 上接受远程连接，把每个请求转给本机的 upstream（现有的 Hazel 服务）。
 func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstream *url.URL) error {
 	return serve(ctx, tr, tlsConf, upstream, false)
@@ -285,7 +290,7 @@ func DialTCP(ctx context.Context, addr netip.AddrPort, tlsConf *tls.Config) (*Cl
 	conf := tlsConf.Clone()
 	conf.NextProtos = []string{alpnTCP}
 	dial := func(ctx context.Context) (net.Conn, error) {
-		d := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 15 * time.Second}, Config: conf}
+		d := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 5 * time.Second, KeepAlive: tcpKeepAlive}, Config: conf}
 		c, err := d.DialContext(ctx, "tcp", addr.String())
 		if err != nil && strings.Contains(err.Error(), ErrWrongServer.Error()) {
 			return nil, ErrWrongServer

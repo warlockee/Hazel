@@ -79,7 +79,7 @@ func (h *Host) Run(ctx context.Context) error {
 	StillAllowed = h.Allow
 	tcpPort := 0
 	if h.TCP != "" {
-		ln, err := net.Listen("tcp", h.TCP)
+		ln, err := (&net.ListenConfig{KeepAlive: tcpKeepAlive}).Listen(ctx, "tcp", h.TCP)
 		if err != nil {
 			return err
 		}

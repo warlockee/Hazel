@@ -41,8 +41,11 @@ type Tunnel struct {
 	attCancel context.CancelFunc
 	failAt    time.Time    // 上次直连失败的时间
 	active    atomic.Int32 // 正在处理的请求数
-	lastUse   atomic.Int64 // 最近一个请求结束的时间
-	fails     int          // 连续失败次数
+	lastAct   atomic.Int64 // 最近一次活动（请求开始 / 结束、有数据过来）
+	lastOK    atomic.Int64 // 最近一次确认路径是通的
+	pingNow   chan struct{}
+	keep      *keepTiming // 测试用：覆盖节奏
+	fails     int         // 连续失败次数
 	closed    bool
 	route     string // 建连时本机的出口地址
 	routeAt   time.Time
@@ -132,6 +135,7 @@ func (t *Tunnel) Start() (int, error) {
 		return 0, err
 	}
 	t.ln = ln
+	t.pingNow = make(chan struct{}, 1)
 	port := ln.Addr().(*net.TCPAddr).Port
 	go t.serveLoop(ln, port)
 	t.Warm()
@@ -397,35 +401,98 @@ func fallbackTransport() *http.Transport {
 	}
 }
 
-// idleClose：这么久没有请求就断开直连（下一个请求会重连，凭记下的地址很快）。
-const idleClose = 50 * time.Second
+// 保活和探活的节奏。QUIC 自带的保活关掉了（见 quicConf），由这里按使用情况来：
+//   - 最近有流量：隔 pingBusy 探一次（有数据在流就不用探），路径断了几秒内发现；
+//   - 安静下来：隔 pingQuiet 探一次，只为不让连接和路由器上的映射过期；
+//   - 没有请求超过 idleClose，或者安静超过 quietMax（比如暂停着放在后台）：断开，
+//     手机不必再为它醒着。下一个请求会重连，凭记下的地址很快。
+type keepTiming struct {
+	tick, pingBusy, pingQuiet, busyWindow, idleClose, quietMax, pingWait time.Duration
+}
 
-// idleWatch：连接闲着就断开。QUIC 连接要靠每几秒一个保活包维持；App 在后台、暂停着的时候
-// 没必要让手机一直为它醒着。
-func (t *Tunnel) idleWatch(c *Client) {
-	idleClose := idleClose
-	if t.IdleClose > 0 {
-		idleClose = t.IdleClose
+var defaultTiming = keepTiming{
+	tick: time.Second, pingBusy: 5 * time.Second, pingQuiet: 25 * time.Second, busyWindow: 30 * time.Second,
+	idleClose: 50 * time.Second, quietMax: 5 * time.Minute, pingWait: 4 * time.Second,
+}
+
+func (t *Tunnel) timing() keepTiming {
+	k := defaultTiming
+	if t.keep != nil {
+		k = *t.keep
 	}
-	tk := time.NewTicker(idleClose / 5)
+	if t.IdleClose > 0 {
+		k.idleClose = t.IdleClose
+		k.tick = min(k.tick, t.IdleClose/5)
+	}
+	return k
+}
+
+func (t *Tunnel) touch(ok bool) {
+	now := time.Now().UnixNano()
+	t.lastAct.Store(now)
+	if ok {
+		t.lastOK.Store(now)
+	}
+}
+
+// watch 守着一条已连上的直连，见 keepTiming。
+func (t *Tunnel) watch(c *Client) {
+	k := t.timing()
+	tk := time.NewTicker(k.tick)
 	defer tk.Stop()
+	drop := func() {
+		t.mu.Lock()
+		if t.cur == c {
+			t.dropLocked()
+		}
+		t.mu.Unlock()
+	}
 	for {
 		select {
 		case <-c.Done():
 			return
 		case <-tk.C:
+		case <-t.pingNow:
 		}
-		if t.active.Load() > 0 || time.Since(time.Unix(0, t.lastUse.Load())) < idleClose {
+		now := time.Now()
+		quiet := now.Sub(time.Unix(0, t.lastAct.Load()))
+		if (t.active.Load() == 0 && quiet >= k.idleClose) || quiet >= k.quietMax {
+			drop()
+			return
+		}
+		every := k.pingQuiet
+		if quiet < k.busyWindow {
+			every = k.pingBusy
+		}
+		if now.Sub(time.Unix(0, t.lastOK.Load())) < every {
 			continue
 		}
-		t.mu.Lock()
-		if t.cur == c && t.active.Load() == 0 {
-			t.dropLocked()
+		ctx, cancel := context.WithTimeout(context.Background(), k.pingWait)
+		err := c.Probe(ctx)
+		cancel()
+		if err != nil { // 路径断了：丢掉这条连接，挂在上面的请求随之结束，下一个请求重连
+			drop()
+			return
 		}
-		t.mu.Unlock()
-		return
+		t.lastOK.Store(time.Now().UnixNano())
 	}
 }
+
+// actWriter 记下“有数据从服务器过来”：既算活动，也证明路径是通的。
+type actWriter struct {
+	http.ResponseWriter
+	t *Tunnel
+}
+
+func (w *actWriter) Write(b []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(b)
+	if n > 0 {
+		w.t.touch(true)
+	}
+	return n, err
+}
+func (w *actWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w *actWriter) Flush()                      { http.NewResponseController(w.ResponseWriter).Flush() }
 
 func (t *Tunnel) retryAfterLocked() time.Duration {
 	d := retryDirect
@@ -663,8 +730,8 @@ func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
 	}
 	t.ep, t.cur, t.stat, t.fbUsed = ep, c, st, false
 	t.route, t.routeAt = routeIP(), time.Now()
-	t.lastUse.Store(time.Now().UnixNano())
-	go t.idleWatch(c)
+	t.touch(true)
+	go t.watch(c)
 	t.h = c.HandlerOnError("", func() { // 这条连接出过错：丢掉，下一个请求重连
 		go func() {
 			t.mu.Lock()
@@ -679,10 +746,18 @@ func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
 
 func (t *Tunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	t.active.Add(1)
+	t.touch(false)
 	defer func() {
-		t.lastUse.Store(time.Now().UnixNano())
+		t.touch(false)
 		t.active.Add(-1)
 	}()
+	if time.Since(time.Unix(0, t.lastOK.Load())) > 8*time.Second {
+		select { // 有一阵没确认过路径了：让 watch 马上探一次，断了能尽快发现
+		case t.pingNow <- struct{}{}:
+		default:
+		}
+	}
+	w = &actWriter{w, t}
 	h, err := t.handler(r.Context())
 	if err != nil {
 		w.Header().Set("X-Hazel-Tunnel-Error", "1")
