@@ -64,6 +64,7 @@ type Offer struct {
 	TCP  []netip.AddrPort // TCP 退路能连的地址
 	Hard []netip.Addr     // “我是 hard 型，在这个 IP 后面开了一批端口，请朝它批量探测”
 	NAT  string           // 自己的网络类型（NATEasy 等），供对方决定打法，也用于诊断
+	Pair string           // 设备 → 服务器：配对证明（见 authz.go）
 	Obs  netip.AddrPort   // 只在收到的 Offer 里有：牵线服务看到的对方的 TCP 地址（TCP 打洞用），由牵线服务填写
 
 	bport int // 只在收到的 Offer 里有：本机连牵线服务用的本地端口
@@ -78,6 +79,9 @@ func (o Offer) encode() []string {
 	if o.NAT != "" {
 		out = append(out, "nat:"+o.NAT)
 	}
+	if o.Pair != "" {
+		out = append(out, "pair:"+o.Pair)
+	}
 	return out
 }
 
@@ -91,6 +95,9 @@ func parseOffer(s []string) Offer {
 		}
 		if v, ok := strings.CutPrefix(x, "nat:"); ok && len(v) < 16 {
 			o.NAT = v
+		}
+		if v, ok := strings.CutPrefix(x, "pair:"); ok && len(v) == 40 {
+			o.Pair = v
 		}
 		if v, ok := strings.CutPrefix(x, "obs:"); ok {
 			if a, err := netip.ParseAddrPort(v); err == nil {

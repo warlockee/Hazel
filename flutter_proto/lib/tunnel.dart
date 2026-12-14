@@ -10,11 +10,13 @@ import 'package:path_provider/path_provider.dart';
 
 const _broker = String.fromEnvironment('HAZEL_BROKER', defaultValue: 'broker.hazel.direct:443');
 const _brokerFp = String.fromEnvironment('HAZEL_BROKER_FP', defaultValue: 'jro5gamgmg23dkmuei57vhye5k2bzr656dhsmety32bo5vo2wxlq');
-const _stun = String.fromEnvironment('HAZEL_STUN', defaultValue: 'stun.cloudflare.com:3478');
+const _stun = String.fromEnvironment('HAZEL_STUN', defaultValue: 'stun.cloudflare.com:3478,stun.l.google.com:19302');
 
 typedef _TunnelC = Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _TunnelD = int Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _StrArgC = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _Str2IntC = Int32 Function(Pointer<Utf8>, Pointer<Utf8>);
+typedef _Str2IntD = int Function(Pointer<Utf8>, Pointer<Utf8>);
 typedef _StrC = Pointer<Utf8> Function();
 typedef _FreeC = Void Function(Pointer<Utf8>);
 typedef _FreeD = void Function(Pointer<Utf8>);
@@ -74,6 +76,15 @@ class Tunnel {
     return 'http://127.0.0.1:$port';
   }
 
+  /// 登录前调：把用户输入的连接码交给网络核心，用来向服务器证明这台设备有权配对（只保存证明，不保存码）。
+  /// 配对成功后服务器记住这台设备的密钥，以后不再需要码。
+  static void setCode(String server, String code) {
+    final lib = _lib;
+    if (lib == null || !valid(server)) return;
+    baseOf(server); // 确保入口已开
+    _withStrings([fpOf(server), code], (p) => lib.lookupFunction<_Str2IntC, _Str2IntD>('HazelSetCode')(p[0], p[1]));
+  }
+
   /// 这台设备的身份指纹（服务器那边按它授权）
   static String deviceFingerprint() {
     final lib = _lib;
@@ -119,9 +130,13 @@ class Tunnel {
       _ => zh ? '直达' : 'direct',
     };
     final where = lan ? (zh ? '局域网' : 'LAN') : (zh ? '远程' : 'remote');
+    final viaBroker = s['lookup_ms'] != null;
+    final detail = viaBroker
+        ? (zh ? '（探测 ${s['stun_ms'] ?? 0}，牵线 ${s['lookup_ms']}）' : ' (probe ${s['stun_ms'] ?? 0}, lookup ${s['lookup_ms']})')
+        : (zh ? '（用的是记住的地址）' : ' (remembered address)');
     return zh
-        ? '直连 · $where · $how · 建连 ${s['connect_ms']} 毫秒（探测 ${s['stun_ms']}，牵线 ${s['lookup_ms']}）· 第 ${s['connects']} 次'
-        : 'Direct · $where · $how · connected in ${s['connect_ms']} ms (probe ${s['stun_ms']}, lookup ${s['lookup_ms']}) · #${s['connects']}';
+        ? '直连 · $where · $how · 建连 ${s['connect_ms']} 毫秒$detail · 第 ${s['connects']} 次'
+        : 'Direct · $where · $how · connected in ${s['connect_ms']} ms$detail · #${s['connects']}';
   }
 
   /// 网络变了：丢掉现有连接，下一个请求重连

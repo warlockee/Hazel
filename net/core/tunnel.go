@@ -127,10 +127,13 @@ func ServeTCP(ctx context.Context, ln net.Listener, tlsConf *tls.Config, upstrea
 				raw.Close()
 				return
 			}
+			gone := make(chan struct{})
+			pc := &closeNotify{Conn: tc, gone: gone}
+			go watchRevoked(gone, tc.ConnectionState(), func() { pc.Close() })
 			select {
-			case sl.ch <- plainConn{tc}:
+			case sl.ch <- pc:
 			case <-sl.done:
-				tc.Close()
+				pc.Close()
 			}
 		}()
 	}
@@ -138,11 +141,47 @@ func ServeTCP(ctx context.Context, ln net.Listener, tlsConf *tls.Config, upstrea
 
 type plainConn struct{ net.Conn }
 
+// closeNotify 在连接关闭时通知（好让复查的协程退出）。
+type closeNotify struct {
+	net.Conn
+	gone chan struct{}
+	once sync.Once
+}
+
+func (c *closeNotify) Close() error {
+	c.once.Do(func() { close(c.gone) })
+	return c.Conn.Close()
+}
+
 const alpnTCP = "hazel-tcp/1"
 
 // Serve 在 tr 上接受远程连接，把每个请求转给本机的 upstream（现有的 Hazel 服务）。
 func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstream *url.URL) error {
 	return serve(ctx, tr, tlsConf, upstream, false)
+}
+
+// StillAllowed 非空时，已经连着的设备每隔几秒复查一次；不再被允许（连接码被吊销）就立刻断开。
+// 握手时的校验只管“能不能连进来”，这里管“连进来之后还能不能留着”。
+var StillAllowed func(deviceFP string) bool
+
+func watchRevoked(done <-chan struct{}, st tls.ConnectionState, kick func()) {
+	fp, err := PeerFingerprint(st)
+	if err != nil {
+		return
+	}
+	t := time.NewTicker(5 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-t.C:
+			if f := StillAllowed; f != nil && !f(fp) {
+				kick()
+				return
+			}
+		}
+	}
 }
 
 // ServeOnce 用在批量探测打通的那个端口上：只等一条连接（20 秒内不来就算了），连接结束就返回。
@@ -165,6 +204,7 @@ func serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstrea
 	defer srv.Close()
 
 	streams := func(conn *quic.Conn) {
+		go watchRevoked(conn.Context().Done(), conn.ConnectionState().TLS, func() { conn.CloseWithError(1, "revoked") })
 		for {
 			s, err := conn.AcceptStream(conn.Context())
 			if err != nil {

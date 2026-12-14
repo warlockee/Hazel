@@ -44,6 +44,8 @@ func main() {
 	tcpListen := fs.String("tcp", "", "serve: TCP 退路的监听地址，例如 :17681")
 	doMap := fs.Bool("map", false, "serve: 向路由器申请端口映射（NAT-PMP / UPnP）并定期续期")
 	forceTCP := fs.Bool("force-tcp", false, "tunnel: 不试 QUIC，只走 TCP 退路")
+	codesFile := fs.String("codes", "", "serve: 服务端的设备清单 codes.json；给了就按连接码配对授权（代替 --allow）")
+	code := fs.String("code", "", "tunnel: 设备连接码（第一次连、需要配对时给）")
 	once := fs.Bool("once", false, "proxy: 连上后打印耗时就退出")
 	fs.Parse(os.Args[2:])
 
@@ -58,6 +60,9 @@ func main() {
 		t := &core.Tunnel{ID: id, Broker: core.BrokerAddr{Addr: *brokerAddr, FP: *brokerFP}, ServerFP: *fp, Stun: *stun, ForceTCP: *forceTCP, Dir: *dir}
 		port, err := t.Start()
 		must(err)
+		if *code != "" {
+			t.SetCode(*code)
+		}
 		if *listen != "" { // 固定端口方便脚本用
 			ln, err := net.Listen("tcp", *listen)
 			must(err)
@@ -97,6 +102,10 @@ func main() {
 			ID: id, Broker: core.BrokerAddr{Addr: *brokerAddr, FP: *brokerFP}, Upstream: up,
 			Allow:  func(d string) bool { return allowed["any"] || allowed[d] },
 			Listen: *listen, TCP: *tcpListen, Stun: *stun, Map: *doMap, Logf: log.Printf,
+		}
+		if *codesFile != "" {
+			az := &core.Authz{CodesFile: *codesFile, StateDir: *dir, ServerFP: id.Fingerprint()}
+			h.Allow, h.Pair = az.Allowed, az.Pair
 		}
 		must(h.Run(ctx))
 

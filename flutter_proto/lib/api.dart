@@ -165,6 +165,7 @@ class Api {
   }
 
   Future<String> login(String code) async {
+    Tunnel.setCode(server, code);
     final d = await edge('POST', '/api/account/loginByPassword', body: {'username': '设备', 'password': code.trim()});
     return token = d['token'] as String;
   }

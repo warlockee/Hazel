@@ -25,6 +25,9 @@ type Tunnel struct {
 	Stun     string // host:port；空 = 不探测（只能连公网可达或同一局域网的服务器）
 	Dir      string // 非空：把上次得到的服务器地址记在这个目录里，下次先直接试（牵线服务连不上时也能用）
 	NoReport bool   // 不向牵线服务报告连接结果
+
+	pmu      sync.Mutex
+	proof    string // 配对证明；内存里一份，Dir 里一份
 	ForceTCP bool   // 测试用：不试 QUIC，只走 TCP 退路
 
 	mu   sync.Mutex
@@ -214,7 +217,7 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 		}()
 		var stunMs int64
 		var nat NATInfo
-		mine := Offer{UDP: LocalCandidates(ep.LocalPort())}
+		mine := Offer{UDP: LocalCandidates(ep.LocalPort()), Pair: t.pairProof()}
 		if t.Stun != "" {
 			nat = ep.Classify(ctx, strings.Split(t.Stun, ","))
 			mine.NAT = nat.Kind
@@ -226,6 +229,10 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 				mine.Hard = []netip.Addr{nat.Addr.Addr()}
 			}
 			stunMs = time.Since(t0).Milliseconds()
+		}
+		if ctx.Err() != nil { // 已经凭记下的地址连上了：不必再打扰服务器
+			lch <- look{err: ctx.Err(), nat: nat, stunMs: stunMs}
+			return
 		}
 		if t.ForceTCP { // 测试：装作这边 UDP 不通
 			nat.Kind, mine.NAT, mine.Hard = NATBlocked, NATBlocked, nil
@@ -494,4 +501,27 @@ func (t *Tunnel) report(st TunnelStatus) {
 		defer cancel()
 		Report(ctx, t.Broker, t.ID, stat)
 	}()
+}
+
+// SetCode 记下“我知道这个连接码”的证明（不保存连接码本身）。服务器不认识这台设备时靠它配对。
+func (t *Tunnel) SetCode(code string) {
+	p := PairProof(code, t.ServerFP, t.ID.Fingerprint())
+	t.pmu.Lock()
+	t.proof = p
+	t.pmu.Unlock()
+	if t.Dir != "" {
+		os.WriteFile(filepath.Join(t.Dir, "pair-"+t.ServerFP), []byte(p), 0o600)
+	}
+	t.Reset() // 之前被拒过的话，下一个请求带着证明重连
+}
+
+func (t *Tunnel) pairProof() string {
+	t.pmu.Lock()
+	defer t.pmu.Unlock()
+	if t.proof == "" && t.Dir != "" {
+		if b, err := os.ReadFile(filepath.Join(t.Dir, "pair-"+t.ServerFP)); err == nil && len(b) == 40 {
+			t.proof = string(b)
+		}
+	}
+	return t.proof
 }

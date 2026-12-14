@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -268,5 +269,81 @@ func TestConnectsWithoutBrokerUsingKnownAddrs(t *testing.T) {
 	// 没记过地址的设备：连不上，而且要报错而不是卡死
 	if code, _ := get(&core.Tunnel{ID: dev, Broker: ba, ServerFP: srv.Fingerprint(), Dir: t.TempDir()}); code == 200 {
 		t.Fatal("没有牵线、也没记过地址，不该连上")
+	}
+}
+
+// 配对授权：没有连接码的设备连不上、也问不到地址；有码的设备配对一次后凭密钥就能连；吊销连接码后立刻失效。
+func TestPairingWithAccessCode(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	mk := func() *core.Identity {
+		id, err := core.LoadOrCreate(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	bid, srv, dev, stranger := mk(), mk(), mk(), mk()
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") }))
+	defer up.Close()
+	upURL, _ := url.Parse(up.URL)
+	bln, _ := net.Listen("tcp", "127.0.0.1:0")
+	go broker.New().Serve(ctx, bln, bid)
+	ba := core.BrokerAddr{Addr: bln.Addr().String(), FP: bid.Fingerprint()}
+
+	sdir := t.TempDir()
+	codes := sdir + "/codes.json"
+	write := func(revoked bool) {
+		os.WriteFile(codes, []byte(fmt.Sprintf(`{"codes":[{"code":"ABCD2345WXYZ","name":"手机","revoked":%v}]}`, revoked)), 0o600)
+		os.Chtimes(codes, time.Now(), time.Now().Add(time.Duration(time.Now().UnixNano()%1000)*time.Second))
+	}
+	write(false)
+	az := &core.Authz{CodesFile: codes, StateDir: sdir, ServerFP: srv.Fingerprint()}
+	h := &core.Host{ID: srv, Broker: ba, Upstream: upURL, Allow: az.Allowed, Pair: az.Pair, Listen: "127.0.0.1:0", Logf: t.Logf}
+	go h.Run(ctx)
+	time.Sleep(300 * time.Millisecond)
+
+	try := func(id *core.Identity, dir, code string) int {
+		tun := &core.Tunnel{ID: id, Broker: ba, ServerFP: srv.Fingerprint(), Dir: dir, NoReport: true}
+		port, _ := tun.Start()
+		defer tun.Close()
+		if code != "" {
+			tun.SetCode(code)
+		}
+		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/x", port))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	ddir := t.TempDir()
+	if c := try(stranger, t.TempDir(), ""); c == 200 {
+		t.Fatal("没有连接码的设备不该连上")
+	}
+	if c := try(stranger, t.TempDir(), "AAAA-BBBB-CCCC"); c == 200 {
+		t.Fatal("连接码不对不该连上")
+	}
+	if c := try(dev, ddir, "abcd-2345-wxyz"); c != 200 { // 大小写、横线不敏感
+		t.Fatalf("带正确连接码应配对成功，得到 %d", c)
+	}
+	os.Remove(ddir + "/pair-" + srv.Fingerprint())
+	if c := try(dev, ddir, ""); c != 200 {
+		t.Fatalf("配对过的设备之后不带码也应能连，得到 %d", c)
+	}
+	// 留一条连着的通道，吊销后它应在几秒内被服务器断开
+	live := &core.Tunnel{ID: dev, Broker: ba, ServerFP: srv.Fingerprint(), Dir: ddir, NoReport: true}
+	lp, _ := live.Start()
+	defer live.Close()
+	if resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/x", lp)); err != nil || resp.StatusCode != 200 {
+		t.Fatal("连着的通道应可用")
+	}
+	write(true) // 管理员吊销
+	time.Sleep(8 * time.Second)
+	if st := live.Status(); st.Connected {
+		t.Fatalf("吊销后已有的连接应被断开 %+v", st)
+	}
+	if c := try(dev, ddir, ""); c == 200 {
+		t.Fatal("连接码吊销后不该再连上（记下的地址也不行）")
 	}
 }

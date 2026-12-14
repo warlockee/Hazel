@@ -17,10 +17,11 @@ type Host struct {
 	Broker   BrokerAddr
 	Upstream *url.URL // 本机的 Hazel 服务
 	Allow    func(deviceFP string) bool
-	Listen   string // UDP，例如 ":17681"
-	TCP      string // TCP 退路的监听地址；空 = 不开
-	Stun     string // 逗号分隔，至少两台才能判断网络类型
-	Map      bool   // 向路由器申请端口映射
+	Pair     func(deviceFP, proof string) (bool, string) // 可空：没授权的设备带着配对证明来时调用
+	Listen   string                                      // UDP，例如 ":17681"
+	TCP      string                                      // TCP 退路的监听地址；空 = 不开
+	Stun     string                                      // 逗号分隔，至少两台才能判断网络类型
+	Map      bool                                        // 向路由器申请端口映射
 	Logf     func(format string, a ...any)
 
 	mu             sync.Mutex
@@ -41,6 +42,7 @@ func (h *Host) Run(ctx context.Context) error {
 	}
 	defer ep.Close()
 	tlsConf := h.ID.ServerTLS(h.Allow)
+	StillAllowed = h.Allow
 	tcpPort := 0
 	if h.TCP != "" {
 		ln, err := net.Listen("tcp", h.TCP)
@@ -107,8 +109,14 @@ func (h *Host) Run(ctx context.Context) error {
 	sprays := make(chan struct{}, 2) // 同时最多帮两台设备做批量探测
 	AnnounceOffer(ctx, h.Broker, h.ID, func(device string, o Offer) (Offer, bool) {
 		if !h.Allow(device) {
-			h.logf("牵线：拒绝未授权设备")
-			return Offer{}, false
+			ok, why := false, "没有配对证明"
+			if h.Pair != nil && o.Pair != "" {
+				ok, why = h.Pair(device, o.Pair)
+			}
+			h.logf("牵线：未授权设备 %s… → %s", device[:6], why)
+			if !ok {
+				return Offer{}, false
+			}
 		}
 		h.mu.Lock()
 		nat, mapUDP, mapTCP := h.nat, h.mapUDP, h.mapTCP

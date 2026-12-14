@@ -81,6 +81,20 @@ func HazelTunnel(dir, broker, brokerFP, serverFP, stun *C.char) C.int {
 	return C.int(port)
 }
 
+// HazelSetCode 把用户输入的连接码交给通道（用来向服务器证明这台设备有权配对）。要先 HazelTunnel。成功返回 0。
+//
+//export HazelSetCode
+func HazelSetCode(serverFP, code *C.char) C.int {
+	mu.Lock()
+	e := tunnels[C.GoString(serverFP)]
+	mu.Unlock()
+	if e == nil {
+		return -1
+	}
+	e.t.SetCode(C.GoString(code))
+	return 0
+}
+
 // HazelStatus 返回这台服务器当前连接状态的 JSON（用 HazelFree 释放）；没开过入口返回 NULL。
 //
 //export HazelStatus

@@ -145,6 +145,9 @@ func serveH2(ctx context.Context, raw net.Conn, tc *tls.Conn, upstream *url.URL)
 	defer raw.Close()
 	stop := context.AfterFunc(ctx, func() { raw.Close() })
 	defer stop()
+	gone := make(chan struct{})
+	defer close(gone)
+	go watchRevoked(gone, tc.ConnectionState(), func() { raw.Close() })
 	h2Server().ServeConn(plainConn{tc}, &http2.ServeConnOpts{Context: ctx, Handler: upstreamProxy(upstream)})
 }
 
