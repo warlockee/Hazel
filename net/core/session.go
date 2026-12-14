@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/httputil"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,16 +28,23 @@ type Tunnel struct {
 	Dir      string // 非空：把上次得到的服务器地址记在这个目录里，下次先直接试（牵线服务连不上时也能用）
 	NoReport bool   // 不向牵线服务报告连接结果
 
+	kmu      sync.Mutex // 护着 known-*.json
 	pmu      sync.Mutex
 	proof    string // 配对证明；内存里一份，Dir 里一份
 	ForceTCP bool   // 测试用：不试 QUIC，只走 TCP 退路
 
-	mu   sync.Mutex
-	ep   *Endpoint
-	cur  *Client
-	h    http.Handler
-	stat TunnelStatus
-	ln   net.Listener
+	mu        sync.Mutex
+	att       *attempt // 正在进行的建连（同一时间只有一个）
+	attCancel context.CancelFunc
+	failAt    time.Time // 上次直连失败的时间
+	fb        http.Handler
+	fbURL     string
+	fbUsed    bool
+	ep        *Endpoint
+	cur       *Client
+	h         http.Handler
+	stat      TunnelStatus
+	ln        net.Listener
 
 	wmu    sync.Mutex
 	warm   *tls.Conn // 提前建好的牵线连接（握手是建连里最慢的一步）
@@ -94,6 +103,7 @@ type TunnelStatus struct {
 	NAT       string `json:"nat,omitempty"`      // 本机所在网络的类型
 	PeerNAT   string `json:"peer_nat,omitempty"` // 服务器所在网络的类型
 	Connects  int    `json:"connects"`           // 累计连上过几次
+	Fallback  bool   `json:"fallback,omitempty"` // 直连还没通，请求正经由服务器的网址转发
 	Err       string `json:"err,omitempty"`
 }
 
@@ -120,6 +130,7 @@ func (t *Tunnel) Status() TunnelStatus {
 		default:
 		}
 	}
+	s.Fallback = !s.Connected && t.fbUsed
 	return s
 }
 
@@ -135,6 +146,9 @@ func (t *Tunnel) Close() {
 		t.warm = nil
 	}
 	t.wmu.Unlock()
+	if t.attCancel != nil {
+		t.attCancel()
+	}
 	t.dropLocked()
 }
 
@@ -154,27 +168,157 @@ func (t *Tunnel) dropLocked() {
 func (t *Tunnel) Reset() {
 	t.mu.Lock()
 	t.dropLocked()
+	if t.attCancel != nil {
+		t.attCancel() // 旧网络上的建连不要了
+	}
+	t.failAt = time.Time{}
 	t.mu.Unlock()
 }
 
-// handler 返回可用的连接；没有就现连。持锁期间只有一个连接尝试在进行，其余请求排队等它的结果。
+type attempt struct {
+	done chan struct{}
+	h    http.Handler
+	err  error
+}
+
+const (
+	connectBudget = 14 * time.Second
+	fallbackWait  = 2500 * time.Millisecond // 有网址兜底时，请求最多等直连这么久
+	retryDirect   = 45 * time.Second        // 走兜底期间，隔这么久在后台再试一次直连
+)
+
+// handler 返回可用的连接；没有就在后台建连（同一时间只有一个建连，请求都等它的结果）。
+// 设了兜底网址时：请求最多等 fallbackWait，直连还没通就先经网址转发；建连在后台继续，通了之后的请求走直连。
 func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	if t.cur != nil {
 		select {
 		case <-t.cur.Done():
 			t.dropLocked()
 		default:
-			return t.h, nil
+			h := t.h
+			t.mu.Unlock()
+			return h, nil
 		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, 14*time.Second)
-	defer cancel()
-	st := TunnelStatus{Connects: t.stat.Connects}
+	fb := t.fallbackLocked()
+	a := t.att
+	if a == nil && (fb == nil || time.Since(t.failAt) > retryDirect) {
+		actx, cancel := context.WithTimeout(context.Background(), connectBudget)
+		a = &attempt{done: make(chan struct{})}
+		t.att, t.attCancel = a, cancel
+		go func() {
+			a.h, a.err = t.connect(actx)
+			t.mu.Lock()
+			if t.att == a {
+				t.att, t.attCancel = nil, nil
+			}
+			if a.err != nil {
+				t.failAt = time.Now()
+			}
+			t.mu.Unlock()
+			cancel()
+			close(a.done)
+		}()
+	}
+	t.mu.Unlock()
+	use := func() (http.Handler, error) {
+		t.mu.Lock()
+		t.fbUsed = true
+		t.mu.Unlock()
+		return fb, nil
+	}
+	if a == nil {
+		return use()
+	}
+	var limit <-chan time.Time
+	if fb != nil {
+		tm := time.NewTimer(fallbackWait)
+		defer tm.Stop()
+		limit = tm.C
+	}
+	select {
+	case <-a.done:
+		if a.err != nil && fb != nil {
+			return use()
+		}
+		return a.h, a.err
+	case <-limit:
+		return use()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// SetFallback 设置兜底网址（服务器的 http/https 地址；空 = 不要）：直连打不通时请求经它转发，
+// 这样接入直连不会让原来能用的连接变得不能用。会话令牌在请求里，走哪条路都一样有效。
+func (t *Tunnel) SetFallback(raw string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if raw == t.fbURL {
+		return nil
+	}
+	t.fb, t.fbURL, t.fbUsed = nil, "", false
+	if raw == "" {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return errors.New("兜底网址不正确")
+	}
+	rp := &httputil.ReverseProxy{
+		Rewrite: func(r *httputil.ProxyRequest) {
+			r.SetURL(u)
+			r.Out.Host = u.Host
+			// 告诉服务器“返回的播放地址请指回本机入口”，这样直连通了以后后续请求能换到直连上
+			r.Out.Header.Set("X-Hazel-Base", "http://"+r.In.Host)
+		},
+		Transport:     fallbackTransport(),
+		FlushInterval: -1,
+		BufferPool:    bigBufs,
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			if errors.Is(err, context.Canceled) {
+				return
+			}
+			w.Header().Set("X-Hazel-Tunnel-Error", "1")
+			http.Error(w, "hazel fallback: "+err.Error(), http.StatusBadGateway)
+		},
+	}
+	t.fb, t.fbURL = rp, raw
+	return nil
+}
+
+func fallbackTransport() *http.Transport {
+	return &http.Transport{
+		Proxy:               http.ProxyFromEnvironment,
+		ForceAttemptHTTP2:   true,
+		MaxIdleConnsPerHost: 16,
+		IdleConnTimeout:     60 * time.Second,
+		DisableCompression:  true,
+		DialContext:         (&net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		TLSHandshakeTimeout: 8 * time.Second,
+		ReadBufferSize:      256 << 10,
+	}
+}
+
+func (t *Tunnel) fallbackLocked() http.Handler {
+	if t.fb == nil {
+		return nil
+	}
+	return t.fb
+}
+
+// connect 建一条到服务器的连接（最多 connectBudget）。不持锁，结束时才把结果写进 t。
+func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
+	t.mu.Lock()
+	connects := t.stat.Connects
+	t.mu.Unlock()
+	st := TunnelStatus{Connects: connects}
 	fail := func(err error) (http.Handler, error) {
 		st.Err = err.Error()
+		t.mu.Lock()
 		t.stat = st
+		t.mu.Unlock()
 		t.report(st)
 		return nil, err
 	}
@@ -191,6 +335,7 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 	}
 	results := make(chan rr, 2)
 	racing := 0
+	t.pairProof() // 握手里要带配对证明：先从磁盘载入
 	if ku, kt := t.loadKnown(); len(ku)+len(kt) > 0 {
 		racing++
 		go func() {
@@ -343,9 +488,19 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 		st.Path = "lan"
 	}
 	st.Connects++
+	if r.Winner.IsValid() && (r.Via == "direct" || r.Via == "punch" || r.Via == "tcp") {
+		t.AddKnown(r.Winner)
+	}
 	t.report(st)
 	c := r.Client
-	t.ep, t.cur, t.stat = ep, c, st
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if ctx.Err() != nil { // 建连期间被 Reset（网络变了）：这条不要
+		c.Close()
+		ep.Close()
+		return nil, ctx.Err()
+	}
+	t.ep, t.cur, t.stat, t.fbUsed = ep, c, st, false
 	t.h = c.HandlerOnError("", func() { // 这条连接出过错：丢掉，下一个请求重连
 		go func() {
 			t.mu.Lock()
@@ -437,35 +592,73 @@ func (t *Tunnel) race(ctx context.Context, ep *Endpoint, udp, tcp []netip.AddrPo
 // ---------- 记住服务器的地址 ----------
 
 type knownAddrs struct {
-	UDP []string `json:"udp"`
-	TCP []string `json:"tcp"`
+	UDP  []string `json:"udp"`
+	TCP  []string `json:"tcp"`
+	Good []string `json:"good,omitempty"` // 连通过的地址和邀请里带来的地址：UDP、TCP 都试，不随牵线结果清掉
 }
+
+const maxGood = 6
 
 func (t *Tunnel) knownPath() string {
 	return filepath.Join(t.Dir, "known-"+t.ServerFP+".json")
 }
 
-func (t *Tunnel) loadKnown() (udp, tcp []netip.AddrPort) {
+func (t *Tunnel) readKnown() (k knownAddrs) {
 	if t.Dir == "" {
 		return
 	}
-	b, err := os.ReadFile(t.knownPath())
-	if err != nil {
+	if b, err := os.ReadFile(t.knownPath()); err == nil {
+		json.Unmarshal(b, &k)
+	}
+	return
+}
+
+func (t *Tunnel) writeKnown(k knownAddrs) {
+	if t.Dir == "" {
 		return
 	}
-	var k knownAddrs
-	if json.Unmarshal(b, &k) != nil {
-		return
-	}
-	return parseCands(k.UDP), parseCands(k.TCP)
+	b, _ := json.Marshal(k)
+	os.MkdirAll(t.Dir, 0o700)
+	os.WriteFile(t.knownPath(), b, 0o600)
+}
+
+func (t *Tunnel) loadKnown() (udp, tcp []netip.AddrPort) {
+	t.kmu.Lock()
+	k := t.readKnown()
+	t.kmu.Unlock()
+	good := parseCands(k.Good)
+	return append(append([]netip.AddrPort{}, good...), parseCands(k.UDP)...), append(good, parseCands(k.TCP)...)
 }
 
 func (t *Tunnel) saveKnown(udp, tcp []netip.AddrPort) {
-	if t.Dir == "" {
+	t.kmu.Lock()
+	defer t.kmu.Unlock()
+	k := t.readKnown()
+	k.UDP, k.TCP = fmtCands(udp), fmtCands(tcp)
+	t.writeKnown(k)
+}
+
+// AddKnown 记下几个“服务器多半在这儿”的地址（邀请里带来的，或刚连通的）。之后每次连接都会先直接试它们，
+// 不依赖牵线服务。最近的排最前，最多留 maxGood 个。
+func (t *Tunnel) AddKnown(addrs ...netip.AddrPort) {
+	t.kmu.Lock()
+	defer t.kmu.Unlock()
+	k := t.readKnown()
+	good := fmtCands(addrs)
+	for _, g := range k.Good {
+		dup := false
+		for _, a := range good {
+			dup = dup || a == g
+		}
+		if !dup && len(good) < maxGood {
+			good = append(good, g)
+		}
+	}
+	if strings.Join(good, ",") == strings.Join(k.Good, ",") {
 		return
 	}
-	b, _ := json.Marshal(knownAddrs{fmtCands(udp), fmtCands(tcp)})
-	os.WriteFile(t.knownPath(), b, 0o600)
+	k.Good = good
+	t.writeKnown(k)
 }
 
 // dialHard：本机是 hard 型时的打法，见 PunchMany。
@@ -505,10 +698,18 @@ func (t *Tunnel) report(st TunnelStatus) {
 
 // SetCode 记下“我知道这个连接码”的证明（不保存连接码本身）。服务器不认识这台设备时靠它配对。
 func (t *Tunnel) SetCode(code string) {
-	p := PairProof(code, t.ServerFP, t.ID.Fingerprint())
+	t.SetProof(PairProof(code, t.ServerFP, t.ID.Fingerprint()))
+}
+
+// SetProof 直接记下配对证明（已登录的设备可以向服务器要一份，不必再输连接码）。
+func (t *Tunnel) SetProof(p string) {
+	if len(p) != 40 || p == t.pairProof() {
+		return
+	}
 	t.pmu.Lock()
 	t.proof = p
 	t.pmu.Unlock()
+	t.ID.SetProof(t.ServerFP, p)
 	if t.Dir != "" {
 		os.WriteFile(filepath.Join(t.Dir, "pair-"+t.ServerFP), []byte(p), 0o600)
 	}
@@ -521,6 +722,7 @@ func (t *Tunnel) pairProof() string {
 	if t.proof == "" && t.Dir != "" {
 		if b, err := os.ReadFile(filepath.Join(t.Dir, "pair-"+t.ServerFP)); err == nil && len(b) == 40 {
 			t.proof = string(b)
+			t.ID.SetProof(t.ServerFP, t.proof)
 		}
 	}
 	return t.proof

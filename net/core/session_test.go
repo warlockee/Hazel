@@ -347,3 +347,136 @@ func TestPairingWithAccessCode(t *testing.T) {
 		t.Fatal("连接码吊销后不该再连上（记下的地址也不行）")
 	}
 }
+
+// 邀请里带着服务器的地址和连接码：牵线服务完全不可用时，新设备也能直接连上并完成配对。
+func TestPairingWithoutBrokerUsingInviteHints(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	mk := func() *core.Identity {
+		id, err := core.LoadOrCreate(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	bid, srv, dev, stranger := mk(), mk(), mk(), mk()
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") }))
+	defer up.Close()
+	upURL, _ := url.Parse(up.URL)
+	dead, _ := net.Listen("tcp", "127.0.0.1:0")
+	ba := core.BrokerAddr{Addr: dead.Addr().String(), FP: bid.Fingerprint()}
+	dead.Close() // 牵线服务不存在
+
+	sdir := t.TempDir()
+	codes := sdir + "/codes.json"
+	os.WriteFile(codes, []byte(`{"codes":[{"code":"ABCD2345WXYZ","name":"手机"}]}`), 0o600)
+	az := &core.Authz{CodesFile: codes, StateDir: sdir, ServerFP: srv.Fingerprint()}
+	ports := make(chan int, 8)
+	h := &core.Host{ID: srv, Broker: ba, Upstream: upURL, Allow: az.Allowed, Pair: az.Pair, Listen: "127.0.0.1:0", TCP: "127.0.0.1:0", Logf: t.Logf,
+		OnStatus: func(s core.HostStatus) { ports <- s.Port }}
+	go h.Run(ctx)
+	var port int
+	select {
+	case port = <-ports:
+	case <-time.After(12 * time.Second):
+		t.Fatal("没有等到服务器状态")
+	}
+	hint := netip.MustParseAddrPort(fmt.Sprintf("127.0.0.1:%d", port))
+	try := func(id *core.Identity, code string) (int, core.TunnelStatus) {
+		tun := &core.Tunnel{ID: id, Broker: ba, ServerFP: srv.Fingerprint(), Dir: t.TempDir(), NoReport: true}
+		p, _ := tun.Start()
+		defer tun.Close()
+		tun.AddKnown(hint)
+		if code != "" {
+			tun.SetCode(code)
+		}
+		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/x", p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode, tun.Status()
+	}
+	if c, _ := try(stranger, ""); c == 200 {
+		t.Fatal("知道地址但没有连接码，不该连上")
+	}
+	if c, _ := try(stranger, "AAAA-BBBB-CCCC"); c == 200 {
+		t.Fatal("连接码不对不该连上")
+	}
+	c, st := try(dev, "ABCD-2345-WXYZ")
+	if c != 200 || !st.Connected {
+		t.Fatalf("带地址和连接码应直接配对连上，得到 %d %+v", c, st)
+	}
+	t.Logf("不经牵线配对：%s %d ms", st.Via, st.ConnectMs)
+	if !az.Allowed(dev.Fingerprint()) || az.Allowed(stranger.Fingerprint()) {
+		t.Fatal("服务器应只记下配对成功的那台设备")
+	}
+}
+
+// 设了兜底网址：直连打不通时请求经网址转发，不报错；直连能通时走直连。
+func TestFallbackURLWhenDirectFails(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	mk := func() *core.Identity {
+		id, err := core.LoadOrCreate(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	bid, srv, dev := mk(), mk(), mk()
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, "remote=%s base=%s", r.Header.Get("X-Hazel-Remote"), r.Header.Get("X-Hazel-Base"))
+	}))
+	defer up.Close()
+	upURL, _ := url.Parse(up.URL)
+	dead, _ := net.Listen("tcp", "127.0.0.1:0")
+	ba := core.BrokerAddr{Addr: dead.Addr().String(), FP: bid.Fingerprint()}
+	dead.Close()
+
+	tun := &core.Tunnel{ID: dev, Broker: ba, ServerFP: srv.Fingerprint(), Dir: t.TempDir(), NoReport: true}
+	port, _ := tun.Start()
+	defer tun.Close()
+	if err := tun.SetFallback("ftp://x"); err == nil {
+		t.Fatal("只认 http/https")
+	}
+	if err := tun.SetFallback(up.URL); err != nil {
+		t.Fatal(err)
+	}
+	get := func() string {
+		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/x", port))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != 200 {
+			t.Fatalf("得到 %d %s", resp.StatusCode, b)
+		}
+		return string(b)
+	}
+	t0 := time.Now()
+	want := fmt.Sprintf("remote= base=http://127.0.0.1:%d", port)
+	if got := get(); got != want {
+		t.Fatalf("应经网址转发并带上本机入口地址，得到 %q", got)
+	}
+	if st := tun.Status(); !st.Fallback || st.Connected {
+		t.Fatalf("状态应是兜底 %+v", st)
+	}
+	t.Logf("直连不通 → 经网址：%v", time.Since(t0).Round(time.Millisecond))
+
+	// 服务器的直连入口起来了，设备也知道了它的地址：之后走直连
+	ep, err := core.NewEndpoint(ctx, "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go core.Serve(ctx, ep.Tr, srv.ServerTLS(func(d string) bool { return d == dev.Fingerprint() }), upURL)
+	tun.AddKnown(netip.MustParseAddrPort(fmt.Sprintf("127.0.0.1:%d", ep.LocalPort())))
+	tun.Reset() // 相当于“网络变了”：立刻重试直连
+	if got := get(); got != "remote=1 base=" {
+		t.Fatalf("直连可用时应走直连，得到 %q", got)
+	}
+	if st := tun.Status(); st.Fallback || !st.Connected {
+		t.Fatalf("状态应是直连 %+v", st)
+	}
+}

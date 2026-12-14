@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -25,8 +26,9 @@ const ALPN = "hazel/1"
 // Identity 是一台服务器或一台设备的长期身份：一把 ed25519 私钥。
 // 证书只是把公钥带进 TLS 的容器，每次启动重新生成，不参与信任判断。
 type Identity struct {
-	key  ed25519.PrivateKey
-	cert tls.Certificate
+	key    ed25519.PrivateKey
+	cert   tls.Certificate
+	proofs sync.Map // 服务器指纹 → 配对证明
 }
 
 // LoadOrCreate 读取 dir/identity.key；没有就生成（权限 600）。
@@ -102,16 +104,22 @@ func sameFP(a, b string) bool {
 // ErrWrongServer 表示连上的不是配对时记下的那台服务器。
 var ErrWrongServer = errors.New("服务器身份不符")
 
+// 配对证明随握手带给服务器（放在 SNI 里：<证明>.pair.hazel）。证明和设备密钥绑定，别人看到也用不了。
+const pairSNI = ".pair.hazel"
+
+// SetProof 记下对某台服务器的配对证明，之后连它的握手都会带上。
+func (id *Identity) SetProof(serverFP, proof string) { id.proofs.Store(serverFP, proof) }
+
 // ClientTLS：只认指纹为 serverFP 的服务器，并出示本设备身份。
-// InsecureSkipVerify 只是关掉“按域名找公共 CA”的校验；真正的校验在 VerifyPeerCertificate。
+// InsecureSkipVerify 只是关掉“按域名找公共 CA”的校验；真正的校验在 VerifyConnection。
 func (id *Identity) ClientTLS(serverFP string) *tls.Config {
-	return &tls.Config{
+	c := &tls.Config{
 		Certificates:       []tls.Certificate{id.cert},
 		NextProtos:         []string{ALPN},
 		MinVersion:         tls.VersionTLS13,
 		InsecureSkipVerify: true,
-		VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
-			fp, err := peerFP(raw)
+		VerifyConnection: func(cs tls.ConnectionState) error {
+			fp, err := PeerFingerprint(cs)
 			if err != nil {
 				return err
 			}
@@ -121,24 +129,34 @@ func (id *Identity) ClientTLS(serverFP string) *tls.Config {
 			return nil
 		},
 	}
+	if p, ok := id.proofs.Load(serverFP); ok && len(p.(string)) == 40 {
+		c.ServerName = p.(string) + pairSNI
+	}
+	return c
 }
 
 // ServerTLS：要求对端出示设备身份，allow 决定这台设备能不能进。
-func (id *Identity) ServerTLS(allow func(deviceFP string) bool) *tls.Config {
+// pair 可空：没授权的设备在握手里带着配对证明来时调用，通过就放行（不必经过牵线服务也能配对）。
+func (id *Identity) ServerTLS(allow func(deviceFP string) bool, pair ...func(deviceFP, proof string) (bool, string)) *tls.Config {
 	return &tls.Config{
 		Certificates: []tls.Certificate{id.cert},
 		NextProtos:   []string{ALPN},
 		MinVersion:   tls.VersionTLS13,
 		ClientAuth:   tls.RequireAnyClientCert,
-		VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
-			fp, err := peerFP(raw)
+		VerifyConnection: func(cs tls.ConnectionState) error { // 恢复的会话也会走到这里
+			fp, err := PeerFingerprint(cs)
 			if err != nil {
 				return err
 			}
-			if !allow(fp) {
-				return errors.New("设备未授权")
+			if allow(fp) {
+				return nil
 			}
-			return nil
+			if proof, ok := strings.CutSuffix(cs.ServerName, pairSNI); ok && len(pair) > 0 && pair[0] != nil {
+				if ok, _ := pair[0](fp, proof); ok {
+					return nil
+				}
+			}
+			return errors.New("设备未授权")
 		},
 	}
 }

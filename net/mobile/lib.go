@@ -8,6 +8,8 @@ import "C"
 
 import (
 	"encoding/json"
+	"net/netip"
+	"strings"
 	"sync"
 	"unsafe"
 
@@ -93,6 +95,58 @@ func HazelSetCode(serverFP, code *C.char) C.int {
 	}
 	e.t.SetCode(C.GoString(code))
 	return 0
+}
+
+// HazelSetProof 记下服务器发给这台设备的配对证明（已登录的设备向服务器要来的，代替连接码）。成功返回 0。
+//
+//export HazelSetProof
+func HazelSetProof(serverFP, proof *C.char) C.int {
+	mu.Lock()
+	e := tunnels[C.GoString(serverFP)]
+	mu.Unlock()
+	if e == nil {
+		return -1
+	}
+	e.t.SetProof(C.GoString(proof))
+	return 0
+}
+
+// HazelSetFallback 设置兜底网址（空串 = 取消）：直连没通时请求经它转发。成功返回 0。
+//
+//export HazelSetFallback
+func HazelSetFallback(serverFP, url *C.char) C.int {
+	mu.Lock()
+	e := tunnels[C.GoString(serverFP)]
+	mu.Unlock()
+	if e == nil {
+		return -1
+	}
+	if err := e.t.SetFallback(C.GoString(url)); err != nil {
+		return fail(err)
+	}
+	return 0
+}
+
+// HazelHint 记下邀请里带来的服务器地址（逗号分隔的 ip:port）：之后会先直接试它们，不依赖牵线服务。要先 HazelTunnel。
+//
+//export HazelHint
+func HazelHint(serverFP, addrs *C.char) C.int {
+	mu.Lock()
+	e := tunnels[C.GoString(serverFP)]
+	mu.Unlock()
+	if e == nil {
+		return -1
+	}
+	var aps []netip.AddrPort
+	for _, a := range strings.Split(C.GoString(addrs), ",") {
+		if ap, err := netip.ParseAddrPort(strings.TrimSpace(a)); err == nil && len(aps) < 6 {
+			aps = append(aps, ap)
+		}
+	}
+	if len(aps) > 0 {
+		e.t.AddKnown(aps...)
+	}
+	return C.int(len(aps))
 }
 
 // HazelStatus 返回这台服务器当前连接状态的 JSON（用 HazelFree 释放）；没开过入口返回 NULL。

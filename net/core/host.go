@@ -23,10 +23,34 @@ type Host struct {
 	Stun     string                                      // 逗号分隔，至少两台才能判断网络类型
 	Map      bool                                        // 向路由器申请端口映射
 	Logf     func(format string, a ...any)
+	Extra    func() []netip.Addr // 可空：本机网卡上看不到、但设备能用来找到这台服务器的地址（容器里看不到宿主机的局域网 IP）
+	OnStatus func(HostStatus)    // 可空：状态有变化时调用
+
+	online bool
+	last   HostStatus
 
 	mu             sync.Mutex
 	nat            NATInfo
 	mapUDP, mapTCP uint16
+}
+
+// HostStatus 给管理界面看。
+type HostStatus struct {
+	FP     string `json:"fp"`
+	Online bool   `json:"online"`        // 连着牵线服务
+	NAT    string `json:"nat,omitempty"` // 所在网络的类型
+	Port   int    `json:"port"`
+	MapUDP bool   `json:"map_udp,omitempty"` // 路由器上有端口映射
+	MapTCP bool   `json:"map_tcp,omitempty"`
+}
+
+// notify 持锁调用。
+func (h *Host) notify(port int) {
+	st := HostStatus{FP: h.ID.Fingerprint(), Online: h.online, NAT: h.nat.Kind, Port: port, MapUDP: h.mapUDP != 0, MapTCP: h.mapTCP != 0}
+	if st != h.last && h.OnStatus != nil {
+		h.last = st
+		go h.OnStatus(st)
+	}
 }
 
 func (h *Host) logf(f string, a ...any) {
@@ -35,13 +59,23 @@ func (h *Host) logf(f string, a ...any) {
 	}
 }
 
+// pairLogged：握手里带着配对证明来的设备（没经过牵线服务）。
+func (h *Host) pairLogged(device, proof string) (bool, string) {
+	if h.Pair == nil {
+		return false, ""
+	}
+	ok, why := h.Pair(device, proof)
+	h.logf("直接配对：设备 %s… → %s", device[:6], why)
+	return ok, why
+}
+
 func (h *Host) Run(ctx context.Context) error {
 	ep, err := NewEndpoint(ctx, h.Listen)
 	if err != nil {
 		return err
 	}
 	defer ep.Close()
-	tlsConf := h.ID.ServerTLS(h.Allow)
+	tlsConf := h.ID.ServerTLS(h.Allow, h.pairLogged)
 	StillAllowed = h.Allow
 	tcpPort := 0
 	if h.TCP != "" {
@@ -53,6 +87,9 @@ func (h *Host) Run(ctx context.Context) error {
 		go ServeTCP(ctx, ln, tlsConf, h.Upstream)
 	}
 	h.logf("监听 udp :%d tcp :%d → %s", ep.LocalPort(), tcpPort, h.Upstream)
+	h.mu.Lock()
+	h.notify(ep.LocalPort())
+	h.mu.Unlock()
 
 	go func() { // 定期探测：既得到外部地址和网络类型，也让路由器上的映射保持不过期
 		prev := ""
@@ -61,6 +98,7 @@ func (h *Host) Run(ctx context.Context) error {
 				n := ep.Classify(ctx, strings.Split(h.Stun, ","))
 				h.mu.Lock()
 				h.nat = n
+				h.notify(ep.LocalPort())
 				h.mu.Unlock()
 				if n.Kind != prev {
 					h.logf("网络类型：%s（各探测服务器看到的端口 %v，本地端口 %d）", n.Kind, n.Ports, ep.LocalPort())
@@ -83,6 +121,7 @@ func (h *Host) Run(ctx context.Context) error {
 				if err == nil {
 					*dst, now = m.External, m.Method
 				}
+				h.notify(ep.LocalPort())
 				h.mu.Unlock()
 				if now != prev {
 					h.logf("端口映射 %s：%s", proto, now)
@@ -124,6 +163,14 @@ func (h *Host) Run(ctx context.Context) error {
 		mine := Offer{NAT: nat.Kind, UDP: LocalCandidates(ep.LocalPort())}
 		if tcpPort != 0 {
 			mine.TCP = LocalCandidates(tcpPort)
+		}
+		if h.Extra != nil {
+			for _, ip := range h.Extra() {
+				mine.UDP = append(mine.UDP, netip.AddrPortFrom(ip, uint16(ep.LocalPort())))
+				if tcpPort != 0 {
+					mine.TCP = append(mine.TCP, netip.AddrPortFrom(ip, uint16(tcpPort)))
+				}
+			}
 		}
 		if nat.Addr.IsValid() {
 			mine.UDP = append([]netip.AddrPort{nat.Addr}, mine.UDP...)
@@ -179,7 +226,13 @@ func (h *Host) Run(ctx context.Context) error {
 		}
 		h.logf("牵线：设备来连（设备网络 %s，本机网络 %s，设备候选 %d 个）→ %s", orq(o.NAT), orq(nat.Kind), len(o.UDP), how)
 		return mine, true
-	}, func(on bool) { h.logf("牵线服务在线=%v", on) })
+	}, func(on bool) {
+		h.logf("牵线服务在线=%v", on)
+		h.mu.Lock()
+		h.online = on
+		h.notify(ep.LocalPort())
+		h.mu.Unlock()
+	})
 	return nil
 }
 
