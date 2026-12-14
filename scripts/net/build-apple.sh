@@ -11,6 +11,7 @@
 set -euo pipefail
 KIND="${1:?用法：build-apple.sh macos|ios|iossim <输出>}"; OUT="${2:?缺输出路径}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac   # 下面要换目录，先把输出路径变成绝对的
 TOOLS="${HAZEL_TOOLS:-$HOME/hazel-out/tools}"
 GO="${HAZEL_GO:-}"
 [ -n "$GO" ] || { [ -x "$TOOLS/go/bin/go" ] && GO="$TOOLS/go/bin/go"; } || GO="$(command -v go || true)"
