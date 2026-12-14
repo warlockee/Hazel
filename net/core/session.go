@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -27,6 +28,8 @@ type Tunnel struct {
 	Stun     string // host:port；空 = 不探测（只能连公网可达或同一局域网的服务器）
 	Dir      string // 非空：把上次得到的服务器地址记在这个目录里，下次先直接试（牵线服务连不上时也能用）
 	NoReport bool   // 不向牵线服务报告连接结果
+	// 多久没有请求就断开直连；0 = 默认（50 秒）
+	IdleClose time.Duration
 
 	kmu      sync.Mutex // 护着 known-*.json
 	pmu      sync.Mutex
@@ -36,8 +39,10 @@ type Tunnel struct {
 	mu        sync.Mutex
 	att       *attempt // 正在进行的建连（同一时间只有一个）
 	attCancel context.CancelFunc
-	failAt    time.Time // 上次直连失败的时间
-	fails     int       // 连续失败次数
+	failAt    time.Time    // 上次直连失败的时间
+	active    atomic.Int32 // 正在处理的请求数
+	lastUse   atomic.Int64 // 最近一个请求结束的时间
+	fails     int          // 连续失败次数
 	closed    bool
 	route     string // 建连时本机的出口地址
 	routeAt   time.Time
@@ -77,6 +82,15 @@ func (t *Tunnel) Warm() {
 		if old != nil {
 			old.Close()
 		}
+		// 没被用上就关掉：留着一条空闲连接，手机的网络模块会被它的保活包不停唤醒
+		time.AfterFunc(warmKeep, func() {
+			t.wmu.Lock()
+			if t.warm == c {
+				t.warm = nil
+				c.Close()
+			}
+			t.wmu.Unlock()
+		})
 	}()
 }
 
@@ -87,7 +101,7 @@ func (t *Tunnel) brokerConn(ctx context.Context) (*tls.Conn, error) {
 	t.warm = nil
 	t.wmu.Unlock()
 	if c != nil {
-		if time.Since(at) < 40*time.Second {
+		if time.Since(at) < warmKeep {
 			return c, nil
 		}
 		c.Close()
@@ -238,6 +252,7 @@ type attempt struct {
 }
 
 const (
+	warmKeep      = 40 * time.Second // 预热的牵线连接留这么久
 	connectBudget = 14 * time.Second
 	fallbackWait  = 2500 * time.Millisecond // 有网址兜底时，请求最多等直连这么久
 	retryDirect   = 45 * time.Second        // 走兜底期间，隔这么久在后台再试一次直连；每失败一次间隔加倍
@@ -379,6 +394,36 @@ func fallbackTransport() *http.Transport {
 		DialContext:         (&net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 		TLSHandshakeTimeout: 8 * time.Second,
 		ReadBufferSize:      256 << 10,
+	}
+}
+
+// idleClose：这么久没有请求就断开直连（下一个请求会重连，凭记下的地址很快）。
+const idleClose = 50 * time.Second
+
+// idleWatch：连接闲着就断开。QUIC 连接要靠每几秒一个保活包维持；App 在后台、暂停着的时候
+// 没必要让手机一直为它醒着。
+func (t *Tunnel) idleWatch(c *Client) {
+	idleClose := idleClose
+	if t.IdleClose > 0 {
+		idleClose = t.IdleClose
+	}
+	tk := time.NewTicker(idleClose / 5)
+	defer tk.Stop()
+	for {
+		select {
+		case <-c.Done():
+			return
+		case <-tk.C:
+		}
+		if t.active.Load() > 0 || time.Since(time.Unix(0, t.lastUse.Load())) < idleClose {
+			continue
+		}
+		t.mu.Lock()
+		if t.cur == c && t.active.Load() == 0 {
+			t.dropLocked()
+		}
+		t.mu.Unlock()
+		return
 	}
 }
 
@@ -618,6 +663,8 @@ func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
 	}
 	t.ep, t.cur, t.stat, t.fbUsed = ep, c, st, false
 	t.route, t.routeAt = routeIP(), time.Now()
+	t.lastUse.Store(time.Now().UnixNano())
+	go t.idleWatch(c)
 	t.h = c.HandlerOnError("", func() { // 这条连接出过错：丢掉，下一个请求重连
 		go func() {
 			t.mu.Lock()
@@ -631,6 +678,11 @@ func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
 }
 
 func (t *Tunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	t.active.Add(1)
+	defer func() {
+		t.lastUse.Store(time.Now().UnixNano())
+		t.active.Add(-1)
+	}()
 	h, err := t.handler(r.Context())
 	if err != nil {
 		w.Header().Set("X-Hazel-Tunnel-Error", "1")
