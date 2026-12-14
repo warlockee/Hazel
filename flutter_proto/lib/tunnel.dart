@@ -109,7 +109,7 @@ class Tunnel {
       return zh ? '未连接${e.isEmpty ? '' : '：$e'}' : 'Not connected${e.isEmpty ? '' : ': $e'}';
     }
     final lan = s['path'] == 'lan';
-    final how = s['via'] == 'punch' ? (zh ? '打洞' : 'hole punch') : (zh ? '直达' : 'direct');
+    final how = s['via'] == 'tcp' ? (zh ? 'TCP 退路' : 'TCP fallback') : s['via'] == 'punch' ? (zh ? '打洞' : 'hole punch') : (zh ? '直达' : 'direct');
     final where = lan ? (zh ? '局域网' : 'LAN') : (zh ? '远程' : 'remote');
     return zh
         ? '直连 · $where · $how · 建连 ${s['connect_ms']} 毫秒（探测 ${s['stun_ms']}，牵线 ${s['lookup_ms']}）· 第 ${s['connects']} 次'

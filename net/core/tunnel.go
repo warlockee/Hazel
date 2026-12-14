@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -67,16 +68,8 @@ func (l *streamListener) Accept() (net.Conn, error) {
 func (l *streamListener) Close() error   { return nil }
 func (l *streamListener) Addr() net.Addr { return l.addr }
 
-// Serve 在 tr 上接受远程连接，把每个请求转给本机的 upstream（现有的 Hazel 服务）。
-func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstream *url.URL) error {
-	ln, err := tr.Listen(tlsConf, quicConf())
-	if err != nil {
-		return err
-	}
-	defer ln.Close()
-	sl := &streamListener{ch: make(chan net.Conn), done: make(chan struct{}), addr: tr.Conn.LocalAddr()}
-	defer close(sl.done)
-
+// upstreamProxy 把通道里来的请求转给本机的 Hazel 服务。
+func upstreamProxy(upstream *url.URL) *httputil.ReverseProxy {
 	rp := &httputil.ReverseProxy{
 		// Rewrite 模式会先丢掉对端自带的 X-Forwarded-* / Forwarded 头，再由我们按真实来源填写：
 		// 上游据此知道这是远程请求（否则回环地址来的请求会被当成局域网内的访问）。
@@ -100,6 +93,64 @@ func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstrea
 		ReadBufferSize:      256 << 10,
 	}
 	rp.BufferPool = bigBufs
+	return rp
+}
+
+// ServeTCP 是 QUIC 走不通时的退路：同样的身份校验（TLS 1.3，双向），同样转给上游，一条 TCP 连接上跑普通的 http/1.1。
+func ServeTCP(ctx context.Context, ln net.Listener, tlsConf *tls.Config, upstream *url.URL) error {
+	conf := tlsConf.Clone()
+	conf.NextProtos = []string{alpnTCP}
+	srv := &http.Server{Handler: upstreamProxy(upstream), ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 90 * time.Second}
+	go func() {
+		<-ctx.Done()
+		srv.Close()
+		ln.Close()
+	}()
+	// 握手在这里自己做，再把连接当普通连接交给 http：标准库见到不认识的协议名会直接关连接。
+	sl := &streamListener{ch: make(chan net.Conn), done: make(chan struct{}), addr: ln.Addr()}
+	defer close(sl.done)
+	go srv.Serve(sl)
+	for {
+		raw, err := ln.Accept()
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		go func() {
+			tc := tls.Server(raw, conf)
+			hctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			err := tc.HandshakeContext(hctx)
+			cancel()
+			if err != nil {
+				raw.Close()
+				return
+			}
+			select {
+			case sl.ch <- plainConn{tc}:
+			case <-sl.done:
+				tc.Close()
+			}
+		}()
+	}
+}
+
+type plainConn struct{ net.Conn }
+
+const alpnTCP = "hazel-tcp/1"
+
+// Serve 在 tr 上接受远程连接，把每个请求转给本机的 upstream（现有的 Hazel 服务）。
+func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstream *url.URL) error {
+	ln, err := tr.Listen(tlsConf, quicConf())
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	sl := &streamListener{ch: make(chan net.Conn), done: make(chan struct{}), addr: tr.Conn.LocalAddr()}
+	defer close(sl.done)
+
+	rp := upstreamProxy(upstream)
 	srv := &http.Server{Handler: rp, ReadHeaderTimeout: 15 * time.Second}
 	go srv.Serve(sl)
 	defer srv.Close()
@@ -134,8 +185,15 @@ func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstrea
 
 // Client 是到一台服务器的一条已验证身份的连接。
 type Client struct {
-	conn *quic.Conn
-	ht   *http.Transport
+	ht     *http.Transport
+	remote net.Addr
+	done   <-chan struct{}
+	closer func() error
+	TCP    bool // 走的是 TCP 退路
+}
+
+func clientTransport() *http.Transport {
+	return &http.Transport{DisableCompression: true, WriteBufferSize: 64 << 10, ReadBufferSize: 256 << 10}
 }
 
 // Dial 连接 addr 并校验服务器身份（tlsConf 来自 Identity.ClientTLS）。
@@ -147,28 +205,64 @@ func Dial(ctx context.Context, tr *quic.Transport, addr net.Addr, tlsConf *tls.C
 		}
 		return nil, err
 	}
-	c := &Client{conn: conn}
-	c.ht = &http.Transport{
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			s, err := conn.OpenStreamSync(ctx)
-			if err != nil {
-				return nil, err
-			}
-			return &streamConn{Stream: s, local: conn.LocalAddr(), remote: conn.RemoteAddr()}, nil
-		},
-		DisableKeepAlives:  true, // 一个请求一条流；流很便宜，取消语义干净
-		DisableCompression: true,
-		WriteBufferSize:    64 << 10,
-		ReadBufferSize:     256 << 10,
+	c := &Client{remote: conn.RemoteAddr(), done: conn.Context().Done(), closer: func() error { return conn.CloseWithError(0, "bye") }}
+	c.ht = clientTransport()
+	c.ht.DisableKeepAlives = true // 一个请求一条流；流很便宜，取消语义干净
+	c.ht.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		s, err := conn.OpenStreamSync(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return &streamConn{Stream: s, local: conn.LocalAddr(), remote: conn.RemoteAddr()}, nil
 	}
 	return c, nil
 }
 
-func (c *Client) RemoteAddr() net.Addr  { return c.conn.RemoteAddr() }
-func (c *Client) Done() <-chan struct{} { return c.conn.Context().Done() }
+// DialTCP 走 TCP 退路：先握一次手确认能连上而且对面确实是那台服务器；之后每个请求用一条连接（空闲的会复用）。
+// 取消一个请求 = 关掉它那条连接，所以拖动时不会有旧数据继续流。
+func DialTCP(ctx context.Context, addr netip.AddrPort, tlsConf *tls.Config) (*Client, error) {
+	conf := tlsConf.Clone()
+	conf.NextProtos = []string{alpnTCP}
+	dial := func(ctx context.Context) (net.Conn, error) {
+		d := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 15 * time.Second}, Config: conf}
+		c, err := d.DialContext(ctx, "tcp", addr.String())
+		if err != nil && strings.Contains(err.Error(), ErrWrongServer.Error()) {
+			return nil, ErrWrongServer
+		}
+		return c, err
+	}
+	first, err := dial(ctx)
+	if err != nil {
+		return nil, err
+	}
+	done := make(chan struct{})
+	c := &Client{remote: net.TCPAddrFromAddrPort(addr), done: done, TCP: true}
+	c.ht = clientTransport()
+	c.ht.MaxIdleConnsPerHost = 4
+	c.ht.IdleConnTimeout = 60 * time.Second
+	var once sync.Once
+	c.ht.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		var pre net.Conn
+		once.Do(func() { pre = first })
+		if pre != nil {
+			return pre, nil
+		}
+		return dial(ctx)
+	}
+	var closeOnce sync.Once
+	c.closer = func() error {
+		closeOnce.Do(func() { close(done) })
+		once.Do(func() { first.Close() })
+		return nil
+	}
+	return c, nil
+}
+
+func (c *Client) RemoteAddr() net.Addr  { return c.remote }
+func (c *Client) Done() <-chan struct{} { return c.done }
 func (c *Client) Close() error {
 	c.ht.CloseIdleConnections()
-	return c.conn.CloseWithError(0, "bye")
+	return c.closer()
 }
 
 // Handler 返回本机代理：播放器和界面请求本机地址，请求经通道到服务器。

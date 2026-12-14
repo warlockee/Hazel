@@ -121,3 +121,90 @@ func TestTunnelEndToEndAndReconnect(t *testing.T) {
 		t.Fatalf("应记录到重连 %+v", st)
 	}
 }
+
+// QUIC 完全不通（服务器不给 UDP 候选）时，TCP 退路要能用，而且同样校验双方身份、同样支持取消。
+func TestTCPFallback(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	mk := func() *core.Identity {
+		id, err := core.LoadOrCreate(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	bid, srv, dev, stranger := mk(), mk(), mk(), mk()
+	gone := make(chan struct{}, 4)
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slow" {
+			w.WriteHeader(200)
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+			gone <- struct{}{}
+			return
+		}
+		fmt.Fprint(w, "ok")
+	}))
+	defer up.Close()
+	upURL, _ := url.Parse(up.URL)
+	bln, _ := net.Listen("tcp", "127.0.0.1:0")
+	go broker.New().Serve(ctx, bln, bid)
+	ba := core.BrokerAddr{Addr: bln.Addr().String(), FP: bid.Fingerprint()}
+	tln, _ := net.Listen("tcp", "127.0.0.1:0")
+	go core.ServeTCP(ctx, tln, srv.ServerTLS(func(d string) bool { return d == dev.Fingerprint() }), upURL)
+	tcpAddr := netip.MustParseAddrPort(tln.Addr().String())
+	online := make(chan bool, 2)
+	go core.Announce(ctx, ba, srv, func(d string, c []netip.AddrPort) ([]netip.AddrPort, bool) {
+		return []netip.AddrPort{netip.MustParseAddrPort("127.0.0.1:9")}, true // UDP 候选是死的
+	}, func(on bool) {
+		if on {
+			online <- true
+		}
+	}, func() []netip.AddrPort { return []netip.AddrPort{tcpAddr} })
+	<-online
+
+	tun := &core.Tunnel{ID: dev, Broker: ba, ServerFP: srv.Fingerprint()}
+	port, _ := tun.Start()
+	defer tun.Close()
+	t0 := time.Now()
+	resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/x", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	st := tun.Status()
+	if string(b) != "ok" || st.Via != "tcp" {
+		t.Fatalf("应经 TCP 退路连上：%q %+v", b, st)
+	}
+	t.Logf("TCP 退路接管用时 %v（其中先让 QUIC 试 1.2 秒）", time.Since(t0).Round(time.Millisecond))
+
+	// 取消要传到上游
+	rctx, rcancel := context.WithCancel(ctx)
+	req, _ := http.NewRequestWithContext(rctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/slow", port), nil)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rcancel()
+	resp.Body.Close()
+	select {
+	case <-gone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("取消没有传到上游")
+	}
+
+	// 陌生设备：握手就被拒
+	bad := &core.Tunnel{ID: stranger, Broker: ba, ServerFP: srv.Fingerprint(), ForceTCP: true}
+	bp, _ := bad.Start()
+	defer bad.Close()
+	resp, err = http.Get(fmt.Sprintf("http://127.0.0.1:%d/x", bp))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode == 200 {
+		t.Fatalf("陌生设备不应连上：%q", b)
+	}
+}

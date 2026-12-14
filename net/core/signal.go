@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"strings"
 	"sync"
 	"time"
 )
@@ -56,6 +57,25 @@ func fmtCands(c []netip.AddrPort) []string {
 	return out
 }
 
+// TCP 退路的候选和 UDP 候选放在同一个列表里，前面加 "tcp:"。
+func fmtTCPCands(c []netip.AddrPort) []string {
+	out := make([]string, 0, len(c))
+	for _, a := range c {
+		out = append(out, "tcp:"+a.String())
+	}
+	return out
+}
+
+func parseTCPCands(s []string) []netip.AddrPort {
+	var t []string
+	for _, x := range s {
+		if strings.HasPrefix(x, "tcp:") {
+			t = append(t, x[4:])
+		}
+	}
+	return parseCands(t)
+}
+
 func parseCands(s []string) []netip.AddrPort {
 	var out []netip.AddrPort
 	for _, x := range s {
@@ -69,13 +89,13 @@ func parseCands(s []string) []netip.AddrPort {
 // Announce 是服务器一侧：保持与牵线服务的长连接（断了自动重连）。
 // 有设备来问时调用 onDial(设备指纹, 设备候选地址)：返回 (我的候选地址, true) 表示愿意让它连，
 // 此时调用方应同时朝设备的候选地址打洞。
-func Announce(ctx context.Context, b BrokerAddr, id *Identity, onDial func(device string, cands []netip.AddrPort) ([]netip.AddrPort, bool), onState func(online bool)) {
+func Announce(ctx context.Context, b BrokerAddr, id *Identity, onDial func(device string, cands []netip.AddrPort) ([]netip.AddrPort, bool), onState func(online bool), tcp ...func() []netip.AddrPort) {
 	backoff := time.Second
 	for ctx.Err() == nil {
 		c, err := b.dial(ctx, id)
 		if err == nil {
 			backoff = time.Second
-			announceOnce(ctx, c, onDial, onState)
+			announceOnce(ctx, c, onDial, onState, tcp)
 			c.Close()
 			if onState != nil {
 				onState(false)
@@ -91,7 +111,7 @@ func Announce(ctx context.Context, b BrokerAddr, id *Identity, onDial func(devic
 	}
 }
 
-func announceOnce(ctx context.Context, c *tls.Conn, onDial func(string, []netip.AddrPort) ([]netip.AddrPort, bool), onState func(bool)) {
+func announceOnce(ctx context.Context, c *tls.Conn, onDial func(string, []netip.AddrPort) ([]netip.AddrPort, bool), onState func(bool), tcp []func() []netip.AddrPort) {
 	var wmu sync.Mutex
 	enc := json.NewEncoder(c)
 	send := func(m sigMsg) error {
@@ -146,7 +166,11 @@ func announceOnce(ctx context.Context, c *tls.Conn, onDial func(string, []netip.
 					send(sigMsg{T: "answer", ID: m.ID, Err: "denied"})
 					return
 				}
-				send(sigMsg{T: "answer", ID: m.ID, OK: true, Cands: fmtCands(mine)})
+				out := fmtCands(mine)
+				for _, f := range tcp {
+					out = append(out, fmtTCPCands(f())...)
+				}
+				send(sigMsg{T: "answer", ID: m.ID, OK: true, Cands: out})
 			}()
 		}
 	}
@@ -164,31 +188,32 @@ func Lookup(ctx context.Context, b BrokerAddr, id *Identity, serverFP string, mi
 	if err != nil {
 		return nil, err
 	}
-	return lookupOn(c, serverFP, mine)
+	udp, _, err := lookupOn(c, serverFP, mine)
+	return udp, err
 }
 
 // lookupOn 在一条已经建好的牵线连接上问一次，问完关闭。
-func lookupOn(c *tls.Conn, serverFP string, mine []netip.AddrPort) ([]netip.AddrPort, error) {
+func lookupOn(c *tls.Conn, serverFP string, mine []netip.AddrPort) (udp, tcp []netip.AddrPort, err error) {
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(8 * time.Second))
 	if err := json.NewEncoder(c).Encode(sigMsg{T: "dial", ID: 1, Server: serverFP, Cands: fmtCands(mine)}); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	sc := bufio.NewScanner(c)
 	sc.Buffer(make([]byte, 0, 4096), 16<<10)
 	if !sc.Scan() {
-		return nil, errors.New("牵线服务没有答复")
+		return nil, nil, errors.New("牵线服务没有答复")
 	}
 	var m sigMsg
 	if err := json.Unmarshal(sc.Bytes(), &m); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	switch {
 	case m.OK:
-		return parseCands(m.Cands), nil
+		return parseCands(m.Cands), parseTCPCands(m.Cands), nil
 	case m.Err == "offline" || m.Err == "timeout":
-		return nil, ErrOffline
+		return nil, nil, ErrOffline
 	default:
-		return nil, ErrDenied
+		return nil, nil, ErrDenied
 	}
 }

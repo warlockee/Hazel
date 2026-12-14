@@ -43,6 +43,9 @@ func main() {
 	wait := fs.Int("wait", 20, "proxy: 最多等多少秒")
 	brokerAddr := fs.String("broker", "", "牵线服务地址 host:port")
 	brokerFP := fs.String("broker-fp", "", "牵线服务指纹")
+	tcpListen := fs.String("tcp", "", "serve: TCP 退路的监听地址，例如 :17681")
+	doMap := fs.Bool("map", false, "serve: 向路由器申请端口映射（NAT-PMP / UPnP）并定期续期")
+	forceTCP := fs.Bool("force-tcp", false, "tunnel: 不试 QUIC，只走 TCP 退路")
 	once := fs.Bool("once", false, "proxy: 连上后打印耗时就退出")
 	fs.Parse(os.Args[2:])
 
@@ -52,6 +55,26 @@ func main() {
 	switch os.Args[1] {
 	case "id":
 		fmt.Println(id.Fingerprint())
+
+	case "tunnel": // 和 App 用的是同一段代码：开本机入口，发一个请求触发连接，打印结果
+		t := &core.Tunnel{ID: id, Broker: core.BrokerAddr{Addr: *brokerAddr, FP: *brokerFP}, ServerFP: *fp, Stun: *stun, ForceTCP: *forceTCP}
+		port, err := t.Start()
+		must(err)
+		if *listen != "" { // 固定端口方便脚本用
+			ln, err := net.Listen("tcp", *listen)
+			must(err)
+			go http.Serve(ln, t)
+		}
+		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/", port))
+		if err == nil {
+			resp.Body.Close()
+		}
+		st := t.Status()
+		log.Printf("通道：已连接=%v 方式=%s 路径=%s 候选=%d 总计=%d ms（探测 %d，牵线 %d）%s", st.Connected, st.Via, st.Path, st.Cands, st.ConnectMs, st.StunMs, st.LookupMs, st.Err)
+		if *once || !st.Connected {
+			return
+		}
+		<-ctx.Done()
 
 	case "serve":
 		if *listen == "" {
@@ -107,6 +130,55 @@ func main() {
 			}
 			var rmu sync.Mutex
 			var reflexive netip.AddrPort
+			var mapUDP, mapTCP uint16 // 路由器答应的外部端口；0 = 没有映射
+			tcpPort := uint16(0)
+			if *tcpListen != "" {
+				tln, err := net.Listen("tcp", *tcpListen)
+				must(err)
+				tcpPort = uint16(tln.Addr().(*net.TCPAddr).Port)
+				log.Printf("监听 tcp :%d（退路）", tcpPort)
+				go core.ServeTCP(ctx, tln, id.ServerTLS(func(d string) bool { return allowed["any"] || allowed[d] }), up)
+			}
+			if *doMap {
+				keep := func(proto string, port uint16, dst *uint16) {
+					prev := "?"
+					core.KeepMapped(ctx, proto, port, func(m *core.Mapping, err error) {
+						now := "失败"
+						rmu.Lock()
+						if err != nil {
+							*dst = 0
+						} else {
+							*dst = m.External
+							now = fmt.Sprintf("%s 外部端口 %d", m.Method, m.External)
+						}
+						rmu.Unlock()
+						if now != prev { // 只在变化时记一行
+							if err != nil {
+								log.Printf("端口映射 %s：失败（%v）", proto, err)
+							} else {
+								log.Printf("端口映射 %s：%s", proto, now)
+							}
+							prev = now
+						}
+					})
+				}
+				go keep("udp", uint16(ep.LocalPort()), &mapUDP)
+				if tcpPort != 0 {
+					go keep("tcp", tcpPort, &mapTCP)
+				}
+			}
+			tcpCands := func() []netip.AddrPort {
+				if tcpPort == 0 {
+					return nil
+				}
+				rmu.Lock()
+				defer rmu.Unlock()
+				out := core.LocalCandidates(int(tcpPort))
+				if reflexive.IsValid() && mapTCP != 0 {
+					out = append([]netip.AddrPort{netip.AddrPortFrom(reflexive.Addr(), mapTCP)}, out...)
+				}
+				return out
+			}
 			go func() {
 				for ctx.Err() == nil {
 					if ap, ok := probeQuiet(ctx, ep, *stun); ok {
@@ -129,11 +201,14 @@ func main() {
 					mine := core.LocalCandidates(ep.LocalPort())
 					if reflexive.IsValid() {
 						mine = append([]netip.AddrPort{reflexive}, mine...)
+						if mapUDP != 0 && mapUDP != reflexive.Port() {
+							mine = append(mine, netip.AddrPortFrom(reflexive.Addr(), mapUDP))
+						}
 					}
 					rmu.Unlock()
 					return mine, true
 				},
-				func(on bool) { log.Printf("牵线服务在线=%v", on) })
+				func(on bool) { log.Printf("牵线服务在线=%v", on) }, tcpCands)
 		}
 		go func() {
 			for ap := range ep.Seen() {

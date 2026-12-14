@@ -18,6 +18,7 @@ type Tunnel struct {
 	Broker   BrokerAddr
 	ServerFP string
 	Stun     string // host:port；空 = 不探测（只能连公网可达或同一局域网的服务器）
+	ForceTCP bool   // 测试用：不试 QUIC，只走 TCP 退路
 
 	mu   sync.Mutex
 	ep   *Endpoint
@@ -74,7 +75,7 @@ func (t *Tunnel) brokerConn(ctx context.Context) (*tls.Conn, error) {
 // TunnelStatus 给界面和诊断用。
 type TunnelStatus struct {
 	Connected bool   `json:"connected"`
-	Via       string `json:"via,omitempty"`  // direct | punch
+	Via       string `json:"via,omitempty"`  // direct | punch | tcp
 	Path      string `json:"path,omitempty"` // lan | wan
 	ConnectMs int64  `json:"connect_ms,omitempty"`
 	StunMs    int64  `json:"stun_ms,omitempty"`
@@ -196,29 +197,32 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 		return fail(b.err)
 	}
 	t1 := time.Now()
-	cands, err := lookupOn(b.c, t.ServerFP, mine)
+	cands, tcands, err := lookupOn(b.c, t.ServerFP, mine)
 	if err != nil && !errors.Is(err, ErrOffline) && !errors.Is(err, ErrDenied) {
 		// 预热的连接可能已经被对面关掉：现建一条再问一次
-		cands, err = Lookup(ctx, t.Broker, t.ID, t.ServerFP, mine)
+		var c2 *tls.Conn
+		if c2, err = t.Broker.dial(ctx, t.ID); err == nil {
+			cands, tcands, err = lookupOn(c2, t.ServerFP, mine)
+		}
 	}
 	st.LookupMs = time.Since(t1).Milliseconds()
 	if err != nil {
 		ep.Close()
 		return fail(err)
 	}
-	st.Cands = len(cands)
-	if len(cands) == 0 {
+	st.Cands = len(cands) + len(tcands)
+	if st.Cands == 0 {
 		ep.Close()
 		return fail(errors.New("服务器没有给出可连的地址"))
 	}
-	r, err := ep.DialRace(ctx, cands, t.ID, t.ServerFP, 8*time.Second)
+	r, err := t.race(ctx, ep, cands, tcands)
 	if err != nil {
 		ep.Close()
 		return fail(err)
 	}
 	st.Connected, st.Via, st.ConnectMs = true, r.Via, time.Since(t0).Milliseconds()
 	st.Path = "wan"
-	if r.Winner.Addr().IsPrivate() || r.Winner.Addr().IsLinkLocalUnicast() {
+	if r.Winner.Addr().IsPrivate() || r.Winner.Addr().IsLinkLocalUnicast() || r.Winner.Addr().IsLoopback() {
 		st.Path = "lan"
 	}
 	st.Connects++
@@ -244,4 +248,70 @@ func (t *Tunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.ServeHTTP(w, r)
+}
+
+// tcpHeadStart：QUIC 先跑这么久还没通，才开始同时试 TCP 退路（QUIC 通常 100 多毫秒就通）。
+const tcpHeadStart = 1200 * time.Millisecond
+
+// race 让 QUIC（直达 + 打洞）和 TCP 退路竞速，先通的胜出，后到的关掉。
+func (t *Tunnel) race(ctx context.Context, ep *Endpoint, udp, tcp []netip.AddrPort) (*DialResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	type res struct {
+		r   *DialResult
+		err error
+	}
+	n := 0
+	ch := make(chan res, 2+len(tcp))
+	if len(udp) > 0 && !t.ForceTCP {
+		n++
+		go func() {
+			r, err := ep.DialRace(ctx, udp, t.ID, t.ServerFP, 8*time.Second)
+			ch <- res{r, err}
+		}()
+	}
+	if len(tcp) > 0 {
+		n += len(tcp)
+		wait := tcpHeadStart
+		if n == len(tcp) {
+			wait = 0
+		}
+		for _, a := range tcp {
+			go func() {
+				select {
+				case <-time.After(wait):
+				case <-ctx.Done():
+					ch <- res{nil, ctx.Err()}
+					return
+				}
+				t0 := time.Now()
+				c, err := DialTCP(ctx, a, t.ID.ClientTLS(t.ServerFP))
+				if err != nil {
+					ch <- res{nil, err}
+					return
+				}
+				ch <- res{&DialResult{Client: c, Winner: a, Via: "tcp", Elapsed: time.Since(t0)}, nil}
+			}()
+		}
+	}
+	var last error = errors.New("没有候选地址")
+	for i := 0; i < n; i++ {
+		x := <-ch
+		if x.err == nil {
+			cancel()
+			go func(left int) { // 后到的不要了
+				for ; left > 0; left-- {
+					if y := <-ch; y.err == nil {
+						y.r.Client.Close()
+					}
+				}
+			}(n - i - 1)
+			return x.r, nil
+		}
+		last = x.err
+		if errors.Is(x.err, ErrWrongServer) {
+			break
+		}
+	}
+	cancel()
+	return nil, last
 }
