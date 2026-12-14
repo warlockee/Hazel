@@ -208,3 +208,65 @@ func TestTCPFallback(t *testing.T) {
 		t.Fatalf("陌生设备不应连上：%q", b)
 	}
 }
+
+// 配对时牵线服务可用；之后牵线服务没了（比如只剩 VPN / 局域网这条路），凭记下的地址仍然要能连上。
+func TestConnectsWithoutBrokerUsingKnownAddrs(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	mk := func() *core.Identity {
+		id, err := core.LoadOrCreate(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	bid, srv, dev := mk(), mk(), mk()
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") }))
+	defer up.Close()
+	upURL, _ := url.Parse(up.URL)
+	bctx, bcancel := context.WithCancel(ctx)
+	bln, _ := net.Listen("tcp", "127.0.0.1:0")
+	go broker.New().Serve(bctx, bln, bid)
+	ba := core.BrokerAddr{Addr: bln.Addr().String(), FP: bid.Fingerprint()}
+	ep, err := core.NewEndpoint(ctx, "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go core.Serve(ctx, ep.Tr, srv.ServerTLS(func(d string) bool { return d == dev.Fingerprint() }), upURL)
+	online := make(chan bool, 4)
+	go core.Announce(ctx, ba, srv, func(d string, c []netip.AddrPort) ([]netip.AddrPort, bool) {
+		return []netip.AddrPort{netip.MustParseAddrPort(fmt.Sprintf("127.0.0.1:%d", ep.LocalPort()))}, true
+	}, func(on bool) {
+		if on {
+			online <- true
+		}
+	})
+	<-online
+	dir := t.TempDir()
+	get := func(tun *core.Tunnel) (int, core.TunnelStatus) {
+		port, _ := tun.Start()
+		defer tun.Close()
+		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/x", port))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode, tun.Status()
+	}
+	if code, st := get(&core.Tunnel{ID: dev, Broker: ba, ServerFP: srv.Fingerprint(), Dir: dir}); code != 200 {
+		t.Fatalf("第一次应经牵线连上 %+v", st)
+	}
+	bcancel() // 牵线服务消失
+	bln.Close()
+	time.Sleep(100 * time.Millisecond)
+	t0 := time.Now()
+	code, st := get(&core.Tunnel{ID: dev, Broker: ba, ServerFP: srv.Fingerprint(), Dir: dir})
+	if code != 200 || !st.Connected {
+		t.Fatalf("没有牵线服务时应凭记下的地址连上 %d %+v", code, st)
+	}
+	t.Logf("没有牵线服务：%v 连上", time.Since(t0).Round(time.Millisecond))
+	// 没记过地址的设备：连不上，而且要报错而不是卡死
+	if code, _ := get(&core.Tunnel{ID: dev, Broker: ba, ServerFP: srv.Fingerprint(), Dir: t.TempDir()}); code == 200 {
+		t.Fatal("没有牵线、也没记过地址，不该连上")
+	}
+}

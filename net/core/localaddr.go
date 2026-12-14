@@ -6,7 +6,8 @@ import (
 	"strings"
 )
 
-// LocalCandidates 列出本机可能被同一局域网里的设备连到的地址（跳过回环和虚拟网卡）。
+// LocalCandidates 列出本机所有可能被对端连到的地址：局域网网卡，也包括 VPN / 组网软件的网卡
+// （设备只要能经其中任何一个地址到达本机，就应该能连上）。只跳过回环和容器、虚拟机的内部网桥。
 func LocalCandidates(port int) []netip.AddrPort {
 	var out []netip.AddrPort
 	ifs, _ := net.Interfaces()
@@ -15,7 +16,7 @@ func LocalCandidates(port int) []netip.AddrPort {
 			continue
 		}
 		skip := false
-		for _, p := range []string{"docker", "br-", "veth", "virbr", "vmnet", "vbox", "tun", "tap", "tailscale", "wg", "utun", "zt"} {
+		for _, p := range []string{"docker", "br-", "veth", "virbr", "vmnet", "vbox"} {
 			if strings.HasPrefix(i.Name, p) {
 				skip = true
 			}

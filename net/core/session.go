@@ -3,10 +3,13 @@ package core
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 )
@@ -18,6 +21,7 @@ type Tunnel struct {
 	Broker   BrokerAddr
 	ServerFP string
 	Stun     string // host:port；空 = 不探测（只能连公网可达或同一局域网的服务器）
+	Dir      string // 非空：把上次得到的服务器地址记在这个目录里，下次先直接试（牵线服务连不上时也能用）
 	ForceTCP bool   // 测试用：不试 QUIC，只走 TCP 退路
 
 	mu   sync.Mutex
@@ -170,55 +174,109 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 	if err != nil {
 		return fail(err)
 	}
-	// 探测自己的外部地址和连牵线服务同时进行
-	type bc struct {
-		c   *tls.Conn
+	// 三件事同时进行：直接试上次记下的地址；探测自己的外部地址；连牵线服务。
+	// 记下的地址能通（同一局域网、VPN、服务器有公网入口）就不必等牵线，牵线服务连不上也不要紧。
+	type rr struct {
+		r   *DialResult
 		err error
 	}
-	bch := make(chan bc, 1)
+	results := make(chan rr, 2)
+	racing := 0
+	if ku, kt := t.loadKnown(); len(ku)+len(kt) > 0 {
+		racing++
+		go func() {
+			r, err := t.race(ctx, ep, ku, kt)
+			results <- rr{r, err}
+		}()
+	}
+	type look struct {
+		udp, tcp       []netip.AddrPort
+		err            error
+		stunMs, lookMs int64
+	}
+	lch := make(chan look, 1)
 	go func() {
-		c, err := t.brokerConn(ctx)
-		bch <- bc{c, err}
-	}()
-	var mine []netip.AddrPort
-	if t.Stun != "" {
-		if sa, err := net.ResolveUDPAddr("udp4", t.Stun); err == nil {
-			sctx, scancel := context.WithTimeout(ctx, 1500*time.Millisecond)
-			if ap, err := ep.Reflexive(sctx, sa); err == nil {
-				mine = append(mine, ap)
+		type bc struct {
+			c   *tls.Conn
+			err error
+		}
+		bch := make(chan bc, 1)
+		go func() {
+			c, err := t.brokerConn(ctx)
+			bch <- bc{c, err}
+		}()
+		var stunMs int64
+		mine := LocalCandidates(ep.LocalPort())
+		if t.Stun != "" {
+			if sa, err := net.ResolveUDPAddr("udp4", t.Stun); err == nil {
+				sctx, scancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+				if ap, err := ep.Reflexive(sctx, sa); err == nil {
+					mine = append([]netip.AddrPort{ap}, mine...)
+				}
+				scancel()
 			}
-			scancel()
+			stunMs = time.Since(t0).Milliseconds()
 		}
-		st.StunMs = time.Since(t0).Milliseconds()
-	}
-	b := <-bch
-	if b.err != nil {
-		ep.Close()
-		return fail(b.err)
-	}
-	t1 := time.Now()
-	cands, tcands, err := lookupOn(b.c, t.ServerFP, mine)
-	if err != nil && !errors.Is(err, ErrOffline) && !errors.Is(err, ErrDenied) {
-		// 预热的连接可能已经被对面关掉：现建一条再问一次
-		var c2 *tls.Conn
-		if c2, err = t.Broker.dial(ctx, t.ID); err == nil {
-			cands, tcands, err = lookupOn(c2, t.ServerFP, mine)
+		b := <-bch
+		if b.err != nil {
+			lch <- look{err: b.err, stunMs: stunMs}
+			return
+		}
+		t1 := time.Now()
+		u, tc, err := lookupOn(b.c, t.ServerFP, mine)
+		if err != nil && !errors.Is(err, ErrOffline) && !errors.Is(err, ErrDenied) {
+			// 预热的连接可能已经被对面关掉：现建一条再问一次
+			var c2 *tls.Conn
+			if c2, err = t.Broker.dial(ctx, t.ID); err == nil {
+				u, tc, err = lookupOn(c2, t.ServerFP, mine)
+			}
+		}
+		lch <- look{u, tc, err, stunMs, time.Since(t1).Milliseconds()}
+	}()
+	var r *DialResult
+	var lastErr error
+	lookPending := true
+	for r == nil && (racing > 0 || lookPending) {
+		select {
+		case x := <-results:
+			racing--
+			if x.err == nil {
+				r = x.r
+			} else if lastErr == nil || errors.Is(x.err, ErrWrongServer) {
+				lastErr = x.err
+			}
+		case l := <-lch:
+			lookPending = false
+			st.StunMs, st.LookupMs = l.stunMs, l.lookMs
+			if l.err != nil {
+				lastErr = l.err // 牵线这条路不通：还可以等直接试的结果
+				continue
+			}
+			st.Cands = len(l.udp) + len(l.tcp)
+			if st.Cands == 0 {
+				lastErr = errors.New("服务器没有给出可连的地址")
+				continue
+			}
+			t.saveKnown(l.udp, l.tcp)
+			racing++
+			go func() {
+				r, err := t.race(ctx, ep, l.udp, l.tcp)
+				results <- rr{r, err}
+			}()
 		}
 	}
-	st.LookupMs = time.Since(t1).Milliseconds()
-	if err != nil {
+	if r == nil {
 		ep.Close()
-		return fail(err)
+		return fail(lastErr)
 	}
-	st.Cands = len(cands) + len(tcands)
-	if st.Cands == 0 {
-		ep.Close()
-		return fail(errors.New("服务器没有给出可连的地址"))
-	}
-	r, err := t.race(ctx, ep, cands, tcands)
-	if err != nil {
-		ep.Close()
-		return fail(err)
+	if racing > 0 { // 另一路晚到的不要了
+		go func(n int) {
+			for ; n > 0; n-- {
+				if x := <-results; x.err == nil {
+					x.r.Client.Close()
+				}
+			}
+		}(racing)
 	}
 	st.Connected, st.Via, st.ConnectMs = true, r.Via, time.Since(t0).Milliseconds()
 	st.Path = "wan"
@@ -314,4 +372,38 @@ func (t *Tunnel) race(ctx context.Context, ep *Endpoint, udp, tcp []netip.AddrPo
 	}
 	cancel()
 	return nil, last
+}
+
+// ---------- 记住服务器的地址 ----------
+
+type knownAddrs struct {
+	UDP []string `json:"udp"`
+	TCP []string `json:"tcp"`
+}
+
+func (t *Tunnel) knownPath() string {
+	return filepath.Join(t.Dir, "known-"+t.ServerFP+".json")
+}
+
+func (t *Tunnel) loadKnown() (udp, tcp []netip.AddrPort) {
+	if t.Dir == "" {
+		return
+	}
+	b, err := os.ReadFile(t.knownPath())
+	if err != nil {
+		return
+	}
+	var k knownAddrs
+	if json.Unmarshal(b, &k) != nil {
+		return
+	}
+	return parseCands(k.UDP), parseCands(k.TCP)
+}
+
+func (t *Tunnel) saveKnown(udp, tcp []netip.AddrPort) {
+	if t.Dir == "" {
+		return
+	}
+	b, _ := json.Marshal(knownAddrs{fmtCands(udp), fmtCands(tcp)})
+	os.WriteFile(t.knownPath(), b, 0o600)
 }

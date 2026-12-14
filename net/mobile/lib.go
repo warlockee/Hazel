@@ -64,6 +64,7 @@ func HazelTunnel(dir, broker, brokerFP, serverFP, stun *C.char) C.int {
 		ID:       id,
 		Broker:   core.BrokerAddr{Addr: C.GoString(broker), FP: C.GoString(brokerFP)},
 		ServerFP: fp,
+		Dir:      C.GoString(dir),
 		Stun:     C.GoString(stun),
 	}
 	port, err := t.Start()

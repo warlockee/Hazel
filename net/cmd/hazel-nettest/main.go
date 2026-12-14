@@ -57,7 +57,7 @@ func main() {
 		fmt.Println(id.Fingerprint())
 
 	case "tunnel": // 和 App 用的是同一段代码：开本机入口，发一个请求触发连接，打印结果
-		t := &core.Tunnel{ID: id, Broker: core.BrokerAddr{Addr: *brokerAddr, FP: *brokerFP}, ServerFP: *fp, Stun: *stun, ForceTCP: *forceTCP}
+		t := &core.Tunnel{ID: id, Broker: core.BrokerAddr{Addr: *brokerAddr, FP: *brokerFP}, ServerFP: *fp, Stun: *stun, ForceTCP: *forceTCP, Dir: *dir}
 		port, err := t.Start()
 		must(err)
 		if *listen != "" { // 固定端口方便脚本用
