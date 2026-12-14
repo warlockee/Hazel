@@ -12,13 +12,14 @@
 
 - **服务端**（`nas-backend/`）：Node + ffmpeg，零依赖，Docker 一条命令起来。按文件夹自动分类、截封面；能直接播的直接给原文件，其余边转边播；可选在本机生成外语片的中文字幕（不发到任何外部服务）。设备用连接码 / 邀请链接加入，管理员随时撤销。
 - **客户端**（`flutter_proto/`，Flutter）：竖屏信息流、片库、搜索、收藏、观看记录、待播队列；手机用系统播放器，桌面用 mpv。
+- **远程访问**（`net/`，Go）：出门在外，App 直接连回家里的服务器——不用开路由器端口，不用 VPN，影片数据只在你的设备和服务器之间传。靠的是打洞：一个很小的牵线服务只帮两边交换地址，不经手任何数据。设备凭连接码配对，吊销即失效。
 - **下载站**（`deploy/web/`）：https://get.infer.ing ，各平台安装包和应用内更新的版本清单。
 
 ## 快速开始
 
 把 `/path/to/media` 换成放影片的文件夹：
 
-    docker run -d --name hazel --restart unless-stopped -p 17680:8080 \
+    docker run -d --name hazel --restart unless-stopped -p 17680:8080 -p 17681:17681/udp -p 17681:17681/tcp \
       -v /path/to/media:/media:ro -v hazel_data:/data ghcr.io/warlockee/hazel-server:latest
 
 然后用浏览器打开 `http://<这台机器的局域网 IP>:17680/setup`，用手机扫页面上的二维码，按提示装好 App 就连上了。群晖、飞牛、Unraid 的装法和常见问题见 [`docs/install.md`](docs/install.md)。

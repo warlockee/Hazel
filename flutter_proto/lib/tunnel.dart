@@ -211,6 +211,13 @@ class Tunnel {
         : 'Direct · $where · $how · connected in ${s['connect_ms']} ms$detail · #${s['connects']}';
   }
 
+  /// App 回到前台：系统可能趁后台把本机入口的端口收走了，让网络核心检查并重开
+  static void resumed() {
+    try {
+      _lib?.lookupFunction<_VoidC, _VoidD>('HazelResume')();
+    } catch (_) {}
+  }
+
   /// 网络变了：丢掉现有连接，下一个请求重连
   static void reset() => _lib?.lookupFunction<_VoidC, _VoidD>('HazelReset')();
 }

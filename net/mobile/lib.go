@@ -175,6 +175,21 @@ func HazelReset() {
 	}
 }
 
+// HazelResume 在 App 回到前台时调：检查各个本机入口还在不在（系统可能趁后台把端口收走了），不在就重开。
+//
+//export HazelResume
+func HazelResume() {
+	mu.Lock()
+	ts := make([]*core.Tunnel, 0, len(tunnels))
+	for _, e := range tunnels {
+		ts = append(ts, e.t)
+	}
+	mu.Unlock()
+	for _, t := range ts {
+		go t.Revive() // 不占用界面线程
+	}
+}
+
 //export HazelLastError
 func HazelLastError() *C.char {
 	mu.Lock()

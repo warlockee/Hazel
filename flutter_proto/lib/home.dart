@@ -18,6 +18,7 @@ import 'desktop/theme.dart';
 import 'feed.dart';
 import 'library.dart';
 import 'store.dart';
+import 'tunnel.dart';
 import 'ui.dart';
 import 'lang.dart';
 
@@ -79,7 +80,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.resumed) _checkLibrary();
+    if (s == AppLifecycleState.resumed) {
+      Tunnel.resumed();
+      _checkLibrary();
+    }
   }
 
   Future<void> _first() async {

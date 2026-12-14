@@ -38,7 +38,8 @@ type Tunnel struct {
 	attCancel context.CancelFunc
 	failAt    time.Time // 上次直连失败的时间
 	fails     int       // 连续失败次数
-	route     string    // 建连时本机的出口地址
+	closed    bool
+	route     string // 建连时本机的出口地址
 	routeAt   time.Time
 	fb        http.Handler
 	fbURL     string
@@ -117,9 +118,55 @@ func (t *Tunnel) Start() (int, error) {
 		return 0, err
 	}
 	t.ln = ln
-	go http.Serve(ln, t)
+	port := ln.Addr().(*net.TCPAddr).Port
+	go t.serveLoop(ln, port)
 	t.Warm()
-	return ln.Addr().(*net.TCPAddr).Port, nil
+	return port, nil
+}
+
+// serveLoop 守着本机入口。手机上 App 切到后台久了，系统会把监听的端口收走：
+// 这时在同一个端口上重新监听（App 那边记着这个端口，播放地址里也有它）。
+func (t *Tunnel) serveLoop(ln net.Listener, port int) {
+	for {
+		http.Serve(ln, t)
+		for i := 0; ; i++ {
+			t.mu.Lock()
+			closed := t.closed
+			t.mu.Unlock()
+			if closed {
+				return
+			}
+			l2, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+			if err == nil {
+				t.mu.Lock()
+				if t.closed {
+					t.mu.Unlock()
+					l2.Close()
+					return
+				}
+				t.ln, ln = l2, l2
+				t.mu.Unlock()
+				break
+			}
+			time.Sleep(min(100*time.Millisecond<<min(i, 5), 2*time.Second))
+		}
+	}
+}
+
+// Revive 在 App 回到前台时调：本机入口连不上了就重开，顺便把牵线连接预热好。
+func (t *Tunnel) Revive() {
+	t.mu.Lock()
+	ln := t.ln
+	t.mu.Unlock()
+	if ln == nil {
+		return
+	}
+	if c, err := net.DialTimeout("tcp", ln.Addr().String(), 300*time.Millisecond); err == nil {
+		c.Close()
+	} else {
+		ln.Close() // serveLoop 会在同一个端口上重开
+	}
+	t.Warm()
 }
 
 func (t *Tunnel) Status() TunnelStatus {
@@ -140,6 +187,7 @@ func (t *Tunnel) Status() TunnelStatus {
 func (t *Tunnel) Close() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.closed = true
 	if t.ln != nil {
 		t.ln.Close()
 	}
