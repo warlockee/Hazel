@@ -19,6 +19,7 @@ import 'feed.dart';
 import 'library.dart';
 import 'store.dart';
 import 'ui.dart';
+import 'lang.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.api, required this.active, required this.bottomInset, required this.onSearch, required this.controller});
@@ -108,7 +109,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         items.insert(0, q.first);
       }
       if (items.isEmpty) {
-        setState(() => err = '片库里还没有视频');
+        setState(() => err = L.libraryEmpty);
         return;
       }
       Store.i.dequeue(items.first.id);
@@ -191,7 +192,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _recompose();
     if (i + 1 >= shown.length) return false;
     final next = shown[i + 1];
-    if (Store.i.inQueue(next.id)) toast('接着播放待播：${next.title}');
+    if (Store.i.inQueue(next.id)) toast(L.queueNextToast(next.title));
     _after(() => feed.jumpToIndex(i + 1, animate: true));
     return true;
   }
@@ -230,7 +231,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       rest.addAll(fresh);
       final total = (s['count'] as num?)?.toInt() ?? ids.length;
       final d = fresh.length;
-      toast('片库已更新 · 共 $total 个视频${d > 0 ? '（+$d）' : ''}');
+      toast('${L.libraryUpdated(total)}${d > 0 ? ' (+$d)' : ''}');
       _recompose();
     } on ApiError catch (e) {
       if (e.msg == 'not_found') _libOff = true;
@@ -255,9 +256,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         setState(() => err = null);
                         _first();
                       },
-                      child: const Text('重试'),
+                      child: Text(L.retry),
                     ),
-                    TextButton(onPressed: Store.i.leave, child: const Text('换一台服务器')),
+                    TextButton(onPressed: Store.i.leave, child: Text(L.switchToAnother)),
                   ]),
                 ),
         ),
@@ -309,10 +310,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               child: ListenableBuilder(
                 listenable: Store.i,
-                builder: (_, __) => Row(mainAxisSize: MainAxisSize.min, children: [
+                builder: (_, _) => Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.video_library_outlined, size: 16, color: Colors.white),
                   const SizedBox(width: 6),
-                  Text(Store.i.queue.isEmpty ? '片库' : '片库 · 待播 ${Store.i.queue.length}', style: const TextStyle(color: Colors.white, fontSize: 13)),
+                  Text(Store.i.queue.isEmpty ? L.library : L.libraryWithQueue(Store.i.queue.length), style: const TextStyle(color: Colors.white, fontSize: 13)),
                 ]),
               ),
             ),
@@ -335,7 +336,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ListTile(
               leading: Icon(c.server == st.server ? Icons.check_circle_rounded : Icons.dns_outlined, color: c.server == st.server ? Theme.of(ctx).colorScheme.primary : null),
               title: Text(c.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(c.server == st.server ? '正在这台上' : (c.token.isEmpty ? '要重新输入连接码' : '点一下换过去')),
+              subtitle: Text(c.server == st.server ? L.currentServer : (c.token.isEmpty ? L.needCodeAgain : L.tapToSwitch)),
               enabled: c.server == st.server || c.token.isNotEmpty,
               onTap: () {
                 Navigator.pop(ctx);
@@ -345,8 +346,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           const Divider(height: 8),
           ListTile(
             leading: const Icon(Icons.list_rounded),
-            title: const Text('服务器列表'),
-            subtitle: const Text('添加、改名、退出某台服务器'),
+            title: Text(L.serverList),
+            subtitle: Text(L.serverListSub),
             onTap: () {
               Navigator.pop(ctx);
               st.leave();
@@ -398,10 +399,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                           child: ListenableBuilder(
                             listenable: Store.i,
-                            builder: (_, __) => Row(mainAxisSize: MainAxisSize.min, children: [
+                            builder: (_, _) => Row(mainAxisSize: MainAxisSize.min, children: [
                               const Icon(Icons.video_library_outlined, size: 16, color: Colors.white),
                               const SizedBox(width: 6),
-                              Text(Store.i.queue.isEmpty ? '片库' : '片库 · 待播 ${Store.i.queue.length}', style: const TextStyle(color: Colors.white, fontSize: 13)),
+                              Text(Store.i.queue.isEmpty ? L.library : L.libraryWithQueue(Store.i.queue.length), style: const TextStyle(color: Colors.white, fontSize: 13)),
                             ]),
                           ),
                         ),

@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api.dart';
 import 'crash.dart';
@@ -28,6 +29,8 @@ import 'servers.dart';
 import 'store.dart';
 import 'ui.dart';
 import 'update.dart';
+import 'l10n/app_localizations.dart';
+import 'lang.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,21 +46,47 @@ Future<void> main() async {
   // 播放器和服务端之间的本机代理：连接常热、提前取片头（见 netproxy.dart）。起不来就算了，播放照旧直连
   MediaProxy.i.base = () => Store.i.api?.keyed;
   unawaited(MediaProxy.i.start().then((_) { final s = Store.i.api?.server; if (s != null) MediaProxy.i.warm(s); }, onError: (_) {}));
-  Api.onAuthLost = () => Store.i.signOut(notice: '这台设备的连接码已失效，请重新输入');
+  Api.onAuthLost = () => Store.i.signOut(notice: L.errCodeExpired);
   if (!isDesktop) Native.orientation('portrait');
   runApp(const App());
   Links.init();
 }
 
-class App extends StatelessWidget {
+class App extends StatefulWidget {
   const App({super.key});
+  @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // 系统语言变了（设置里选的是「跟随系统」时才有影响）
+  @override
+  void didChangeLocales(List<Locale>? locales) => applyLang(Store.i.lang);
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Store.i,
-    builder: (_, __) => MaterialApp(
+    builder: (_, _) => MaterialApp(
       title: appName,
       navigatorKey: navKey,
       debugShowCheckedModeBanner: false,
+      locale: appLocale,
+      // 界面组件用的是 flutter/material，它自己的文案（返回、关闭…）要配 flutter_localizations 里的这几个；
+      // 生成的 AppLocalizations.localizationsDelegates 配的是 material_ui 包的，对不上
+      localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: isDesktop ? buildDeskTheme(Store.i.dark) : buildTheme(Store.i.dark),
       home: const Gate(),
     ),
@@ -70,7 +99,7 @@ class Gate extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Store.i,
-    builder: (_, __) {
+    builder: (_, _) {
       final api = Store.i.api;
       if (isDesktop) {
         return api == null
@@ -141,8 +170,8 @@ class _LandingState extends State<Landing> {
               setState(() => connect = true);
             },
           ),
-          _Outside(title: '搜索', icon: Icons.search_rounded, text: '搜的是服务器上的片子。\n先在「远端」选一台服务器进去。', onRemote: () => setState(() => tab = 0)),
-          _Outside(title: '我的', icon: Icons.person_outline_rounded, text: '收藏和观看历史是跟着服务器存的。\n先在「远端」选一台服务器进去。', onRemote: () => setState(() => tab = 0)),
+          _Outside(title: L.search, icon: Icons.search_rounded, text: L.outsideSearch, onRemote: () => setState(() => tab = 0)),
+          _Outside(title: L.tabMe, icon: Icons.person_outline_rounded, text: L.outsideMe, onRemote: () => setState(() => tab = 0)),
           const LocalHome(embedded: true, bottomInset: barH),
         ]),
         Positioned(left: 0, right: 0, bottom: 0, child: _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: false)),
@@ -162,7 +191,7 @@ class _Outside extends StatelessWidget {
   Widget build(BuildContext context) {
     final hint = Theme.of(context).hintColor;
     return Scaffold(
-      appBar: AppBar(title: Text(title), automaticallyImplyLeading: false, actions: [IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: '设置')]),
+      appBar: AppBar(title: Text(title), automaticallyImplyLeading: false, actions: [IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)]),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(32, 0, 32, 120),
@@ -171,7 +200,7 @@ class _Outside extends StatelessWidget {
             const SizedBox(height: 12),
             Text(text, textAlign: TextAlign.center, style: TextStyle(color: hint, height: 1.5)),
             const SizedBox(height: 16),
-            FilledButton.tonal(onPressed: onRemote, child: const Text('去「远端」')),
+            FilledButton.tonal(onPressed: onRemote, child: Text(L.goToServers)),
           ]),
         ),
       ),
@@ -241,11 +270,11 @@ class _LoginPageState extends State<LoginPage> {
     final code = Invite.normCode(ctl.text);
     if (busy) return;
     if (server.isEmpty) {
-      setState(() => err = '先填写服务器地址（点上面的「更改」）');
+      setState(() => err = L.enterServerFirst);
       return;
     }
     if (code.length != 12) {
-      setState(() => err = '连接码是 12 位字母和数字');
+      setState(() => err = L.codeFormat);
       return;
     }
     setState(() {
@@ -271,7 +300,7 @@ class _LoginPageState extends State<LoginPage> {
     final d = await Clipboard.getData('text/plain');
     final inv = Invite.parse(d?.text);
     if (inv == null) {
-      toast('剪贴板里没有邀请链接或连接码');
+      toast(L.clipboardEmpty);
       return;
     }
     _apply(inv);
@@ -283,27 +312,27 @@ class _LoginPageState extends State<LoginPage> {
     final v = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('服务器地址'),
+        title: Text(L.serverAddress),
         content: TextField(
           controller: c,
           autofocus: true,
           keyboardType: TextInputType.url,
           autocorrect: false,
-          decoration: const InputDecoration(hintText: '例如 http://192.168.1.10:17680', helperText: '自己架的服务器：地址在服务器的设置页上'),
+          decoration: InputDecoration(hintText: L.serverAddrHint, helperText: L.serverAddrHelp),
           onSubmitted: (t) => Navigator.pop(ctx, t),
         ),
         actions: [
           if (builtinServer.isNotEmpty && server != builtinServer)
-            TextButton(onPressed: () => Navigator.pop(ctx, builtinServer), child: const Text('恢复默认')),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('好')),
+            TextButton(onPressed: () => Navigator.pop(ctx, builtinServer), child: Text(L.restoreDefault)),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(L.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(L.ok)),
         ],
       ),
     );
     if (v == null) return;
     final n = Invite.normServer(v);
     if (n == null) {
-      toast('地址不对：要以 http:// 或 https:// 开头');
+      toast(L.addrMustHttp);
       return;
     }
     setState(() {
@@ -328,16 +357,16 @@ class _LoginPageState extends State<LoginPage> {
               children: [
                 const Align(alignment: Alignment.centerLeft, child: HazelLockup(size: 60)),
                 const SizedBox(height: 20),
-                Text('点管理员发来的邀请链接会自动连上；也可以粘贴邀请链接，或手动输入连接码。', style: TextStyle(color: Theme.of(context).hintColor, height: 1.5)),
+                Text(L.loginIntro, style: TextStyle(color: Theme.of(context).hintColor, height: 1.5)),
                 const SizedBox(height: 16),
                 Row(children: [
                   Icon(Icons.dns_outlined, size: 18, color: Theme.of(context).hintColor),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(server.isEmpty ? '还没有填写服务器' : serverLabel(server),
+                    child: Text(server.isEmpty ? L.noServerYet : serverLabel(server),
                         key: const Key('server'), overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
-                  TextButton(onPressed: busy ? null : _editServer, child: const Text('更改')),
+                  TextButton(onPressed: busy ? null : _editServer, child: Text(L.change)),
                 ]),
                 const SizedBox(height: 8),
                 TextField(
@@ -367,21 +396,21 @@ class _LoginPageState extends State<LoginPage> {
                   onSubmitted: (_) => submit(),
                   decoration: InputDecoration(
                     border: const OutlineInputBorder(),
-                    labelText: '连接码',
+                    labelText: L.accessCode,
                     hintText: 'XXXX-XXXX-XXXX',
                     errorText: err,
                     errorMaxLines: 3,
-                    suffixIcon: IconButton(onPressed: paste, icon: const Icon(Icons.content_paste_rounded), tooltip: '粘贴邀请链接'),
+                    suffixIcon: IconButton(onPressed: paste, icon: const Icon(Icons.content_paste_rounded), tooltip: L.pasteInvite),
                   ),
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: busy ? null : submit,
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                  child: Text(busy ? '连接中…' : '连接'),
+                  child: Text(busy ? L.connecting : L.connect),
                 ),
                 const SizedBox(height: 8),
-                if (widget.onBack != null) TextButton(onPressed: widget.onBack, child: const Text('先不连，看本机的视频')),
+                if (widget.onBack != null) TextButton(onPressed: widget.onBack, child: Text(L.skipToLocal)),
               ],
             ),
           ),
@@ -476,7 +505,7 @@ class _ShellState extends State<Shell> {
           SystemNavigator.pop();
         } else {
           _backAt = now;
-          toast('再按一次返回键退出');
+          toast(L.backAgain);
         }
       },
       child: ValueListenableBuilder<bool>(
@@ -489,7 +518,7 @@ class _ShellState extends State<Shell> {
             children: [
               ValueListenableBuilder<int>(
                 valueListenable: pageDepth,
-                builder: (_, depth, __) => IndexedStack(
+                builder: (_, depth, _) => IndexedStack(
                   index: tab,
                   children: [
                     HomePage(api: widget.api, active: tab == 0 && depth == 0, bottomInset: barH, onSearch: _goSearch, controller: home),
@@ -523,10 +552,10 @@ class _TabBar extends StatelessWidget {
   final bool overVideo;
 
   // (页面序号, 图标…)：「本机」排在最前面，也是打开 App 时先看到的那页；「远端」= 服务器上的片子
-  static const _local = (3, Icons.smartphone_rounded, Icons.smartphone_rounded, '本机');
-  static const _remote = (0, Icons.cloud_outlined, Icons.cloud_rounded, '远端');
+  static (int, IconData, IconData, String) get _local => (3, Icons.smartphone_rounded, Icons.smartphone_rounded, L.tabLocal);
+  static (int, IconData, IconData, String) get _remote => (0, Icons.cloud_outlined, Icons.cloud_rounded, L.tabServers);
   /// 四个标签的位置不管进没进服务器都一样
-  static const items = [_local, _remote, (1, Icons.search_rounded, Icons.search_rounded, '搜索'), (2, Icons.person_outline_rounded, Icons.person_rounded, '我的')];
+  static List<(int, IconData, IconData, String)> get items => [_local, _remote, (1, Icons.search_rounded, Icons.search_rounded, L.search), (2, Icons.person_outline_rounded, Icons.person_rounded, L.tabMe)];
 
   @override
   Widget build(BuildContext context) {

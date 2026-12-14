@@ -7,6 +7,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'lang.dart';
+
 import 'api.dart';
 import 'desktop/mpv_backend.dart' show playStatsOn;
 import 'invite.dart';
@@ -87,6 +89,7 @@ class Store extends ChangeNotifier {
   bool gestureHintSeen = false;
   SubMode subMode = SubMode.zh;
   bool dark = true;
+  String lang = ''; // 界面语言：'' = 跟随系统，'zh'，'en'
 
   Api? get api => token == null ? null : Api(server, token);
 
@@ -111,6 +114,8 @@ class Store extends ChangeNotifier {
     isAdmin = j['isAdmin'] == true;
     _libFromJson(j);
     dark = j['dark'] != false;
+    lang = (j['lang'] as String?) ?? '';
+    langPref = lang;
     conns = [
       for (final c in (j['conns'] as List? ?? const []))
         if (c is Map && c['server'] is String && c['token'] is String)
@@ -206,6 +211,7 @@ class Store extends ChangeNotifier {
         'gestureHintSeen': gestureHintSeen,
         'subMode': subMode.name,
         'dark': dark,
+        'lang': lang,
       };
 
   Timer? _saveTimer;
@@ -399,5 +405,11 @@ class Store extends ChangeNotifier {
   void setDark(bool v) {
     dark = v;
     changed();
+  }
+
+  void setLang(String v) {
+    lang = v;
+    changed();
+    applyLang(v);
   }
 }

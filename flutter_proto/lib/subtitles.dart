@@ -9,13 +9,14 @@ import 'brand.dart';
 import 'desktop/theme.dart';
 import 'store.dart';
 import 'ui.dart';
+import 'lang.dart';
 
-const subLangs = [
-  ('auto', '自动识别'), ('ja', '日语'), ('es', '西班牙语'), ('en', '英语'), ('ko', '韩语'),
-  ('fr', '法语'), ('de', '德语'), ('ru', '俄语'), ('pt', '葡萄牙语'), ('it', '意大利语'),
+List<(String, String)> get subLangs => [
+  ('auto', L.langAuto), ('ja', L.langJa), ('es', L.langEs), ('en', L.langEn), ('ko', L.langKo),
+  ('fr', L.langFr), ('de', L.langDe), ('ru', L.langRu), ('pt', L.langPt), ('it', L.langIt),
 ];
 String langName(String? c) => subLangs.where((l) => l.$1 == c).firstOrNull?.$2 ?? (c ?? '');
-const _stageName = {'queued': '排队中', 'extract': '提取音频', 'transcribe': '识别语音', 'translate': '翻译成中文'};
+Map<String, String> get _stageName => {'queued': L.stageQueued, 'extract': L.stageExtract, 'transcribe': L.stageTranscribe, 'translate': L.stageTranslate};
 
 class Cue {
   Cue(this.s, this.e, this.t, this.z);
@@ -69,7 +70,7 @@ class Subs extends ChangeNotifier {
       status = s;
       if (state == 'done' && (was != 'done' || cues.isEmpty)) {
         await _loadCues();
-        if (!first && was != 'done') onToast?.call(cues.isEmpty ? '没有识别到对白（可能整段都是音乐或无人声）' : '字幕已生成');
+        if (!first && was != 'done') onToast?.call(cues.isEmpty ? L.subNoSpeech : L.subReady);
       }
       _poll?.cancel();
       if (busy) _poll = Timer(const Duration(milliseconds: 1500), _refresh);
@@ -224,55 +225,55 @@ class _SubMenuState extends State<_SubMenu> {
           final q = (s.status['queued'] as num?)?.toInt() ?? 0;
           body = [
             Text('${_stageName['${s.status['stage'] ?? 'queued'}'] ?? s.status['message'] ?? ''}'
-                '${s.state == 'queued' && q > 1 ? '（前面还有 ${q - 1} 个）' : ''}'),
+                '${s.state == 'queued' && q > 1 ? L.subAhead(q - 1) : ''}'),
             const SizedBox(height: 10),
             LinearProgressIndicator(value: s.state == 'queued' ? null : p.clamp(0, 1)),
             const SizedBox(height: 8),
-            Text('${s.status['language'] != null && '${s.status['language']}'.isNotEmpty ? '识别语言：${langName('${s.status['language']}')} · ' : ''}可以继续观看，完成后自动显示',
+            Text('${s.status['language'] != null && '${s.status['language']}'.isNotEmpty ? L.subDetected(langName('${s.status['language']}')) : ''}${L.subKeepWatching}',
                 style: const TextStyle(color: Colors.white54, fontSize: 12)),
             const SizedBox(height: 8),
-            Align(alignment: Alignment.centerRight, child: TextButton(onPressed: acting ? null : () => act(s.cancel), child: const Text('取消生成'))),
+            Align(alignment: Alignment.centerRight, child: TextButton(onPressed: acting ? null : () => act(s.cancel), child: Text(L.subCancel))),
           ];
         } else if (s.state == 'done' && !regen) {
           body = [
             Wrap(children: [
-              for (final (m, label) in [(SubMode.off, '关闭'), (SubMode.zh, '中文'), (SubMode.orig, '原文'), (SubMode.both, '双语')])
+              for (final (m, label) in [(SubMode.off, L.off), (SubMode.zh, L.subChinese), (SubMode.orig, L.subOriginal), (SubMode.both, L.subBoth)])
                 chip(label, st.subMode == m, (!s.translated && (m == SubMode.zh || m == SubMode.both)) ? null : () {
                   st.setSubMode(m);
                   Navigator.pop(context);
                 }),
             ]),
-            Text('${caps['asr'] == true && s.language.isNotEmpty ? '识别语言：${langName(s.language)} · ' : ''}共 ${s.cues.length} 条${s.translated ? '' : ' · 仅原文（未翻译）'}',
+            Text('${caps['asr'] == true && s.language.isNotEmpty ? L.subDetected(langName(s.language)) : ''}${L.subLines(s.cues.length)}${s.translated ? '' : ' ${L.subOrigOnly}'}',
                 style: const TextStyle(color: Colors.white54, fontSize: 12)),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              if (caps['asr'] == true) TextButton(onPressed: () => setState(() => regen = true), child: const Text('重新生成…')),
-              TextButton(onPressed: acting ? null : () => act(s.remove), child: const Text('删除字幕')),
+              if (caps['asr'] == true) TextButton(onPressed: () => setState(() => regen = true), child: Text(L.subRegenEllipsis)),
+              TextButton(onPressed: acting ? null : () => act(s.remove), child: Text(L.subDelete)),
             ]),
           ];
         } else if (caps['asr'] != true) {
           body = [
-            Text('这部视频还没有字幕，服务器也暂时不能自动生成。', style: const TextStyle(color: Colors.white70)),
+            Text(L.subUnavailable, style: const TextStyle(color: Colors.white70)),
             const SizedBox(height: 6),
-            const Text('也可以把同名的 .srt 字幕文件（如「片名.zh.srt」）放在视频旁边，会自动加载。', style: TextStyle(color: Colors.white54, fontSize: 12)),
+            Text(L.subSrtTip, style: TextStyle(color: Colors.white54, fontSize: 12)),
           ];
         } else {
           body = [
-            if (s.state == 'error') Text('上次生成失败：${s.status['message'] ?? ''}', style: const TextStyle(color: Colors.orangeAccent)),
-            const Text('视频说的是什么语言？', style: TextStyle(color: Colors.white70)),
+            if (s.state == 'error') Text(L.subLastFailed('${s.status['message'] ?? ''}'), style: const TextStyle(color: Colors.orangeAccent)),
+            Text(L.subWhichLang, style: TextStyle(color: Colors.white70)),
             const SizedBox(height: 8),
             Wrap(children: [for (final (c, n) in subLangs) chip(n, lang == c, () => setState(() => lang = c))]),
             if (lang == 'auto')
-              const Text('开头是音乐或没人说话时自动识别可能判错，已知语言时建议直接选。', style: TextStyle(color: Colors.white54, fontSize: 12)),
+              Text(L.subLangTip, style: TextStyle(color: Colors.white54, fontSize: 12)),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              if (regen) TextButton(onPressed: () => setState(() => regen = false), child: const Text('返回')),
+              if (regen) TextButton(onPressed: () => setState(() => regen = false), child: Text(L.back)),
               FilledButton(
                 onPressed: acting ? null : () => act(() async {
                   await s.start(lang, force: s.state == 'done');
                   regen = false;
                 }),
-                child: Text(regen ? '重新生成' : '生成字幕'),
+                child: Text(regen ? L.subRegen : L.subGenerate),
               ),
             ]),
           ];
@@ -281,7 +282,7 @@ class _SubMenuState extends State<_SubMenu> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('字幕', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+              Text(L.subtitles, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
               ...body,
               if (err != null) Text(err!, style: const TextStyle(color: Colors.orangeAccent)),

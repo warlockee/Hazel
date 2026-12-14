@@ -18,6 +18,7 @@ import 'local.dart';
 import 'store.dart';
 import 'ui.dart';
 import 'update.dart';
+import 'lang.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, required this.api, required this.onSignOut});
@@ -48,11 +49,11 @@ class _ProfilePageState extends State<ProfilePage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('断开连接？'),
-        content: const Text('断开后要重新输入这台服务器的连接码。收藏和观看记录保留在本机。只是想换一台服务器的话，用「换服务器」就行，不用断开。'),
+        title: Text(L.disconnectTitle),
+        content: Text(L.disconnectBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('断开')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(L.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(L.disconnect)),
         ],
       ),
     );
@@ -74,38 +75,43 @@ class _ProfilePageState extends State<ProfilePage> {
           return ListView(padding: EdgeInsets.fromLTRB(16, pad.top + 8, 16, 120), children: [
             Row(children: [
               const Spacer(),
-              IconButton(onPressed: () => pushPage(SettingsPage(api: widget.api, onSignOut: widget.onSignOut)), icon: const Icon(Icons.settings_outlined), tooltip: '设置'),
+              IconButton(onPressed: () => pushPage(SettingsPage(api: widget.api, onSignOut: widget.onSignOut)), icon: const Icon(Icons.settings_outlined), tooltip: L.settings),
             ]),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Row(children: [
+                child: Column(children: [
+                  Row(children: [
                   CircleAvatar(radius: 26, child: Text(st.name.isEmpty ? '?' : st.name.characters.first, style: const TextStyle(fontSize: 22))),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(st.name.isEmpty ? '这台设备' : st.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                      Text(st.name.isEmpty ? L.thisDevice : st.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 2),
-                      Text('已连接 ${st.labelOf(st.server)}${st.isAdmin ? ' · 管理员' : ''}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
+                      Text('${L.connectedTo(st.labelOf(st.server))}${st.isAdmin ? ' · ${L.admin}' : ''}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
                     ]),
                   ),
-                  TextButton(onPressed: Store.i.leave, child: const Text('换服务器')),
-                  TextButton(onPressed: _disconnect, child: const Text('断开')),
+                  ]),
+                  // 按钮单独一行：英文比中文长，和名字挤在一行会把名字挤成好几行
+                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    TextButton(onPressed: Store.i.leave, child: Text(L.switchServer)),
+                    TextButton(onPressed: _disconnect, child: Text(L.disconnect)),
+                  ]),
                 ]),
               ),
             ),
             if (st.isAdmin)
               ListTile(
                 leading: const Icon(Icons.devices_other_rounded),
-                title: const Text('设备管理'),
-                subtitle: const Text('给新设备生成连接码、吊销旧设备'),
+                title: Text(L.devices),
+                subtitle: Text(L.devicesSub),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => pushPage(DevicesPage(api: widget.api)),
               ),
             ListTile(
               leading: const Icon(Icons.folder_open_rounded),
-              title: const Text('本机视频'),
-              subtitle: const Text('直接播这台设备上的视频，不经服务器'),
+              title: Text(L.localVideos),
+              subtitle: Text(L.localVideosSub),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => pushPage(const LocalHome()),
             ),
@@ -113,8 +119,8 @@ class _ProfilePageState extends State<ProfilePage> {
             Row(children: [
               SegmentedButton<bool>(
                 segments: [
-                  ButtonSegment(value: false, label: Text('我的收藏 ${st.favs.length}')),
-                  ButtonSegment(value: true, label: Text('观看历史 ${st.history.length}')),
+                  ButtonSegment(value: false, label: Text('${L.myFavorites} ${st.favs.length}')),
+                  ButtonSegment(value: true, label: Text('${L.watchHistory} ${st.history.length}')),
                 ],
                 selected: {showHistory},
                 onSelectionChanged: (s) => setState(() => showHistory = s.first),
@@ -126,24 +132,24 @@ class _ProfilePageState extends State<ProfilePage> {
                     final ok = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
-                        title: const Text('清空观看历史？'),
-                        content: const Text('续播位置也会一起清掉。'),
+                        title: Text(L.clearHistoryTitle),
+                        content: Text(L.clearHistoryBody),
                         actions: [
-                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-                          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('清空')),
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(L.cancel)),
+                          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(L.clear)),
                         ],
                       ),
                     );
                     if (ok == true) st.clearHistory();
                   },
-                  child: const Text('清空'),
+                  child: Text(L.clear),
                 ),
             ]),
             const SizedBox(height: 12),
             if (ids.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Center(child: Text(showHistory ? '还没有看过的视频' : '还没有收藏\n在播放页右侧点「收藏」', textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, height: 1.6))),
+                child: Center(child: Text(showHistory ? L.historyEmpty : L.favsEmpty, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, height: 1.6))),
               )
             else
               GridView.count(
@@ -165,7 +171,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           api: widget.api,
                           films: films,
                           index: i,
-                          title: showHistory ? '观看历史' : '我的收藏',
+                          title: showHistory ? L.watchHistory : L.myFavorites,
                           startTime: h != null && !h.finished ? h.t : null,
                         ));
                       },
@@ -180,9 +186,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
   String? _histBadge(Hist? h) {
     if (h == null) return null;
-    if (h.finished) return '已看完';
+    if (h.finished) return L.watched;
     if (h.t < 3) return null;
-    return '看到 ${fmtSec(h.t)}';
+    return L.watchedTo(fmtSec(h.t));
   }
 }
 
@@ -222,6 +228,8 @@ class _SettingsPageState extends State<SettingsPage> {
     Native.info().then((i) => mounted ? setState(() => version = '${i['versionName']}') : null);
   }
 
+  String _langName(String v) => v == 'zh' ? '中文' : (v == 'en' ? 'English' : L.langSystem);
+
   Widget _section(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
         child: Text(t, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 13, fontWeight: FontWeight.w600)),
@@ -230,63 +238,82 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
+      appBar: AppBar(title: Text(L.settings)),
       body: ListenableBuilder(
         listenable: Store.i,
         builder: (context, _) {
           final st = Store.i;
           final host = Uri.tryParse(st.server)?.host ?? st.server;
           return ListView(children: [
-            _section('外观'),
-            SwitchListTile(title: const Text('深色外观'), subtitle: const Text('播放页始终是深色'), value: st.dark, onChanged: st.setDark),
-            _section('播放'),
+            _section(L.secAppearance),
+            SwitchListTile(title: Text(L.darkMode), subtitle: Text(L.darkModeSub), value: st.dark, onChanged: st.setDark),
+            ListTile(
+              title: Text(L.language),
+              subtitle: Text(_langName(st.lang)),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => showDialog(
+                context: context,
+                builder: (ctx) => SimpleDialog(title: Text(L.language), children: [
+                  for (final v in const ['', 'zh', 'en'])
+                    ListTile(
+                      title: Text(_langName(v)),
+                      trailing: st.lang == v ? const Icon(Icons.check_rounded) : null,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        st.setLang(v);
+                      },
+                    ),
+                ]),
+              ),
+            ),
+            _section(L.secPlayback),
             SwitchListTile(
-              title: const Text('启动时静音'),
-              subtitle: Text(st.muteOnStartup ? '每次打开都从静音开始' : '记住上次的声音开关'),
+              title: Text(L.muteOnStart),
+              subtitle: Text(st.muteOnStartup ? L.muteOnStartOn : L.muteOnStartOff),
               value: st.muteOnStartup,
               onChanged: st.setMuteOnStartup,
             ),
             SwitchListTile(
-              title: const Text('显示播放信息'),
-              subtitle: const Text('在播放页上显示起播、跳转用了多久，以及解码方式'),
+              title: Text(L.showStats),
+              subtitle: Text(L.showStatsSub),
               value: st.showStats,
               onChanged: st.setShowStats,
             ),
-            _section('本地数据'),
-            if (widget.api != null) ListTile(title: const Text('收藏和观看记录'), trailing: const Icon(Icons.chevron_right_rounded), onTap: () {
+            _section(L.secLocalData),
+            if (widget.api != null) ListTile(title: Text(L.favsAndHistory), trailing: const Icon(Icons.chevron_right_rounded), onTap: () {
                 Navigator.pop(context);
                 deskGoTab?.call(2);
-              }, subtitle: Text('${st.favs.length} 部收藏 · ${st.history.length} 条观看记录 · 待播 ${st.queue.length} 部')),
+              }, subtitle: Text(L.dataSummary(st.favs.length, st.history.length, st.queue.length))),
             ListTile(
-              title: const Text('清理缓存'),
-              subtitle: const Text('清掉封面图片缓存；收藏、历史和登录都保留'),
+              title: Text(L.clearCache),
+              subtitle: Text(L.clearCacheSub),
               onTap: () {
                 PaintingBinding.instance.imageCache
                   ..clear()
                   ..clearLiveImages();
-                toast('缓存已清理');
+                toast(L.cacheCleared);
               },
             ),
             if (widget.api != null && st.isAdmin) ...[
-              _section('管理'),
+              _section(L.secManage),
               ListTile(
-                title: const Text('设备管理'),
+                title: Text(L.devices),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => pushPage(DevicesPage(api: widget.api!)),
               ),
             ],
             if (widget.api != null) ...[
-              _section('连接'),
+              _section(L.secConnection),
               ListTile(
-                title: const Text('服务器'),
+                title: Text(L.server),
                 subtitle: Text(host),
-                trailing: TextButton(onPressed: () => _changeCode(context), child: const Text('更换连接码')),
+                trailing: TextButton(onPressed: () => _changeCode(context), child: Text(L.changeCode)),
               ),
             ],
-            _section('其他'),
+            _section(L.secOther),
             ListTile(
-              title: const Text('检查更新'),
-              subtitle: Text('当前版本 $version'),
+              title: Text(L.checkUpdates),
+              subtitle: Text(L.currentVersion(version)),
               trailing: checking ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : null,
               onTap: checking
                   ? null
@@ -294,19 +321,19 @@ class _SettingsPageState extends State<SettingsPage> {
                       setState(() => checking = true);
                       final r = isDesktop ? await DeskUpdater.check(context, manual: true) : await Updater.check(context, manual: true);
                       if (mounted) setState(() => checking = false);
-                      if (r == UpdateResult.upToDate) toast('已经是最新版本（$version）', d: const Duration(seconds: 3));
-                      if (r == UpdateResult.failed) toast('检查更新失败，请检查网络', d: const Duration(seconds: 3));
-                      if (r == UpdateResult.skipped) toast('正在检查更新，请稍候', d: const Duration(seconds: 3));
+                      if (r == UpdateResult.upToDate) toast(L.upToDate(version), d: const Duration(seconds: 3));
+                      if (r == UpdateResult.failed) toast(L.updCheckFailed, d: const Duration(seconds: 3));
+                      if (r == UpdateResult.skipped) toast(L.updChecking, d: const Duration(seconds: 3));
                     },
             ),
             ListTile(
-              title: const Text('关于'),
-              subtitle: Text('Hazel 榛子 ${isDesktop ? (Platform.isMacOS ? 'macOS' : (Platform.isWindows ? 'Windows' : 'Linux')) : (Platform.isIOS ? 'iPhone' : '安卓')} 版 $version'),
+              title: Text(L.about),
+              subtitle: Text(L.aboutLine(isDesktop ? (Platform.isMacOS ? 'macOS' : (Platform.isWindows ? 'Windows' : 'Linux')) : (Platform.isIOS ? 'iPhone' : L.android), version)),
               onTap: widget.api == null
                   ? null
                   : () {
                       Clipboard.setData(ClipboardData(text: st.server));
-                      toast('已复制服务器地址');
+                      toast(L.serverCopied);
                     },
             ),
           ]);
@@ -319,11 +346,11 @@ class _SettingsPageState extends State<SettingsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('更换连接码？'),
-        content: const Text('会断开当前连接，回到输入连接码的页面。收藏和观看记录保留在本机。'),
+        title: Text(L.changeCodeTitle),
+        content: Text(L.changeCodeBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('断开并重新输入')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(L.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(L.changeCodeConfirm)),
         ],
       ),
     );
@@ -383,7 +410,7 @@ class _DevicesPageState extends State<DevicesPage> {
         title: Text(title),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('邀请「${d['name']}」：用那台手机的相机扫码，或者把链接发给它。', style: const TextStyle(fontSize: 13)),
+            Text(L.inviteHow('${d['name']}'), style: const TextStyle(fontSize: 13)),
             const SizedBox(height: 12),
             Center(
               child: Container(
@@ -394,33 +421,33 @@ class _DevicesPageState extends State<DevicesPage> {
             ),
             if (local) ...[
               const SizedBox(height: 8),
-              const Text('注意：本机是用 localhost 连的，别的设备用这个地址连不上。请在别的设备上手动填服务器的局域网地址。',
+              Text(L.localhostWarn,
                   style: TextStyle(fontSize: 12, color: Colors.orangeAccent)),
             ],
             const SizedBox(height: 12),
-            Text('服务器 ${serverLabel(server)}', style: const TextStyle(color: Colors.grey, fontSize: 13)),
+            Text('${L.server} ${serverLabel(server)}', style: const TextStyle(color: Colors.grey, fontSize: 13)),
             const SizedBox(height: 4),
             SelectableText('${d['code']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: 1.5, fontFeatures: [FontFeature.tabularFigures()])),
             const SizedBox(height: 8),
-            const Text('这个链接和码相当于钥匙，只发给要邀请的人。', style: TextStyle(fontSize: 12, color: Colors.grey)),
+            Text(L.inviteKeyWarn, style: TextStyle(fontSize: 12, color: Colors.grey)),
           ]),
         ),
         actions: [
           TextButton(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: '${d['code']}'));
-              toast('已复制连接码');
+              toast(L.codeCopied);
             },
-            child: const Text('复制连接码'),
+            child: Text(L.copyCode),
           ),
           TextButton(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: link));
-              toast('已复制邀请链接');
+              toast(L.inviteCopied);
             },
-            child: const Text('复制邀请链接'),
+            child: Text(L.copyInvite),
           ),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('好')),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(L.ok)),
         ],
       ),
     );
@@ -433,22 +460,22 @@ class _DevicesPageState extends State<DevicesPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: const Text('邀请新设备'),
+          title: Text(L.inviteNewDevice),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: '设备名，比如「客厅电视」')),
+            TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: L.deviceNameHint)),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: admin,
               onChanged: (v) => set(() => admin = v ?? false),
-              title: const Text('管理员'),
-              subtitle: const Text('可以管理其他设备'),
+              title: Text(L.admin),
+              subtitle: Text(L.adminSub),
             ),
           ]),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(L.cancel)),
             FilledButton(
-                onPressed: () => name.text.trim().isEmpty ? toast('先给设备起个名字') : Navigator.pop(ctx, true),
-                child: const Text('生成邀请')),
+                onPressed: () => name.text.trim().isEmpty ? toast(L.deviceNameFirst) : Navigator.pop(ctx, true),
+                child: Text(L.createInvite)),
           ],
         ),
       ),
@@ -457,7 +484,7 @@ class _DevicesPageState extends State<DevicesPage> {
     try {
       final d = await widget.api.createDevice(name.text.trim(), admin);
       await _load();
-      if (mounted) await _showCode('邀请已生成', d);
+      if (mounted) await _showCode(L.inviteCreated, d);
     } catch (e) {
       toast('$e');
     }
@@ -467,29 +494,29 @@ class _DevicesPageState extends State<DevicesPage> {
   Widget build(BuildContext context) {
     final ds = devices;
     return Scaffold(
-      appBar: AppBar(title: const Text('设备管理')),
-      floatingActionButton: FloatingActionButton.extended(onPressed: _create, icon: const Icon(Icons.add_rounded), label: const Text('邀请设备')),
+      appBar: AppBar(title: Text(L.devices)),
+      floatingActionButton: FloatingActionButton.extended(onPressed: _create, icon: const Icon(Icons.add_rounded), label: Text(L.inviteDevice)),
       body: ds == null
-          ? Center(child: err == null ? const CircularProgressIndicator() : Column(mainAxisSize: MainAxisSize.min, children: [Text(err!), TextButton(onPressed: _load, child: const Text('重试'))]))
+          ? Center(child: err == null ? const CircularProgressIndicator() : Column(mainAxisSize: MainAxisSize.min, children: [Text(err!), TextButton(onPressed: _load, child: Text(L.retry))]))
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.only(bottom: 96), children: [
                 for (final d in ds)
                   ListTile(
                     leading: Icon(d['admin'] == true ? Icons.admin_panel_settings_outlined : Icons.smartphone_rounded),
-                    title: Text('${d['name']}${d['id'] == self ? '（本机）' : ''}'),
-                    subtitle: Text('${d['admin'] == true ? '管理员 · ' : ''}连接码尾号 ${d['last4'] ?? ''} · ${'${d['created'] ?? ''}'.split('T').first}'),
+                    title: Text('${d['name']}${d['id'] == self ? L.thisDeviceMark : ''}'),
+                    subtitle: Text('${d['admin'] == true ? '${L.admin} · ' : ''}${L.codeEnding('${d['last4'] ?? ''}')} · ${'${d['created'] ?? ''}'.split('T').first}'),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       TextButton(
                         onPressed: () async {
                           try {
                             final c = await widget.api.deviceCode('${d['id']}');
-                            if (mounted) await _showCode('连接码', c);
+                            if (mounted) await _showCode(L.accessCode, c);
                           } catch (e) {
                             toast('$e');
                           }
                         },
-                        child: const Text('邀请'),
+                        child: Text(L.invite),
                       ),
                       if (d['id'] != self)
                         TextButton(
@@ -497,14 +524,14 @@ class _DevicesPageState extends State<DevicesPage> {
                             if (!confirm.tap(d['id'] as Object)) return;
                             try {
                               await widget.api.revokeDevice('${d['id']}');
-                              toast('已吊销「${d['name']}」');
+                              toast(L.revoked('${d['name']}'));
                               await _load();
                             } catch (e) {
                               toast('$e');
                             }
                           },
                           style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-                          child: Text(confirm.armed == d['id'] ? '再点一次吊销' : '吊销'),
+                          child: Text(confirm.armed == d['id'] ? L.tapAgainRevoke : L.revoke),
                         ),
                     ]),
                   ),

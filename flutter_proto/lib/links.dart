@@ -12,6 +12,7 @@ import 'native.dart';
 import 'openfile.dart';
 import 'store.dart';
 import 'ui.dart';
+import 'lang.dart';
 
 class Links {
   static StreamSubscription<String>? _sub;
@@ -38,13 +39,13 @@ class Links {
     final ok = await showDialog<bool>(
       context: ctx,
       builder: (c) => AlertDialog(
-        title: Text(same ? '换一个连接码？' : '连接到 ${serverLabel(target)}？'),
+        title: Text(same ? L.newCodeTitle : L.connectToQ(serverLabel(target))),
         content: Text(same
-            ? '收到一个新的连接码。会断开当前连接，用新的码重新连接。收藏和观看记录保留在本机。'
-            : '收到一个邀请。会从现在连着的 ${st.labelOf(st.server)} 换到这台服务器；原来那台留在「远端」的列表里，随时可以换回去。'),
+            ? L.newCodeBody
+            : L.inviteSwitchBody(st.labelOf(st.server))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('连接')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(L.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(L.connect)),
         ],
       ),
     );

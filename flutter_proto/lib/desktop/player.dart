@@ -22,6 +22,7 @@ import '../ui.dart';
 import 'smoke.dart';
 import 'state.dart';
 import 'theme.dart';
+import '../lang.dart';
 
 class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
   final slots = <int, Slot>{};
@@ -176,7 +177,7 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
         next();
         return;
       }
-      toast('播放完了 · 按空格重播');
+      toast(L.endedDesktop);
     } else if (!s.ended) {
       _endHandled = false;
     }
@@ -209,7 +210,7 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
   void volumeBy(double d) {
     final v = ((Store.i.muted ? 0.0 : Store.i.volume) + d).clamp(0.0, 1.0);
     Store.i.setVolume(v);
-    showFlash('音量 ${(v * 100).round()}%');
+    showFlash(L.volumePct((v * 100).round()));
   }
 
   void togglePlay() {
@@ -226,14 +227,14 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     final f = current;
     if (f == null || f.local) return;
     Store.i.toggleFav(f.id);
-    toast(Store.i.isFav(f.id) ? '已收藏' : '已取消收藏');
+    toast(Store.i.isFav(f.id) ? L.favorited : L.unfavorited);
   }
 
   void cycleSubs() {
     const order = [SubMode.off, SubMode.both, SubMode.zh, SubMode.orig];
     final m = order[(order.indexOf(Store.i.subMode) + 1) % order.length];
     Store.i.setSubMode(m);
-    showFlash('字幕：${const {SubMode.off: '关闭', SubMode.both: '双语', SubMode.zh: '中文', SubMode.orig: '原文'}[m]}');
+    showFlash(L.subtitlesIs({SubMode.off: L.off, SubMode.both: L.subBoth, SubMode.zh: L.subChinese, SubMode.orig: L.subOriginal}[m] ?? ''));
   }
 
   bool _onKey(KeyEvent e) {
@@ -271,7 +272,7 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
       deskTheater.value = !deskTheater.value;
     } else if (k == LogicalKeyboardKey.keyM && !repeat) {
       Store.i.setMuted(!Store.i.muted);
-      showFlash(Store.i.muted ? '静音' : '音量 ${(Store.i.volume * 100).round()}%');
+      showFlash(Store.i.muted ? L.mute : L.volumePct((Store.i.volume * 100).round()));
     } else if (k == LogicalKeyboardKey.keyS && !repeat) {
       toggleFav();
     } else if (k == LogicalKeyboardKey.keyV && !repeat) {
@@ -369,7 +370,7 @@ class _StageState extends State<_Stage> {
   Widget build(BuildContext context) {
     final c = s.ctl;
     return ListenableBuilder(
-      listenable: Listenable.merge([s, Store.i, if (subs != null) subs!]),
+      listenable: Listenable.merge([s, Store.i, ?subs]),
       builder: (context, _) {
         final playing = c?.value.isPlaying == true;
         final vis = (shown || !playing) && !feed.locked;
@@ -419,7 +420,7 @@ class _StageState extends State<_Stage> {
                   bottom: vis ? 96 : 40,
                   child: ValueListenableBuilder<VideoPlayerValue>(
                     valueListenable: c,
-                    builder: (_, v, __) => SubtitleText(
+                    builder: (_, v, _) => SubtitleText(
                       cue: subs!.at(v.position.inMilliseconds / 1000),
                       mode: Store.i.subMode,
                       translated: subs!.translated,
@@ -430,7 +431,7 @@ class _StageState extends State<_Stage> {
               // 提示（快进、音量）
               ValueListenableBuilder<String?>(
                 valueListenable: feed.flash,
-                builder: (_, t, __) => t == null
+                builder: (_, t, _) => t == null
                     ? const SizedBox.shrink()
                     : IgnorePointer(
                         child: Align(
@@ -463,7 +464,7 @@ class _StageState extends State<_Stage> {
                   top: 0,
                   bottom: 0,
                   child: Center(
-                    child: _roundBtn(Icons.lock_rounded, '解锁', () {
+                    child: _roundBtn(Icons.lock_rounded, L.unlock, () {
                       feed.unlock();
                       _poke();
                     }),
@@ -498,28 +499,28 @@ class _StageState extends State<_Stage> {
     return Padding(
       padding: const EdgeInsets.only(right: 14),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        _roundBtn(Icons.keyboard_arrow_up_rounded, '上一部（PageUp）', feed.index > 0 ? feed.prev : null),
+        _roundBtn(Icons.keyboard_arrow_up_rounded, L.prevTip, feed.index > 0 ? feed.prev : null),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Text('${(feed.index + 1).toString().padLeft(2, '0')} / ${n.toString().padLeft(2, '0')}',
               style: const TextStyle(color: Colors.white70, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()])),
         ),
-        _roundBtn(Icons.keyboard_arrow_down_rounded, '下一部（PageDown）', feed.index + 1 < n ? feed.next : null),
+        _roundBtn(Icons.keyboard_arrow_down_rounded, L.nextTip, feed.index + 1 < n ? feed.next : null),
         if (!f.local) ...[
         const SizedBox(height: 18),
-        _railItem(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? '已收藏' : '收藏', feed.toggleFav, color: fav ? Brand.kernel : null),
-        _railItem(queued ? Icons.playlist_add_check_rounded : Icons.playlist_add_rounded, queued ? '已在待播' : '待播', () {
+        _railItem(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, feed.toggleFav, color: fav ? Brand.kernel : null),
+        _railItem(queued ? Icons.playlist_add_check_rounded : Icons.playlist_add_rounded, queued ? L.inQueue : L.upNext, () {
           if (queued) {
             Store.i.dequeue(f.id);
-            toast('已移出待播');
+            toast(L.removedFromQueue);
           } else {
             Store.i.enqueue(f);
-            toast('已加入待播 · 第 ${Store.i.queue.length} 部');
+            toast(L.addedToQueueNth(Store.i.queue.length));
           }
         }, color: queued ? Brand.shell : null),
         if (subs?.caps != null)
-          _railItem(Icons.subtitles_rounded, '字幕', () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
-        _railItem(Icons.info_outline_rounded, '详情', () => showDetails(context, feed.widget.api, f)),
+          _railItem(Icons.subtitles_rounded, L.subtitles, () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
+        _railItem(Icons.info_outline_rounded, L.details, () => showDetails(context, feed.widget.api, f)),
         ],
       ]),
     );
@@ -553,7 +554,7 @@ class _StageState extends State<_Stage> {
       const SizedBox(height: 4),
       if (!f.local) InkWell(
         onTap: () => showDetails(context, feed.widget.api, f),
-        child: Text([if (f.category.isNotEmpty) f.category, '详情 ›'].join(' · '), style: const TextStyle(color: Colors.white70, fontSize: 13, shadows: _shadow)),
+        child: Text([if (f.category.isNotEmpty) f.category, L.detailsMore].join(' · '), style: const TextStyle(color: Colors.white70, fontSize: 13, shadows: _shadow)),
       ),
     ]);
   }
@@ -589,9 +590,9 @@ class _ErrorBox extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 8),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('视频暂时无法加载', style: TextStyle(color: Colors.white, fontSize: 15)),
-            if (msg != '视频暂时无法加载') Padding(padding: const EdgeInsets.only(top: 4), child: Text(msg, style: const TextStyle(color: Colors.white60, fontSize: 12))),
-            TextButton(onPressed: onRetry, child: const Text('重试')),
+            Text(L.videoUnavailable, style: TextStyle(color: Colors.white, fontSize: 15)),
+            if (msg != L.videoUnavailable) Padding(padding: const EdgeInsets.only(top: 4), child: Text(msg, style: const TextStyle(color: Colors.white60, fontSize: 12))),
+            TextButton(onPressed: onRetry, child: Text(L.retry)),
           ]),
         ),
       );
@@ -621,29 +622,29 @@ class _Controls extends StatelessWidget {
           _SeekBar(slot: slot),
           const SizedBox(height: 4),
           Row(children: [
-            _btn(c?.value.isPlaying == true ? Icons.pause_rounded : Icons.play_arrow_rounded, c?.value.isPlaying == true ? '暂停（空格）' : '播放（空格）', feed.togglePlay, size: 28),
-            _btn(Icons.skip_previous_rounded, '上一部（PageUp）', feed.index > 0 ? feed.prev : null),
-            _btn(Icons.skip_next_rounded, '下一部（PageDown）', feed.index + 1 < feed.widget.films.length ? feed.next : null),
+            _btn(c?.value.isPlaying == true ? Icons.pause_rounded : Icons.play_arrow_rounded, c?.value.isPlaying == true ? L.pauseTip : L.playTip, feed.togglePlay, size: 28),
+            _btn(Icons.skip_previous_rounded, L.prevTip, feed.index > 0 ? feed.prev : null),
+            _btn(Icons.skip_next_rounded, L.nextTip, feed.index + 1 < feed.widget.films.length ? feed.next : null),
             const SizedBox(width: 8),
             if (c != null)
               ValueListenableBuilder<VideoPlayerValue>(
                 valueListenable: c,
-                builder: (_, v, __) => Text('${fmtDur(v.position)} / ${fmtSec(slot.duration)}',
+                builder: (_, v, _) => Text('${fmtDur(v.position)} / ${fmtSec(slot.duration)}',
                     style: const TextStyle(color: Colors.white, fontSize: 13, fontFeatures: [FontFeature.tabularFigures()])),
               ),
             const Spacer(),
             if (subs?.caps != null)
-              _btn(Icons.subtitles_rounded, '字幕（V）', () => showSubtitleMenu(context, subs!),
+              _btn(Icons.subtitles_rounded, L.subtitlesTip, () => showSubtitleMenu(context, subs!),
                   color: Store.i.subMode != SubMode.off && subs?.ready == true ? Brand.kernel : null),
             if (!narrow) _SpeedMenu(feed: feed),
             const _Volume(),
-            if (!narrow) _btn(Icons.lock_outline_rounded, '锁定（防误触）', feed.lock),
+            if (!narrow) _btn(Icons.lock_outline_rounded, L.lockTip, feed.lock),
             if (!deskFull.value && !narrow)
               ValueListenableBuilder<bool>(
                 valueListenable: deskTheater,
-                builder: (_, t, __) => _btn(t ? Icons.fit_screen_rounded : Icons.crop_7_5_rounded, t ? '退出影院模式（T）' : '影院模式（T）', () => deskTheater.value = !t),
+                builder: (_, t, _) => _btn(t ? Icons.fit_screen_rounded : Icons.crop_7_5_rounded, t ? L.theaterExitTip : L.theaterTip, () => deskTheater.value = !t),
               ),
-            _btn(deskFull.value ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded, deskFull.value ? '退出全屏（F / Esc）' : '全屏（F）',
+            _btn(deskFull.value ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded, deskFull.value ? L.fullExitTip : L.fullTip,
                 () => setFullscreen(!deskFull.value)),
           ]),
         ]),
@@ -669,16 +670,16 @@ class _SpeedMenu extends StatelessWidget {
   final DeskFeedState feed;
   @override
   Widget build(BuildContext context) => PopupMenuButton<double>(
-        tooltip: '倍速',
+        tooltip: L.speed,
         initialValue: feed.speed,
         onSelected: feed.setSpeed,
         position: PopupMenuPosition.over,
         itemBuilder: (_) => [
-          for (final v in const [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]) PopupMenuItem(value: v, height: 36, child: Text(v == 1 ? '正常' : '${v}x')),
+          for (final v in const [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]) PopupMenuItem(value: v, height: 36, child: Text(v == 1 ? L.normal : '${v}x')),
         ],
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Text(feed.speed == 1 ? '倍速' : '${feed.speed}x', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+          child: Text(feed.speed == 1 ? L.speed : '${feed.speed}x', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
         ),
       );
 }
@@ -700,7 +701,7 @@ class _VolumeState extends State<_Volume> {
       onEnter: (_) => setState(() => open = true),
       onExit: (_) => setState(() => open = false),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        _btn(v == 0 ? Icons.volume_off_rounded : (v < 0.5 ? Icons.volume_down_rounded : Icons.volume_up_rounded), st.muted ? '取消静音（M）' : '静音（M）',
+        _btn(v == 0 ? Icons.volume_off_rounded : (v < 0.5 ? Icons.volume_down_rounded : Icons.volume_up_rounded), st.muted ? L.unmuteTip : L.muteTip,
             () => st.setMuted(!st.muted)),
         AnimatedContainer(
           duration: const Duration(milliseconds: 180),
@@ -767,7 +768,7 @@ class _SeekBarState extends State<_SeekBar> {
                 ? null
                 : ValueListenableBuilder<VideoPlayerValue>(
                     valueListenable: c,
-                    builder: (_, v, __) {
+                    builder: (_, v, _) {
                       final played = dragFrac ?? (dur > 0 ? (v.position.inMilliseconds / 1000 / dur).clamp(0.0, 1.0) : 0.0);
                       var buf = 0.0;
                       for (final r in v.buffered) {

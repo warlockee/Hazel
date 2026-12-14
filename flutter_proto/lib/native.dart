@@ -3,7 +3,6 @@
 // macOS 只有「打开方式」送来的文件，见 macos/Runner/AppDelegate.swift）。
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';

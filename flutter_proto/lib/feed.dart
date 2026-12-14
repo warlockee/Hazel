@@ -21,6 +21,7 @@ import 'desktop/theme.dart';
 import 'store.dart';
 import 'subtitles.dart';
 import 'ui.dart';
+import 'lang.dart';
 
 /// 全屏中：外壳据此隐藏底部标签栏
 final fullscreenOn = ValueNotifier<bool>(false);
@@ -134,7 +135,7 @@ class Slot extends ChangeNotifier {
       }
       debugPrint('play ${film.id} failed: $e');
       smokeReport('play ${film.id} failed: $e');
-      error = e is ApiError ? e.msg : film.local ? '这个文件放不了' : '视频暂时无法加载';
+      error = e is ApiError ? e.msg : film.local ? L.fileUnplayable : L.videoUnavailable;
       notifyListeners();
       // 本地文件放不了，再试也一样
       if (!film.local || film.localUri!.startsWith('http')) _scheduleRetry();
@@ -173,7 +174,7 @@ class Slot extends ChangeNotifier {
       debugPrint('player ${film.id} error: ${v.errorDescription}');
       smokeReport('player ${film.id} error: ${v.errorDescription}');
       _resumeAt = _lastSeek ?? (position > 0 ? position : _resumeAt);
-      error = '视频暂时无法加载';
+      error = L.videoUnavailable;
       ready = false;
       notifyListeners();
       _scheduleRetry();
@@ -509,7 +510,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
       fullscreen ? _step(1) : pages.animateToPage(index + 1, duration: const Duration(milliseconds: 320), curve: Curves.easeOut);
       return;
     }
-    toast('播放完了，点一下画面重播');
+    toast(L.endedMobile);
   }
 
   /* ── 倍速：长按 2 倍，上滑锁定 ── */
@@ -585,7 +586,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
         if (did || !widget.active) return;
         // 锁定时返回键什么都不做（全屏里也一样），免得锁着退回竖屏还滑不动
         if (locked) {
-          toast('操作已锁定 · 点右侧的锁解除');
+          toast(L.lockedToast);
           backConsumedAt = DateTime.now();
         } else if (fullscreen) {
           _exitFull();
@@ -682,7 +683,7 @@ class _Video extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: slot,
-        builder: (_, __) {
+        builder: (_, _) {
           final c = slot.ctl;
           if (!slot.ready || c == null) return const SizedBox();
           Widget v = Center(child: AspectRatio(aspectRatio: c.value.aspectRatio, child: VideoPlayer(c)));
@@ -891,7 +892,7 @@ class _OverlayState extends State<_Overlay> {
     _longPress = false;
     if (_lockArmed) {
       feed._setSpeed(2, lock: true);
-      toast('已锁定 2.0x 倍速 · 点顶部标签解除');
+      toast(L.speedLockedToast);
     } else {
       feed._setSpeed(1, lock: false);
     }
@@ -974,7 +975,7 @@ class _OverlayState extends State<_Overlay> {
     final pad = MediaQuery.paddingOf(context);
     final bottom = fs ? pad.bottom + 8 : feed.widget.bottomInset + pad.bottom + 8;
     return ListenableBuilder(
-      listenable: Listenable.merge([s, Store.i, if (subs != null) subs!]),
+      listenable: Listenable.merge([s, Store.i, ?subs]),
       builder: (context, _) {
         final playing = s.ctl?.value.isPlaying == true;
         final show = !fs || controlsShown || !playing;
@@ -1004,7 +1005,7 @@ class _OverlayState extends State<_Overlay> {
               child: _SubtitleLine(slot: s, subs: subs!, big: fs),
             ),
           if (flash != null) IgnorePointer(child: Center(child: _bubble(flash!, 20))),
-          if (_longPress) IgnorePointer(child: Align(alignment: const Alignment(0, -0.6), child: _bubble(_lockArmed ? '松手锁定 2.0x 倍速' : '2.0x 倍速中 · 上滑锁定', 15))),
+          if (_longPress) IgnorePointer(child: Align(alignment: const Alignment(0, -0.6), child: _bubble(_lockArmed ? L.releaseToLock : L.holdSpeed, 15))),
           if (feed.speed != 1 && !_longPress)
             Positioned(
               top: pad.top + (fs ? 64 : 58),
@@ -1013,7 +1014,7 @@ class _OverlayState extends State<_Overlay> {
               child: Center(
                 child: GestureDetector(
                   onTap: () => feed._setSpeed(1, lock: false),
-                  child: _bubble(feed.speedLocked ? '已锁定 ${feed.speed}x · 点此解除' : '${feed.speed}x 倍速', 13),
+                  child: _bubble(feed.speedLocked ? L.speedLockedAt('${feed.speed}') : L.speedAt('${feed.speed}'), 13),
                 ),
               ),
             ),
@@ -1060,15 +1061,15 @@ class _OverlayState extends State<_Overlay> {
           IconButton(
             onPressed: () => st.setMuted(!st.muted),
             icon: Icon(st.muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, shadows: _shadowIcon),
-            tooltip: st.muted ? '打开声音' : '静音',
+            tooltip: st.muted ? L.unmute : L.mute,
           ),
           IconButton(
             onPressed: () => feed.setState(() => feed.locked = true),
             icon: const Icon(Icons.lock_outline_rounded, color: Colors.white, shadows: _shadowIcon),
-            tooltip: '锁定操作',
+            tooltip: L.lockControls,
           ),
           if (feed.widget.onSearch != null)
-            IconButton(onPressed: feed.widget.onSearch, icon: const Icon(Icons.search_rounded, color: Colors.white, shadows: _shadowIcon), tooltip: '搜索'),
+            IconButton(onPressed: feed.widget.onSearch, icon: const Icon(Icons.search_rounded, color: Colors.white, shadows: _shadowIcon), tooltip: L.search),
         ]),
       ),
       // 右侧竖排按钮
@@ -1077,23 +1078,23 @@ class _OverlayState extends State<_Overlay> {
         bottom: bottom + 70,
         child: Column(children: [
           if (!f.local) ...[
-          _railBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? '已收藏' : '收藏', () {
+          _railBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, () {
             st.toggleFav(f.id);
-            toast(st.isFav(f.id) ? '已收藏' : '已取消收藏');
+            toast(st.isFav(f.id) ? L.favorited : L.unfavorited);
           }, color: fav ? Brand.kernel : null),
-          _railBtn(Icons.playlist_add_rounded, st.inQueue(f.id) ? '已在队列' : '待播', () {
+          _railBtn(Icons.playlist_add_rounded, st.inQueue(f.id) ? L.inQueueShort : L.upNext, () {
             if (st.inQueue(f.id)) {
               st.dequeue(f.id);
-              toast('已移出待播队列');
+              toast(L.removedFromQueueLong);
             } else {
               st.enqueue(f);
-              toast('已加入待播队列');
+              toast(L.addedToQueue);
             }
           }),
           ],
           if (subs?.caps != null)
-            _railBtn(Icons.subtitles_rounded, '字幕', () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
-          _railBtn(Icons.screen_rotation_rounded, '横屏', () => feed._enterFull()),
+            _railBtn(Icons.subtitles_rounded, L.subtitles, () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
+          _railBtn(Icons.screen_rotation_rounded, L.landscape, () => feed._enterFull()),
         ]),
       ),
       if (st.showStats && s.stat != null)
@@ -1103,11 +1104,11 @@ class _OverlayState extends State<_Overlay> {
           child: IgnorePointer(
             child: ListenableBuilder(
               listenable: s.stat!,
-              builder: (_, __) {
+              builder: (_, _) {
                 final x = s.stat!;
-                String sec(int? ms) => ms == null ? '—' : '${(ms / 1000).toStringAsFixed(2)} 秒';
-                final start = x.firstMs == null ? '—' : '${(((x.apiMs ?? 0) + x.firstMs!) / 1000).toStringAsFixed(2)} 秒';
-                return _bubble('起播 $start（要地址 ${sec(x.apiMs)} + 首帧 ${sec(x.firstMs)}）\n跳转 ${sec(x.seekMs)}\n${x.decoder}  ${x.video}  ${c != null && c.dataSource.contains('.m3u8') ? '分段' : '原文件'}', 11);
+                String sec(int? ms) => ms == null ? '—' : '${(ms / 1000).toStringAsFixed(2)} ${L.secUnit}';
+                final start = x.firstMs == null ? '—' : '${(((x.apiMs ?? 0) + x.firstMs!) / 1000).toStringAsFixed(2)} ${L.secUnit}';
+                return _bubble('${L.statsLine(start, sec(x.apiMs), sec(x.firstMs), sec(x.seekMs))}\n${x.decoder}  ${x.video}  ${c != null && c.dataSource.contains('.m3u8') ? L.segmented : L.originalFile}', 11);
               },
             ),
           ),
@@ -1118,7 +1119,7 @@ class _OverlayState extends State<_Overlay> {
           alignment: Alignment(0, -(1 / c.value.aspectRatio * MediaQuery.sizeOf(context).width / MediaQuery.sizeOf(context).height + 0.12)),
           child: GestureDetector(
             onTap: () => feed._enterFull(),
-            child: _bubble('⤢ 横屏观看', 13),
+            child: _bubble(L.watchLandscape, 13),
           ),
         ),
       if (feed.zoom > 1.01)
@@ -1126,7 +1127,7 @@ class _OverlayState extends State<_Overlay> {
           top: pad.top + 56,
           left: 0,
           right: 0,
-          child: Center(child: GestureDetector(onTap: () => feed._setZoom(1, Offset.zero), child: _bubble('还原 ${feed.zoom.toStringAsFixed(1)}×', 13))),
+          child: Center(child: GestureDetector(onTap: () => feed._setZoom(1, Offset.zero), child: _bubble(L.resetZoom(feed.zoom.toStringAsFixed(1)), 13))),
         ),
       // 底部：标题、详情、进度条
       Positioned(
@@ -1142,7 +1143,7 @@ class _OverlayState extends State<_Overlay> {
               onTap: () => showDetails(context, widget.api, f),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text('${f.category.isEmpty ? '' : '${f.category} · '}详情 ›', style: const TextStyle(color: Colors.white70, fontSize: 13, shadows: _shadowIcon)),
+                child: Text('${f.category.isEmpty ? '' : '${f.category} · '}${L.detailsMore}', style: const TextStyle(color: Colors.white70, fontSize: 13, shadows: _shadowIcon)),
               ),
             ),
             _bar(),
@@ -1167,7 +1168,7 @@ class _OverlayState extends State<_Overlay> {
             padding: EdgeInsets.fromLTRB(pad.left + 16, pad.top + 8, pad.right + 8, 24),
             child: Row(children: [
               Expanded(child: Text(widget.film.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _titleStyle)),
-              IconButton(onPressed: feed._exitFull, icon: const Icon(Icons.fullscreen_exit_rounded, color: Colors.white), tooltip: '回到竖屏'),
+              IconButton(onPressed: feed._exitFull, icon: const Icon(Icons.fullscreen_exit_rounded, color: Colors.white), tooltip: L.backToPortrait),
             ]),
           ),
         ),
@@ -1194,14 +1195,14 @@ class _OverlayState extends State<_Overlay> {
                   icon: const Icon(Icons.skip_previous_rounded),
                   color: Colors.white,
                   disabledColor: Colors.white30,
-                  tooltip: '上一部',
+                  tooltip: L.previous,
                 ),
                 IconButton(
                   onPressed: feed._canStep(1) ? () => feed._step(1) : null,
                   icon: const Icon(Icons.skip_next_rounded),
                   color: Colors.white,
                   disabledColor: Colors.white30,
-                  tooltip: '下一部',
+                  tooltip: L.next,
                 ),
               ],
               Expanded(child: _bar()),
@@ -1240,11 +1241,11 @@ class _OverlayState extends State<_Overlay> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 320),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  for (final (icon, text) in const [
-                    (Icons.touch_app_outlined, '双击左 / 右半边：退 / 进 10 秒'),
-                    (Icons.swipe_rounded, '按住左右拖：拖得越远跳得越多，松手才跳'),
-                    (Icons.fast_forward_rounded, '按住不动：2 倍速，上滑锁定'),
-                    (Icons.pinch_outlined, '双指：放大画面'),
+                  for (final (icon, text) in [
+                    (Icons.touch_app_outlined, L.hintDoubleTap),
+                    (Icons.swipe_rounded, L.hintDrag),
+                    (Icons.fast_forward_rounded, L.hintHold),
+                    (Icons.pinch_outlined, L.hintPinch),
                   ])
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 7),
@@ -1255,7 +1256,7 @@ class _OverlayState extends State<_Overlay> {
                       ]),
                     ),
                   const SizedBox(height: 12),
-                  Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: Store.i.seenGestureHint, child: const Text('知道了'))),
+                  Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: Store.i.seenGestureHint, child: Text(L.gotIt))),
                 ]),
               ),
             ),
@@ -1266,7 +1267,7 @@ class _OverlayState extends State<_Overlay> {
   Widget _lockShield() => Positioned.fill(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => toast('操作已锁定 · 点右侧的锁解除'),
+          onTap: () => toast(L.lockedToast),
           child: Align(
             alignment: Alignment.centerRight,
             child: Padding(
@@ -1274,7 +1275,7 @@ class _OverlayState extends State<_Overlay> {
               child: IconButton.filledTonal(
                 onPressed: () => feed.setState(() => feed.locked = false),
                 icon: const Icon(Icons.lock_open_rounded),
-                tooltip: '解除锁定',
+                tooltip: L.unlockControls,
               ),
             ),
           ),
@@ -1286,7 +1287,7 @@ class _OverlayState extends State<_Overlay> {
     if (!s.ready || c == null) return const SizedBox(height: 28);
     return ValueListenableBuilder<VideoPlayerValue>(
       valueListenable: c,
-      builder: (_, v, __) {
+      builder: (_, v, _) {
         final total = s.duration;
         final pos = v.position.inMilliseconds / 1000;
         final frac = dragFrac ?? (total > 0 ? pos / total : 0.0);
@@ -1342,7 +1343,7 @@ class _SubtitleLine extends StatelessWidget {
     if (c == null) return const SizedBox.shrink();
     return ValueListenableBuilder<VideoPlayerValue>(
       valueListenable: c,
-      builder: (_, v, __) => SubtitleText(
+      builder: (_, v, _) => SubtitleText(
         cue: subs.at(v.position.inMilliseconds / 1000),
         mode: Store.i.subMode,
         translated: subs.translated,
@@ -1362,9 +1363,9 @@ class _ErrorCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('视频暂时无法加载', style: TextStyle(color: Colors.white, fontSize: 16)),
-            if (msg != '视频暂时无法加载') Padding(padding: const EdgeInsets.only(top: 4), child: Text(msg, style: const TextStyle(color: Colors.white60, fontSize: 12))),
-            TextButton(onPressed: onRetry, child: const Text('重试')),
+            Text(L.videoUnavailable, style: TextStyle(color: Colors.white, fontSize: 16)),
+            if (msg != L.videoUnavailable) Padding(padding: const EdgeInsets.only(top: 4), child: Text(msg, style: const TextStyle(color: Colors.white60, fontSize: 12))),
+            TextButton(onPressed: onRetry, child: Text(L.retry)),
           ]),
         ),
       );
@@ -1421,7 +1422,7 @@ class _DetailsState extends State<_Details> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(f.title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
-              Text([if (f.duration.isNotEmpty) f.duration, if (f.score != null && f.score != 0) '评分 ${f.score}'].join(' · '),
+              Text([if (f.duration.isNotEmpty) f.duration, if (f.score != null && f.score != 0) L.rating('${f.score}')].join(' · '),
                   style: const TextStyle(color: Colors.white60, fontSize: 12)),
             ]),
           ),
@@ -1433,13 +1434,13 @@ class _DetailsState extends State<_Details> {
           OutlinedButton.icon(
             onPressed: () => st.toggleFav(f.id),
             icon: Icon(st.isFav(f.id) ? Icons.star_rounded : Icons.star_border_rounded),
-            label: Text(st.isFav(f.id) ? '已收藏' : '收藏'),
+            label: Text(st.isFav(f.id) ? L.favorited : L.favorite),
           ),
           const SizedBox(width: 8),
           OutlinedButton.icon(
             onPressed: () => st.inQueue(f.id) ? st.dequeue(f.id) : st.enqueue(f),
             icon: const Icon(Icons.playlist_add_rounded),
-            label: Text(st.inQueue(f.id) ? '已在待播' : '加入待播'),
+            label: Text(st.inQueue(f.id) ? L.inQueue : L.addToQueue),
           ),
         ]),
         if (f.description.isNotEmpty) ...[
@@ -1447,26 +1448,26 @@ class _DetailsState extends State<_Details> {
           Text(f.description, style: const TextStyle(color: Colors.white70, height: 1.5)),
         ],
         const SizedBox(height: 16),
-        const Text('相关推荐', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+        Text(L.related, style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         if (related == null)
           const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
         else if (related!.isEmpty)
-          const Text('没有同类的片子', style: TextStyle(color: Colors.white54))
+          Text(L.noRelated, style: TextStyle(color: Colors.white54))
         else
           SizedBox(
             height: 150,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: related!.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (_, i) => SizedBox(
                 width: 150,
                 child: FilmTile(
                   film: related![i],
                   onTap: () {
                     Navigator.pop(context);
-                    pushPage(PlayerPage(api: widget.api, films: related!, index: i, title: '相关推荐'));
+                    pushPage(PlayerPage(api: widget.api, films: related!, index: i, title: L.related));
                   },
                 ),
               ),
@@ -1524,7 +1525,7 @@ class _PlayerPageState extends State<PlayerPage> {
         backgroundColor: Colors.black,
         body: ValueListenableBuilder<int>(
           valueListenable: pageDepth,
-          builder: (_, depth, __) => FeedView(
+          builder: (_, depth, _) => FeedView(
             api: widget.api,
             films: films,
             initialIndex: widget.index,
@@ -1537,7 +1538,7 @@ class _PlayerPageState extends State<PlayerPage> {
               // 待播队列里有片：回首页接着播队列
               final q = Store.i.queue;
               if (q.isEmpty || films[i].local) return false;
-              toast('接着播放队列里的：${q.first.title}');
+              toast(L.queueNextToast(q.first.title));
               playInHome?.call(q.first);
               return true;
             },

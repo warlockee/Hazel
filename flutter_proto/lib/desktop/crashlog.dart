@@ -2,7 +2,6 @@
 // 下次启动登录后由 crash.dart 发到自己的服务器，发成功就删掉。
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';

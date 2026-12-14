@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../update.dart';
+import '../lang.dart';
 
 class DeskUpdater {
   static bool _open = false;
@@ -97,7 +98,7 @@ class _DialogState extends State<_Dialog> {
       final name = Uri.parse(rel.url).pathSegments.last;
       final f = File('${dir.path}${Platform.pathSeparator}$name');
       final req = await http.Client().send(http.Request('GET', Uri.parse(rel.url)));
-      if (req.statusCode != 200) throw '下载失败（${req.statusCode}）';
+      if (req.statusCode != 200) throw L.updDownloadHttp(req.statusCode);
       final sink = f.openWrite();
       var got = 0;
       await for (final chunk in req.stream) {
@@ -108,7 +109,7 @@ class _DialogState extends State<_Dialog> {
       await sink.close();
       if (got != rel.size || (await sha256.bind(f.openRead()).first).toString() != rel.sha256) {
         await f.delete();
-        throw '下载的文件校验不对，请重试';
+        throw L.updBadFile;
       }
       setState(() => installing = true);
       if (Platform.isWindows) {
@@ -136,13 +137,13 @@ class _DialogState extends State<_Dialog> {
     if (await out.exists()) await out.delete(recursive: true);
     await out.create();
     final r = await Process.run('/usr/bin/ditto', ['-x', '-k', zip.path, out.path]);
-    if (r.exitCode != 0) throw '解压失败';
+    if (r.exitCode != 0) throw L.updUnzipFailed;
     final apps = out.listSync().where((e) => e.path.endsWith('.app')).toList();
-    if (apps.isEmpty) throw '安装包里没有应用';
+    if (apps.isEmpty) throw L.updNoApp;
     // 当前 .app：可执行文件在 X.app/Contents/MacOS/x
     final exe = Platform.resolvedExecutable;
     final i = exe.indexOf('.app/');
-    if (i < 0) throw '找不到当前应用的位置';
+    if (i < 0) throw L.updNoPath;
     final cur = exe.substring(0, i + 4);
     final script = File('${dir.path}/swap.sh');
     await script.writeAsString('''#!/bin/sh
@@ -161,7 +162,7 @@ open "$cur"
   Widget build(BuildContext context) {
     final p = progress;
     return AlertDialog(
-      title: const Text('发现新版本'),
+      title: Text(L.updFound),
       content: SizedBox(
         width: 420,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -171,14 +172,14 @@ open "$cur"
             const SizedBox(height: 16),
             LinearProgressIndicator(value: installing ? null : p.clamp(0, 1)),
             const SizedBox(height: 6),
-            Text(installing ? '正在安装，应用会自动重新打开…' : '正在下载 ${(p * 100).clamp(0, 100).toStringAsFixed(0)}%', style: const TextStyle(fontSize: 12)),
+            Text(installing ? L.updInstalling : L.updDownloading((p * 100).clamp(0, 100).toStringAsFixed(0)), style: const TextStyle(fontSize: 12)),
           ],
           if (err != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(err!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
         ]),
       ),
       actions: [
-        if (!widget.forced && p == null) TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('以后再说')),
-        FilledButton(onPressed: p == null ? go : null, child: Text(err != null ? '重试' : '立即更新')),
+        if (!widget.forced && p == null) TextButton(onPressed: () => Navigator.pop(context, true), child: Text(L.later)),
+        FilledButton(onPressed: p == null ? go : null, child: Text(err != null ? L.retry : L.updateNow)),
       ],
     );
   }

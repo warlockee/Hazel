@@ -12,6 +12,7 @@ import 'native.dart';
 import 'openfile.dart';
 import 'profile.dart';
 import 'store.dart';
+import 'lang.dart';
 
 class LocalHome extends StatefulWidget {
   const LocalHome({super.key, this.embedded = false, this.bottomInset = 0});
@@ -67,23 +68,23 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
     final recent = isDesktop ? Store.i.locals : const <LocalHist>[];
     final vs = videos;
     return Scaffold(
-      appBar: AppBar(title: const Text('本机视频'), automaticallyImplyLeading: !widget.embedded, actions: [if (widget.embedded) IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: '设置')]),
+      appBar: AppBar(title: Text(L.localVideos), automaticallyImplyLeading: !widget.embedded, actions: [if (widget.embedded) IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)]),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () => _load(ask: false),
           child: ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, 32 + widget.bottomInset), children: [
             Row(children: [
               const Spacer(),
-              TextButton.icon(onPressed: () => OpenFile.prompt(context), icon: const Icon(Icons.folder_open_rounded, size: 18), label: const Text('打开文件或网址')),
+              TextButton.icon(onPressed: () => OpenFile.prompt(context), icon: const Icon(Icons.folder_open_rounded, size: 18), label: Text(L.openFileOrUrl)),
             ]),
             const SizedBox(height: 4),
             if (Platform.isAndroid) ...[
               if (denied)
-                _empty(hint, '允许 Hazel 读取这台设备上的视频后，它们会列在这里。\n视频只在这台设备上播放，不会上传到任何地方。\n不允许也可以用「打开文件或网址」单独选一个来播。', '允许读取视频', _load)
+                _empty(hint, L.localPermBody, L.allowVideos, _load)
               else if (vs == null)
                 const Padding(padding: EdgeInsets.only(top: 80), child: Center(child: CircularProgressIndicator()))
               else if (vs.isEmpty)
-                _empty(hint, '这台设备上还没有视频。', '打开文件或网址', () => OpenFile.prompt(context))
+                _empty(hint, L.localEmpty, L.openFileOrUrl, () => OpenFile.prompt(context))
               else
                 for (final v in vs) _Row(key: ValueKey(v['uri']), v: v, onTap: () => _play('${v['uri']}')),
             ] else ...[
@@ -93,21 +94,21 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
                   onPressed: OpenFile.pick,
                   style: FilledButton.styleFrom(minimumSize: const Size(240, 52)),
                   icon: const Icon(Icons.play_circle_outline_rounded),
-                  label: const Text('打开视频文件…'),
+                  label: Text(L.openVideoFile),
                 ),
               ),
               const SizedBox(height: 8),
-              Center(child: Text(isDesktop ? '也可以在文件上点右键，用 Hazel 打开' : '也可以在「文件」里选 Hazel 打开', style: TextStyle(color: hint, fontSize: 13))),
+              Center(child: Text(isDesktop ? L.openWithDesktop : L.openWithMobile, style: TextStyle(color: hint, fontSize: 13))),
               if (recent.isNotEmpty) ...[
                 const SizedBox(height: 28),
-                const Text('最近播放', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                Text(L.recentlyPlayed, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
                 for (final h in recent)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.movie_outlined),
                     title: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: h.t > 0 && h.dur > 0 ? Text('看到 ${_clock(h.t)} / ${_clock(h.dur)}') : null,
+                    subtitle: h.t > 0 && h.dur > 0 ? Text('${L.watchedTo(_clock(h.t))} / ${_clock(h.dur)}') : null,
                     onTap: () => _play(h.uri),
                   ),
               ],

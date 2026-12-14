@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'lang.dart';
 
 /// 产品名：Hazel（中文名 榛子）。窗口标题、播放器标题用它；中英文环境都能用
 const appName = 'Hazel';
@@ -108,27 +109,27 @@ class Api {
               body: jsonEncode(env))
           .timeout(timeout);
     } on TimeoutException {
-      throw ApiError('连接服务器超时');
+      throw ApiError(L.errTimeout);
     } catch (_) {
-      throw ApiError('连不上服务器，请检查网络');
+      throw ApiError(L.errOffline);
     }
     final isLogin = path.startsWith('/api/account/loginByPassword');
     if (res.statusCode == 401 && !isLogin) {
       onAuthLost?.call();
-      throw ApiError('这台设备的连接码已失效，请重新输入', auth: true);
+      throw ApiError(L.errCodeExpired, auth: true);
     }
-    if (res.statusCode == 429) throw ApiError('输错太多次了，请稍后再试');
+    if (res.statusCode == 429) throw ApiError(L.errTooMany);
     dynamic j;
     try {
       j = jsonDecode(utf8.decode(res.bodyBytes));
     } catch (_) {
-      throw ApiError('服务器返回异常（HTTP ${res.statusCode}）');
+      throw ApiError(L.errHttp(res.statusCode));
     }
     if (j is! Map || j['status'] != 1) {
-      final msg = j is Map ? '${j['msg'] ?? '服务器返回异常'}' : '服务器返回异常';
+      final msg = j is Map ? '${j['msg'] ?? L.errBadResponse}' : L.errBadResponse;
       if (msg == '未授权' && !isLogin) {
         onAuthLost?.call();
-        throw ApiError('这台设备的连接码已失效，请重新输入', auth: true);
+        throw ApiError(L.errCodeExpired, auth: true);
       }
       throw ApiError(msg);
     }
@@ -142,18 +143,18 @@ class Api {
     try {
       res = await http.get(Uri.parse('$keyed$path${sep}_=${DateTime.now().millisecondsSinceEpoch}')).timeout(timeout);
     } catch (_) {
-      throw ApiError('连不上服务器，请检查网络');
+      throw ApiError(L.errOffline);
     }
-    if (res.statusCode == 403) throw ApiError('需要管理员权限');
+    if (res.statusCode == 403) throw ApiError(L.errNeedAdmin);
     if (res.statusCode == 401) {
       onAuthLost?.call();
-      throw ApiError('这台设备的连接码已失效，请重新输入', auth: true);
+      throw ApiError(L.errCodeExpired, auth: true);
     }
     if (res.statusCode == 404) throw ApiError('not_found');
-    if (res.statusCode != 200) throw ApiError('服务器返回异常（HTTP ${res.statusCode}）');
+    if (res.statusCode != 200) throw ApiError(L.errHttp(res.statusCode));
     final j = jsonDecode(utf8.decode(res.bodyBytes));
     if (j is Map && j.containsKey('status')) {
-      if (j['status'] != 1) throw ApiError('${j['msg'] ?? '操作失败'}');
+      if (j['status'] != 1) throw ApiError('${j['msg'] ?? L.errFailed}');
       return j['data'];
     }
     return j;
@@ -207,7 +208,7 @@ class Api {
   Future<PlayInfo> play(int id, {int ep = 1}) async {
     final d = await edge('GET', '/api/videos/$id/play?ep=$ep&page_texts=0&raw=1', timeout: const Duration(seconds: 60));
     final url = '${(d['streams'] as Map?)?['main'] ?? d['video_url'] ?? ''}';
-    if (url.isEmpty) throw ApiError('没有拿到播放地址');
+    if (url.isEmpty) throw ApiError(L.errNoUrl);
     return PlayInfo(url, (d['duration'] as num?)?.toDouble() ?? 0);
   }
 

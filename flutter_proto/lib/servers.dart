@@ -6,6 +6,7 @@ import 'api.dart';
 import 'invite.dart';
 import 'profile.dart';
 import 'store.dart';
+import 'lang.dart';
 
 class ServerChooser extends StatelessWidget {
   const ServerChooser({super.key, required this.onAdd, this.bottomInset = 0});
@@ -18,17 +19,17 @@ class ServerChooser extends StatelessWidget {
     final v = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('给这台服务器起个名字'),
+        title: Text(L.nameServerTitle),
         content: TextField(
           controller: ctl,
           autofocus: true,
           maxLength: 20,
-          decoration: InputDecoration(hintText: serverLabel(c.server), helperText: '只在这台设备上显示；留空就显示地址', border: const OutlineInputBorder()),
+          decoration: InputDecoration(hintText: serverLabel(c.server), helperText: L.nameServerHelp, border: const OutlineInputBorder()),
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctl.text), child: const Text('保存')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(L.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctl.text), child: Text(L.save)),
         ],
       ),
     );
@@ -39,11 +40,11 @@ class ServerChooser extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('退出 ${c.label}？'),
-        content: const Text('这台设备在它上面的连接、收藏和观看记录都会删掉。以后要再连，得重新输入连接码。'),
+        title: Text(L.signOutOf(c.label)),
+        content: Text(L.removeServerBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('退出并移除')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(L.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(L.signOutAndRemove)),
         ],
       ),
     );
@@ -57,13 +58,13 @@ class ServerChooser extends StatelessWidget {
   Widget build(BuildContext context) {
     final hint = Theme.of(context).hintColor;
     return Scaffold(
-      appBar: AppBar(title: const Text('远端'), automaticallyImplyLeading: false, actions: [IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: '设置')]),
+      appBar: AppBar(title: Text(L.tabServers), automaticallyImplyLeading: false, actions: [IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)]),
       body: ListenableBuilder(
         listenable: Store.i,
         builder: (context, _) {
           final conns = Store.i.conns;
           return ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + bottomInset), children: [
-            Text(conns.isEmpty ? '还没有连过服务器。点管理员发来的邀请链接会自动连上，也可以手动添加。' : '选一台服务器进去。每台服务器有自己的连接码，由那台服务器的管理员发给你。',
+            Text(conns.isEmpty ? L.serversEmpty : L.serversPick,
                 style: TextStyle(color: hint, height: 1.5)),
             const SizedBox(height: 12),
             for (final c in conns)
@@ -74,11 +75,11 @@ class ServerChooser extends StatelessWidget {
                   title: Text(c.label, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text([
                     if (c.alias.isNotEmpty) serverLabel(c.server),
-                    if (c.token.isEmpty) '要重新输入连接码' else ...[if (c.name.isNotEmpty) c.name, if (c.isAdmin) '管理员'],
+                    if (c.token.isEmpty) L.needCodeAgain else ...[if (c.name.isNotEmpty) c.name, if (c.isAdmin) L.admin],
                   ].join(' · ')),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    IconButton(onPressed: () => _rename(context, c), icon: const Icon(Icons.edit_outlined), tooltip: '起名字'),
-                    IconButton(onPressed: () => _forget(context, c), icon: const Icon(Icons.logout_rounded), tooltip: '退出并移除'),
+                    IconButton(onPressed: () => _rename(context, c), icon: const Icon(Icons.edit_outlined), tooltip: L.rename),
+                    IconButton(onPressed: () => _forget(context, c), icon: const Icon(Icons.logout_rounded), tooltip: L.signOutAndRemove),
                   ]),
                   onTap: () => c.token.isEmpty ? onAdd(c.server) : Store.i.enter(c),
                 ),
@@ -86,7 +87,7 @@ class ServerChooser extends StatelessWidget {
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton.tonalIcon(onPressed: onAdd, icon: const Icon(Icons.add_rounded), label: const Text('添加服务器')),
+              child: FilledButton.tonalIcon(onPressed: onAdd, icon: const Icon(Icons.add_rounded), label: Text(L.addServer)),
             ),
           ]);
         },

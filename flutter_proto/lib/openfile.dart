@@ -15,6 +15,7 @@ import 'feed.dart';
 import 'native.dart';
 import 'store.dart';
 import 'ui.dart';
+import 'lang.dart';
 
 const videoExts = ['mkv', 'mp4', 'm4v', 'mov', 'avi', 'wmv', 'flv', 'webm', 'ts', 'm2ts', 'mts', 'mpg', 'mpeg', 'vob', '3gp', 'rmvb', 'rm', 'asf', 'ogv'];
 
@@ -56,7 +57,7 @@ class OpenFile {
     }
     final u = Uri.tryParse(uri);
     final last = u == null ? '' : u.pathSegments.where((s) => s.isNotEmpty).lastOrNull ?? '';
-    return last.isNotEmpty ? last : (u?.host.isNotEmpty == true ? u!.host : '视频');
+    return last.isNotEmpty ? last : (u?.host.isNotEmpty == true ? u!.host : L.video);
   }
 
   /// 选一个本机的视频文件来播
@@ -67,13 +68,13 @@ class OpenFile {
         if (uri != null) await open(uri);
         return;
       }
-      final f = await fs.FileSelectorPlatform.instance.openFile(acceptedTypeGroups: const [
-        fs.XTypeGroup(label: '视频', extensions: videoExts, uniformTypeIdentifiers: ['public.movie', 'public.audiovisual-content']),
-        fs.XTypeGroup(label: '所有文件'),
+      final f = await fs.FileSelectorPlatform.instance.openFile(acceptedTypeGroups: [
+        fs.XTypeGroup(label: L.video, extensions: videoExts, uniformTypeIdentifiers: ['public.movie', 'public.audiovisual-content']),
+        fs.XTypeGroup(label: L.allFiles),
       ]);
       if (f != null) await open(Uri.file(f.path).toString());
     } catch (e) {
-      toast('打不开文件选择器');
+      toast(L.pickerFailed);
     }
   }
 
@@ -83,25 +84,25 @@ class OpenFile {
     final r = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('打开文件或网址'),
+        title: Text(L.openFileOrUrl),
         content: TextField(
           controller: ctl,
           keyboardType: TextInputType.url,
           autocorrect: false,
-          decoration: const InputDecoration(hintText: 'http:// 或 https:// 开头的视频网址', border: OutlineInputBorder()),
+          decoration: InputDecoration(hintText: L.urlHint, border: OutlineInputBorder()),
           onSubmitted: (v) => Navigator.pop(c, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, ''), child: const Text('选择本机文件…')),
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(c, ctl.text), child: const Text('播放')),
+          TextButton(onPressed: () => Navigator.pop(c, ''), child: Text(L.chooseLocalFile)),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(L.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(c, ctl.text), child: Text(L.play)),
         ],
       ),
     );
     if (r == null) return;
     final url = r.trim();
     if (url.isEmpty) return pick();
-    if (!isUrl(url)) return toast('网址要以 http:// 或 https:// 开头');
+    if (!isUrl(url)) return toast(L.urlMustHttp);
     await open(url);
   }
 }

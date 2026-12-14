@@ -9,6 +9,8 @@
 /// Copyright © 2023 & onwards, Hitesh Kumar Saini <saini123hitesh@gmail.com>.
 /// All rights reserved.
 /// Use of this source code is governed by MIT license that can be found in the LICENSE file.
+library;
+
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
@@ -23,6 +25,7 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 import '../api.dart' show appName;
 import '../netproxy.dart';
 import 'smoke.dart';
+import '../lang.dart';
 
 // https://github.com/dart-lang/linter/issues/1381
 // ignore_for_file: close_sinks
@@ -251,7 +254,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
         st.firstMs = sw.elapsedMilliseconds;
         try {
           final hw = await np.getProperty('hwdec-current');
-          st.decoder = hw.isEmpty || hw == 'no' ? '软解' : '硬解 $hw';
+          st.decoder = hw.isEmpty || hw == 'no' ? L.decSoft : L.decHard(hw);
           st.video = '${await np.getProperty('video-codec')} ${await np.getProperty('width')}x${await np.getProperty('height')}';
         } catch (_) {}
         st.changed();

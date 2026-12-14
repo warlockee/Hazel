@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'store.dart';
 import 'ui.dart';
+import 'lang.dart';
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({super.key, required this.api, required this.currentId, required this.onPlay, this.initialTab = 0, this.onClose});
@@ -100,15 +101,15 @@ class _LibraryPageState extends State<LibraryPage> {
       child: Scaffold(
         backgroundColor: widget.onClose == null ? null : Colors.transparent,
         appBar: AppBar(
-          title: const Text('片库'),
+          title: Text(L.library),
           automaticallyImplyLeading: widget.onClose == null,
           backgroundColor: widget.onClose == null ? null : Colors.transparent,
           actions: [
-            if (widget.onClose != null) IconButton(tooltip: '收起（Q）', onPressed: widget.onClose, icon: const Icon(Icons.close_rounded)),
+            if (widget.onClose != null) IconButton(tooltip: L.collapseQ, onPressed: widget.onClose, icon: const Icon(Icons.close_rounded)),
           ],
           bottom: TabBar(tabs: [
-            const Tab(text: '片库'),
-            ListenableBuilder(listenable: Store.i, builder: (_, __) => Tab(text: '队列 ${Store.i.queue.isEmpty ? '' : Store.i.queue.length}')),
+            Tab(text: L.library),
+            ListenableBuilder(listenable: Store.i, builder: (_, _) => Tab(text: '${L.queueTab} ${Store.i.queue.isEmpty ? '' : Store.i.queue.length}')),
           ]),
         ),
         body: TabBarView(children: [_library(), _queue()]),
@@ -123,7 +124,7 @@ class _LibraryPageState extends State<LibraryPage> {
             controller: q,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: '搜索片名或分类',
+              hintText: L.searchHint,
               prefixIcon: const Icon(Icons.search_rounded),
               isDense: true,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
@@ -150,7 +151,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                   child: ChoiceChip(
-                    label: Text(c == null ? '全部' : '${c.name} ${c.count}'),
+                    label: Text(c == null ? L.all : '${c.name} ${c.count}'),
                     selected: cat == c?.name,
                     onSelected: (_) => setState(() {
                       cat = c?.name;
@@ -167,10 +168,10 @@ class _LibraryPageState extends State<LibraryPage> {
               if (items.isEmpty) {
                 return Center(
                   child: err != null
-                      ? Column(mainAxisSize: MainAxisSize.min, children: [Text(err!), TextButton(onPressed: () => setState(_reset), child: const Text('重试'))])
+                      ? Column(mainAxisSize: MainAxisSize.min, children: [Text(err!), TextButton(onPressed: () => setState(_reset), child: Text(L.retry))])
                       : loading || page == 0
                           ? const CircularProgressIndicator()
-                          : const Text('没有找到'),
+                          : Text(L.notFound),
                 );
               }
               return ListView.builder(
@@ -180,7 +181,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   if (i == items.length) {
                     return Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Center(child: page < pages ? const CircularProgressIndicator() : Text('共 ${items.length} 部', style: const TextStyle(color: Colors.grey))),
+                      child: Center(child: page < pages ? const CircularProgressIndicator() : Text(L.totalCount(items.length), style: const TextStyle(color: Colors.grey))),
                     );
                   }
                   final f = items[i];
@@ -188,19 +189,19 @@ class _LibraryPageState extends State<LibraryPage> {
                   final queued = Store.i.inQueue(f.id);
                   return _Row(
                     film: f,
-                    badge: playing ? '正在播放' : null,
+                    badge: playing ? L.nowPlaying : null,
                     onTap: playing ? null : () => play(f),
                     trailing: playing
                         ? null
                         : IconButton(
-                            tooltip: queued ? '移出待播' : '加入待播',
+                            tooltip: queued ? L.removeFromQueue : L.addToQueue,
                             onPressed: () {
                               if (queued) {
                                 Store.i.dequeue(f.id);
-                                toast('已移出待播');
+                                toast(L.removedFromQueue);
                               } else {
                                 Store.i.enqueue(f);
-                                toast('已加入待播 · 第 ${Store.i.queue.length} 部');
+                                toast(L.addedToQueueNth(Store.i.queue.length));
                               }
                             },
                             icon: Icon(queued ? Icons.playlist_add_check_rounded : Icons.add_circle_outline_rounded,
@@ -219,19 +220,19 @@ class _LibraryPageState extends State<LibraryPage> {
         builder: (context, _) {
           final qs = Store.i.queue;
           if (qs.isEmpty) {
-            return const Center(child: Text('待播队列是空的\n在片库里点影片右边的 ⊕ 加进来', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, height: 1.6)));
+            return Center(child: Text(L.queueEmpty, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, height: 1.6)));
           }
           return Column(children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
               child: Row(children: [
-                Text('共 ${qs.length} 部，按顺序接着播 · 按住右边 ≡ 拖动排序', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                Text(L.queueSummary(qs.length), style: const TextStyle(color: Colors.grey, fontSize: 12)),
                 const Spacer(),
                 TextButton(
                   onPressed: () {
                     if (confirm.tap('clear')) Store.i.clearQueue();
                   },
-                  child: Text(confirm.armed == 'clear' ? '再点一次清空' : '清空'),
+                  child: Text(confirm.armed == 'clear' ? L.tapAgainClear : L.clear),
                 ),
               ]),
             ),
@@ -248,7 +249,7 @@ class _LibraryPageState extends State<LibraryPage> {
                     index: i + 1,
                     onTap: () => play(f),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(tooltip: '移出待播', onPressed: () => Store.i.dequeue(f.id), icon: const Icon(Icons.close_rounded)),
+                      IconButton(tooltip: L.removeFromQueue, onPressed: () => Store.i.dequeue(f.id), icon: const Icon(Icons.close_rounded)),
                       ReorderableDragStartListener(
                         index: i,
                         child: const Padding(padding: EdgeInsets.fromLTRB(4, 12, 12, 12), child: Icon(Icons.drag_handle_rounded)),
@@ -292,7 +293,7 @@ class _Row extends StatelessWidget {
                 if (film.meta.isNotEmpty) Text(film.meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.grey, fontSize: 12)),
               ]),
             ),
-            if (trailing != null) trailing!,
+            ?trailing,
           ]),
         ),
       ));

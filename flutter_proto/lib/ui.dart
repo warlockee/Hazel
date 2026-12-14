@@ -99,7 +99,7 @@ class Cover extends StatelessWidget {
       fit: fit,
       cacheWidth: width == null ? null : (width! * dpr).round(),
       gaplessPlayback: true,
-      errorBuilder: (_, __, ___) => const ColoredBox(color: Brand.coverBlank),
+      errorBuilder: (_, _, _) => const ColoredBox(color: Brand.coverBlank),
       frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : const ColoredBox(color: Brand.coverBlank),
     );
   }

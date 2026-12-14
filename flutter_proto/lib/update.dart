@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'native.dart';
+import 'lang.dart';
 
 const updateManifest = String.fromEnvironment('HAZEL_UPDATE', defaultValue: 'https://get.infer.ing/latest.json');
 
@@ -120,7 +121,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       if (!(await f.exists() && await _sha(f) == rel.sha256)) {
         client = http.Client();
         final res = await client!.send(http.Request('GET', Uri.parse(rel.url)));
-        if (res.statusCode != 200) throw '下载失败（HTTP ${res.statusCode}）';
+        if (res.statusCode != 200) throw L.updDownloadHttp(res.statusCode);
         final out = part.openWrite();
         final hash = AccumulatorSink<Digest>();
         final hasher = sha256.startChunkedConversion(hash);
@@ -135,7 +136,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         hasher.close();
         if (got != rel.size || hash.events.single.toString() != rel.sha256) {
           await part.delete();
-          throw '安装包校验不通过，请重试';
+          throw L.updBadPackage;
         }
         await part.rename(f.path);
       }
@@ -146,7 +147,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       apk = f.path;
       await install();
     } catch (e) {
-      if (mounted) setState(() => err = e is String ? e : '下载失败：$e');
+      if (mounted) setState(() => err = e is String ? e : L.updDownloadErr('$e'));
     } finally {
       client?.close();
       client = null;
@@ -157,7 +158,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     final info = await Native.info();
     if (info['canInstall'] != true) {
       _waitPermission();
-      if (mounted) setState(() => err = '需要允许「安装未知应用」：点下面的按钮去打开，再回来点安装。');
+      if (mounted) setState(() => err = L.updNeedPermission);
       return;
     }
     _permTimer?.cancel();
@@ -194,11 +195,11 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     return PopScope(
       canPop: !widget.forced,
       child: AlertDialog(
-        title: Text('有新版本 ${rel.version}'),
+        title: Text(L.updNewVersion(rel.version)),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (rel.notes.isNotEmpty) Text(rel.notes),
           const SizedBox(height: 8),
-          Text('大小 ${(rel.size / 1048576).toStringAsFixed(1)} MB', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+          Text(L.updSize((rel.size / 1048576).toStringAsFixed(1)), style: const TextStyle(color: Colors.white70, fontSize: 13)),
           if (busy) ...[
             const SizedBox(height: 12),
             LinearProgressIndicator(value: progress),
@@ -209,12 +210,12 @@ class _UpdateDialogState extends State<_UpdateDialog> {
           ],
         ]),
         actions: [
-          if (!widget.forced) TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('以后再说')),
-          if (err != null && err!.contains('安装未知应用'))
-            TextButton(onPressed: Native.openInstallSettings, child: const Text('去设置')),
+          if (!widget.forced) TextButton(onPressed: () => Navigator.pop(context, true), child: Text(L.later)),
+          if (err != null && err == L.updNeedPermission)
+            TextButton(onPressed: Native.openInstallSettings, child: Text(L.openSettings)),
           FilledButton(
             onPressed: busy ? null : (apk != null ? install : download),
-            child: Text(apk != null ? '安装' : (err != null ? '重试' : '更新')),
+            child: Text(apk != null ? L.install : (err != null ? L.retry : L.update)),
           ),
         ],
       ),

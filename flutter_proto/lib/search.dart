@@ -6,6 +6,7 @@ import 'desktop/theme.dart';
 import 'feed.dart';
 import 'store.dart';
 import 'ui.dart';
+import 'lang.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key, required this.api, required this.focus});
@@ -132,14 +133,14 @@ class _SearchPageState extends State<SearchPage> {
                 textInputAction: TextInputAction.search,
                 onSubmitted: search,
                 decoration: InputDecoration(
-                  hintText: '搜索片名或分类',
+                  hintText: L.searchHint,
                   prefixIcon: const Icon(Icons.search_rounded),
                   isDense: true,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
                 ),
               ),
             ),
-            TextButton(onPressed: () => search(q.text), child: const Text('搜索')),
+            TextButton(onPressed: () => search(q.text), child: Text(L.search)),
           ]),
         ),
         Expanded(child: keyword == null ? _discover() : _results()),
@@ -154,19 +155,19 @@ class _SearchPageState extends State<SearchPage> {
           return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
             if (hist.isNotEmpty) ...[
               Row(children: [
-                const Text('搜索历史', style: TextStyle(fontWeight: FontWeight.w600)),
+                Text(L.searchHistory, style: TextStyle(fontWeight: FontWeight.w600)),
                 const Spacer(),
-                TextButton(onPressed: Store.i.clearSearch, child: const Text('清空')),
+                TextButton(onPressed: Store.i.clearSearch, child: Text(L.clear)),
               ]),
               Wrap(spacing: 8, runSpacing: 4, children: [for (final h in hist) ActionChip(label: Text(h), onPressed: () => search(h))]),
               const SizedBox(height: 16),
             ],
-            const Text('分类', style: TextStyle(fontWeight: FontWeight.w600)),
+            Text(L.categories, style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             if (cats == null)
               const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
             else if (cats!.isEmpty)
-              TextButton(onPressed: _cats, child: const Text('分类加载失败，点这里重试'))
+              TextButton(onPressed: _cats, child: Text(L.categoriesFailed))
             else
               Wrap(spacing: 8, runSpacing: 4, children: [
                 for (final c in cats!) ActionChip(label: Text('${c.name}  ${c.count}'), onPressed: () => search(c.name)),
@@ -179,10 +180,10 @@ class _SearchPageState extends State<SearchPage> {
     if (results.isEmpty) {
       return Center(
         child: err != null
-            ? Column(mainAxisSize: MainAxisSize.min, children: [Text(err!), TextButton(onPressed: () => search(keyword!), child: const Text('重试'))])
+            ? Column(mainAxisSize: MainAxisSize.min, children: [Text(err!), TextButton(onPressed: () => search(keyword!), child: Text(L.retry))])
             : loading || page == 0
                 ? const CircularProgressIndicator()
-                : Text('没有找到「$keyword」相关的视频', style: const TextStyle(color: Colors.grey)),
+                : Text(L.noResultsFor('$keyword'), style: const TextStyle(color: Colors.grey)),
       );
     }
     return NotificationListener<ScrollNotification>(
@@ -202,7 +203,7 @@ class _SearchPageState extends State<SearchPage> {
             api: widget.api,
             films: results,
             index: i,
-            title: '搜索：$keyword',
+            title: L.searchTitle('$keyword'),
             loadMore: page < pages ? _more : null,
           )),
         ),

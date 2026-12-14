@@ -27,6 +27,7 @@ import 'mpv_backend.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'update.dart';
+import '../lang.dart';
 
 String get osName => Platform.isMacOS ? 'macOS' : (Platform.isWindows ? 'Windows' : 'Linux');
 
@@ -166,9 +167,9 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
                         child: Navigator(
                           key: pages,
                           onGenerateRoute: (_) => PageRouteBuilder(
-                            pageBuilder: (_, __, ___) => AnimatedBuilder(
+                            pageBuilder: (_, _, _) => AnimatedBuilder(
                               animation: Listenable.merge([tabN, pageDepth]),
-                              builder: (_, __) => IndexedStack(index: tabN.value, children: [
+                              builder: (_, _) => IndexedStack(index: tabN.value, children: [
                                 HomePage(api: widget.api, active: tabN.value == 0 && pageDepth.value == 0, bottomInset: 0, onSearch: () => goTab(1), controller: home),
                                 SearchPage(api: widget.api, focus: searchFocus),
                                 ProfilePage(api: widget.api, onSignOut: _signOut),
@@ -216,10 +217,10 @@ class DeskTitleBar extends StatelessWidget {
           Text('Hazel', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: t.on, letterSpacing: 0.2)),
         ])),
         const SizedBox(width: 10),
-        if (onSearch != null) _barBtn(context, Icons.view_sidebar_outlined, '侧边栏（Ctrl/⌘+B）', cycleRail),
+        if (onSearch != null) _barBtn(context, Icons.view_sidebar_outlined, L.sidebarTip, cycleRail),
         Expanded(child: _drag(const SizedBox.expand())),
-        _barBtn(context, t.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, t.dark ? '浅色' : '深色', () => Store.i.setDark(!t.dark)),
-        if (onSearch != null) _barBtn(context, Icons.search_rounded, '搜索（/）', onSearch!),
+        _barBtn(context, t.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, t.dark ? L.light : L.dark, () => Store.i.setDark(!t.dark)),
+        if (onSearch != null) _barBtn(context, Icons.search_rounded, L.searchTip, onSearch!),
         if (!mac) ...[
           const SizedBox(width: 6),
           _winBtn(context, Icons.remove_rounded, () => windowManager.minimize()),
@@ -317,7 +318,7 @@ class _Sidebar extends StatelessWidget {
                   : Row(children: [
                       Icon(Icons.search_rounded, size: 18, color: t.dim),
                       const SizedBox(width: 8),
-                      Expanded(child: Text('搜索你感兴趣的', style: TextStyle(color: t.dim, fontSize: 13))),
+                      Expanded(child: Text(L.searchPrompt, style: TextStyle(color: t.dim, fontSize: 13))),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(border: Border.all(color: t.s4), borderRadius: BorderRadius.circular(4)),
@@ -327,21 +328,21 @@ class _Sidebar extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          _item(context, Icons.home_outlined, Icons.home_rounded, '首页', tab == 0, () => onTab(0)),
-          _item(context, Icons.computer_outlined, Icons.computer_rounded, '本机', tab == 3, () => onTab(3)),
-          _item(context, Icons.person_outline_rounded, Icons.person_rounded, '我的', tab == 2, () => onTab(2)),
-          _item(context, Icons.settings_outlined, Icons.settings_rounded, '设置', false, onSettings),
+          _item(context, Icons.home_outlined, Icons.home_rounded, L.home, tab == 0, () => onTab(0)),
+          _item(context, Icons.computer_outlined, Icons.computer_rounded, L.tabLocal, tab == 3, () => onTab(3)),
+          _item(context, Icons.person_outline_rounded, Icons.person_rounded, L.tabMe, tab == 2, () => onTab(2)),
+          _item(context, Icons.settings_outlined, Icons.settings_rounded, L.settings, false, onSettings),
           const Spacer(),
           // 回到服务器列表（连接留着）：换一台、添加、改名都在那
-          ListenableBuilder(listenable: Store.i, builder: (_, __) => _item(context, Icons.swap_horiz_rounded, Icons.swap_horiz_rounded, '换服务器', false, Store.i.leave)),
+          ListenableBuilder(listenable: Store.i, builder: (_, _) => _item(context, Icons.swap_horiz_rounded, Icons.swap_horiz_rounded, L.switchServer, false, Store.i.leave)),
           ListenableBuilder(
             listenable: Store.i,
-            builder: (_, __) => _account(context),
+            builder: (_, _) => _account(context),
           ),
           if (!compact)
             Padding(
               padding: const EdgeInsets.only(top: 8, left: 6),
-              child: Text('Hazel 榛子 · $osName ${version.isEmpty ? '' : version}', style: TextStyle(color: t.dim, fontSize: 11)),
+              child: Text('${L.brandName} · $osName ${version.isEmpty ? '' : version}', style: TextStyle(color: t.dim, fontSize: 11)),
             ),
         ]),
       ),
@@ -383,7 +384,7 @@ class _Sidebar extends StatelessWidget {
   Widget _account(BuildContext context) {
     final t = Tok.of(context);
     final st = Store.i;
-    final name = st.name.isEmpty ? '已连接' : st.name;
+    final name = st.name.isEmpty ? L.connected : st.name;
     final avatar = CircleAvatar(
       radius: 15,
       backgroundColor: t.primary.withValues(alpha: 0.25),
@@ -402,7 +403,7 @@ class _Sidebar extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.on, fontSize: 13)),
-                    Text('${st.labelOf(st.server)}${st.isAdmin ? ' · 管理员' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.dim, fontSize: 11)),
+                    Text('${st.labelOf(st.server)}${st.isAdmin ? ' · ${L.admin}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.dim, fontSize: 11)),
                   ]),
                 ),
               ]),
