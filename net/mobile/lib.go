@@ -102,6 +102,7 @@ func HazelReset() {
 	defer mu.Unlock()
 	for _, e := range tunnels {
 		e.t.Reset()
+		e.t.Warm()
 	}
 }
 

@@ -137,7 +137,11 @@ func main() {
 		}
 		go func() {
 			for ap := range ep.Seen() {
-				log.Printf("收到对端打洞包，来源端口 %d", ap.Port())
+				kind := "公网"
+				if a := ap.Addr().Unmap(); a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLoopback() {
+					kind = "局域网"
+				}
+				log.Printf("收到对端打洞包，来源=%s，来源端口 %d", kind, ap.Port())
 			}
 		}()
 		must(core.Serve(ctx, ep.Tr, id.ServerTLS(func(d string) bool { return allowed["any"] || allowed[d] }), up))

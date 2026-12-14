@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"net"
 	"net/http"
@@ -24,6 +25,50 @@ type Tunnel struct {
 	h    http.Handler
 	stat TunnelStatus
 	ln   net.Listener
+
+	wmu    sync.Mutex
+	warm   *tls.Conn // 提前建好的牵线连接（握手是建连里最慢的一步）
+	warmAt time.Time
+}
+
+// Warm 提前和牵线服务握好手，留给接下来 40 秒内的第一次连接用。可以随时调，不阻塞。
+func (t *Tunnel) Warm() {
+	go func() {
+		t.wmu.Lock()
+		fresh := t.warm != nil && time.Since(t.warmAt) < 20*time.Second
+		t.wmu.Unlock()
+		if fresh {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		c, err := t.Broker.dial(ctx, t.ID)
+		if err != nil {
+			return
+		}
+		t.wmu.Lock()
+		old := t.warm
+		t.warm, t.warmAt = c, time.Now()
+		t.wmu.Unlock()
+		if old != nil {
+			old.Close()
+		}
+	}()
+}
+
+// brokerConn 取一条牵线连接：有新鲜的预热连接就用它，否则现建。
+func (t *Tunnel) brokerConn(ctx context.Context) (*tls.Conn, error) {
+	t.wmu.Lock()
+	c, at := t.warm, t.warmAt
+	t.warm = nil
+	t.wmu.Unlock()
+	if c != nil {
+		if time.Since(at) < 40*time.Second {
+			return c, nil
+		}
+		c.Close()
+	}
+	return t.Broker.dial(ctx, t.ID)
 }
 
 // TunnelStatus 给界面和诊断用。
@@ -47,6 +92,7 @@ func (t *Tunnel) Start() (int, error) {
 	}
 	t.ln = ln
 	go http.Serve(ln, t)
+	t.Warm()
 	return ln.Addr().(*net.TCPAddr).Port, nil
 }
 
@@ -70,6 +116,12 @@ func (t *Tunnel) Close() {
 	if t.ln != nil {
 		t.ln.Close()
 	}
+	t.wmu.Lock()
+	if t.warm != nil {
+		t.warm.Close()
+		t.warm = nil
+	}
+	t.wmu.Unlock()
 	t.dropLocked()
 }
 
@@ -117,17 +169,38 @@ func (t *Tunnel) handler(ctx context.Context) (http.Handler, error) {
 	if err != nil {
 		return fail(err)
 	}
+	// 探测自己的外部地址和连牵线服务同时进行
+	type bc struct {
+		c   *tls.Conn
+		err error
+	}
+	bch := make(chan bc, 1)
+	go func() {
+		c, err := t.brokerConn(ctx)
+		bch <- bc{c, err}
+	}()
 	var mine []netip.AddrPort
 	if t.Stun != "" {
 		if sa, err := net.ResolveUDPAddr("udp4", t.Stun); err == nil {
-			if ap, err := ep.Reflexive(ctx, sa); err == nil {
+			sctx, scancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+			if ap, err := ep.Reflexive(sctx, sa); err == nil {
 				mine = append(mine, ap)
 			}
+			scancel()
 		}
 		st.StunMs = time.Since(t0).Milliseconds()
 	}
+	b := <-bch
+	if b.err != nil {
+		ep.Close()
+		return fail(b.err)
+	}
 	t1 := time.Now()
-	cands, err := Lookup(ctx, t.Broker, t.ID, t.ServerFP, mine)
+	cands, err := lookupOn(b.c, t.ServerFP, mine)
+	if err != nil && !errors.Is(err, ErrOffline) && !errors.Is(err, ErrDenied) {
+		// 预热的连接可能已经被对面关掉：现建一条再问一次
+		cands, err = Lookup(ctx, t.Broker, t.ID, t.ServerFP, mine)
+	}
 	st.LookupMs = time.Since(t1).Milliseconds()
 	if err != nil {
 		ep.Close()

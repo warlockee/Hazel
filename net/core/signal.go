@@ -164,6 +164,11 @@ func Lookup(ctx context.Context, b BrokerAddr, id *Identity, serverFP string, mi
 	if err != nil {
 		return nil, err
 	}
+	return lookupOn(c, serverFP, mine)
+}
+
+// lookupOn 在一条已经建好的牵线连接上问一次，问完关闭。
+func lookupOn(c *tls.Conn, serverFP string, mine []netip.AddrPort) ([]netip.AddrPort, error) {
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(8 * time.Second))
 	if err := json.NewEncoder(c).Encode(sigMsg{T: "dial", ID: 1, Server: serverFP, Cands: fmtCands(mine)}); err != nil {
