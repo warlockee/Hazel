@@ -1093,7 +1093,7 @@ class _OverlayState extends State<_Overlay> {
           ],
           if (subs?.caps != null)
             _railBtn(Icons.subtitles_rounded, '字幕', () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
-          _railBtn(Icons.fullscreen_rounded, '全屏', () => feed._enterFull()),
+          _railBtn(Icons.screen_rotation_rounded, '横屏', () => feed._enterFull()),
         ]),
       ),
       if (st.showStats && s.stat != null)
@@ -1167,7 +1167,7 @@ class _OverlayState extends State<_Overlay> {
             padding: EdgeInsets.fromLTRB(pad.left + 16, pad.top + 8, pad.right + 8, 24),
             child: Row(children: [
               Expanded(child: Text(widget.film.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _titleStyle)),
-              IconButton(onPressed: feed._exitFull, icon: const Icon(Icons.fullscreen_exit_rounded, color: Colors.white), tooltip: '退出全屏'),
+              IconButton(onPressed: feed._exitFull, icon: const Icon(Icons.fullscreen_exit_rounded, color: Colors.white), tooltip: '回到竖屏'),
             ]),
           ),
         ),
