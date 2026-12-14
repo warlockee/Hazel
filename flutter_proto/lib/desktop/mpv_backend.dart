@@ -420,8 +420,11 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       streamSubscriptions.add(
         player.stream.videoParams.listen(
           (event) {
-            width = event.dw;
-            height = event.dh;
+            // 手机竖着录的视频：文件里存的是横的画面 + 「转 90°」的标记，内核给的宽高是没转之前的。
+            // 画面出来时已经转正了，这里的宽高也得跟着换过来，不然竖的画面会被塞进横的框里，显得很小
+            final turned = (event.rotate ?? 0) % 180 == 90;
+            width = turned ? event.dh : event.dw;
+            height = turned ? event.dw : event.dh;
             if ((width ?? 0) > 0 && (height ?? 0) > 0) {
               notify();
             }
