@@ -1,0 +1,192 @@
+package core
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"sync"
+	"time"
+
+	"github.com/quic-go/quic-go"
+)
+
+// quicConf：窗口按高码率视频放大（默认窗口在高延迟链路上会限速）。
+func quicConf() *quic.Config {
+	return &quic.Config{
+		HandshakeIdleTimeout:           8 * time.Second,
+		MaxIdleTimeout:                 45 * time.Second,
+		KeepAlivePeriod:                15 * time.Second,
+		InitialStreamReceiveWindow:     2 << 20,
+		MaxStreamReceiveWindow:         16 << 20,
+		InitialConnectionReceiveWindow: 4 << 20,
+		MaxConnectionReceiveWindow:     32 << 20,
+		MaxIncomingStreams:             256,
+	}
+}
+
+// streamConn 把一条 QUIC 流包成 net.Conn：一条流 = 一条 HTTP/1.1 连接。
+// Close 同时取消读方向，对端因此立刻停止发送（拖动时丢弃旧请求靠这个）。
+type streamConn struct {
+	*quic.Stream
+	local, remote net.Addr
+	once          sync.Once
+}
+
+func (c *streamConn) Close() error {
+	c.once.Do(func() {
+		c.Stream.CancelRead(0)
+		c.Stream.Close()
+	})
+	return nil
+}
+func (c *streamConn) LocalAddr() net.Addr  { return c.local }
+func (c *streamConn) RemoteAddr() net.Addr { return c.remote }
+
+// ---------- 服务器端 ----------
+
+// streamListener 把所有连接上收到的流汇成一个 net.Listener，交给标准 http.Server。
+type streamListener struct {
+	ch   chan net.Conn
+	done chan struct{}
+	addr net.Addr
+}
+
+func (l *streamListener) Accept() (net.Conn, error) {
+	select {
+	case c := <-l.ch:
+		return c, nil
+	case <-l.done:
+		return nil, net.ErrClosed
+	}
+}
+func (l *streamListener) Close() error   { return nil }
+func (l *streamListener) Addr() net.Addr { return l.addr }
+
+// Serve 在 tr 上接受远程连接，把每个请求转给本机的 upstream（现有的 Hazel 服务）。
+func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstream *url.URL) error {
+	ln, err := tr.Listen(tlsConf, quicConf())
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	sl := &streamListener{ch: make(chan net.Conn), done: make(chan struct{}), addr: tr.Conn.LocalAddr()}
+	defer close(sl.done)
+
+	rp := httputil.NewSingleHostReverseProxy(upstream)
+	rp.FlushInterval = -1 // 立刻转发，不攒包
+	rp.Transport = &http.Transport{
+		MaxIdleConnsPerHost: 32,
+		IdleConnTimeout:     60 * time.Second,
+		DisableCompression:  true,
+		WriteBufferSize:     64 << 10,
+		ReadBufferSize:      256 << 10,
+	}
+	rp.BufferPool = bigBufs
+	srv := &http.Server{Handler: rp, ReadHeaderTimeout: 15 * time.Second}
+	go srv.Serve(sl)
+	defer srv.Close()
+
+	for {
+		conn, err := ln.Accept(ctx)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		go func() {
+			for {
+				s, err := conn.AcceptStream(conn.Context())
+				if err != nil {
+					return
+				}
+				c := &streamConn{Stream: s, local: conn.LocalAddr(), remote: conn.RemoteAddr()}
+				select {
+				case sl.ch <- c:
+				case <-sl.done:
+					c.Close()
+					return
+				}
+			}
+		}()
+	}
+}
+
+// ---------- 客户端 ----------
+
+// Client 是到一台服务器的一条已验证身份的连接。
+type Client struct {
+	conn *quic.Conn
+	ht   *http.Transport
+}
+
+// Dial 连接 addr 并校验服务器身份（tlsConf 来自 Identity.ClientTLS）。
+func Dial(ctx context.Context, tr *quic.Transport, addr net.Addr, tlsConf *tls.Config) (*Client, error) {
+	conn, err := tr.Dial(ctx, addr, tlsConf, quicConf())
+	if err != nil {
+		return nil, err
+	}
+	c := &Client{conn: conn}
+	c.ht = &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			s, err := conn.OpenStreamSync(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return &streamConn{Stream: s, local: conn.LocalAddr(), remote: conn.RemoteAddr()}, nil
+		},
+		DisableKeepAlives:  true, // 一个请求一条流；流很便宜，取消语义干净
+		DisableCompression: true,
+		WriteBufferSize:    64 << 10,
+		ReadBufferSize:     256 << 10,
+	}
+	return c, nil
+}
+
+func (c *Client) RemoteAddr() net.Addr  { return c.conn.RemoteAddr() }
+func (c *Client) Done() <-chan struct{} { return c.conn.Context().Done() }
+func (c *Client) Close() error {
+	c.ht.CloseIdleConnections()
+	return c.conn.CloseWithError(0, "bye")
+}
+
+// Handler 返回本机代理：播放器和界面请求本机地址，请求经通道到服务器。
+// token 非空时要求请求带同样的 ?t= 或 X-Hazel-Local 头（本机其他程序拿不到）。
+func (c *Client) Handler(token string) http.Handler {
+	rp := &httputil.ReverseProxy{
+		Rewrite: func(r *httputil.ProxyRequest) {
+			r.Out.URL.Scheme = "http"
+			r.Out.URL.Host = "hazel"
+			r.Out.Host = "hazel"
+			r.Out.Header.Del("X-Hazel-Local")
+		},
+		Transport:     c.ht,
+		FlushInterval: -1,
+		BufferPool:    bigBufs,
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			if errors.Is(err, context.Canceled) {
+				return
+			}
+			http.Error(w, "hazel tunnel: "+err.Error(), http.StatusBadGateway)
+		},
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if token != "" && !sameFP(r.Header.Get("X-Hazel-Local"), token) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		rp.ServeHTTP(w, r)
+	})
+}
+
+// bigBufs：转发用 256 KiB 缓冲，减少高码率下的系统调用次数。
+type bufPool struct{ p sync.Pool }
+
+func (b *bufPool) Get() []byte  { return b.p.Get().([]byte) }
+func (b *bufPool) Put(x []byte) { b.p.Put(x) }
+
+var bigBufs = &bufPool{p: sync.Pool{New: func() any { return make([]byte, 256<<10) }}}
