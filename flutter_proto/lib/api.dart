@@ -212,7 +212,9 @@ class Api {
         ((d['pagination'] as Map?)?['pages'] as num?)?.toInt() ?? 0,
       );
 
-  Future<Paged> videos(int page, {int size = 30}) async => _paged(await edge('GET', '/api/videos?page=$page&size=$size'));
+  /// seed：给了就按这个种子把整个片库打乱后分页（首页接着播的顺序）；不给是最新在前
+  Future<Paged> videos(int page, {int size = 30, int? seed}) async =>
+      _paged(await edge('GET', '/api/videos?page=$page&size=$size${seed == null ? '' : '&sort=random&seed=$seed'}'));
 
   Future<Paged> category(String name, int page, {int size = 30}) async =>
       _paged(await edge('GET', '/api/videos/category/${Uri.encodeComponent(name)}?page=$page&size=$size'));

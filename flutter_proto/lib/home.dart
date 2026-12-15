@@ -54,10 +54,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int cur = 0;
   String _qSig = '';
   List<Film> shown = const [];
-  /// 还没取过的页，已打乱：后面接的片从整个片库里随机抽页，而不是总从最新的那一页往后排
-  final _pagesLeft = <int>[];
-  /// rest 里现在只有第一页（最新的 30 部）剩下的：第一批随机页到了就换掉，不然每次上滑总是那几部
-  bool _firstPageOnly = false;
+  int page = 1, pages = 1;
+  /// 接着播的顺序由服务器把整个片库打乱后分页给；每次进远端换一个种子
+  final _seed = math.Random().nextInt(1 << 31);
   bool loading = false, started = false;
   String? err;
   double? startTime;
@@ -139,8 +138,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> _first() async {
     try {
-      final p = await widget.api.videos(1);
-      final items = [...p.items]..shuffle(math.Random());
+      final p = await widget.api.videos(1, seed: _seed);
+      final items = [...p.items];
       // 上次没看完的那部放最前，停在续播位置
       final h = Store.i.history.firstOrNull;
       if (h != null && h.t > 3 && !h.finished) {
@@ -155,11 +154,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           startTime = h.t;
         }
       }
-      _pagesLeft
-        ..clear()
-        ..addAll([for (var i = 1; i <= p.pages; i++) i]..shuffle(math.Random()));
-      _firstPageOnly = p.pages > 1;
-      if (!_firstPageOnly) _pagesLeft.clear();
+      pages = p.pages;
+      page = 1;
       // 队列里的片要是排在第一个：先播它（从队列里拿掉）
       final q = Store.i.queue;
       if (!startPaused && q.isNotEmpty) {
@@ -180,7 +176,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       err = null;
       _recompose();
       _checkLibrary();
-      _more();
     } on ApiError catch (e) {
       if (e.auth) return;
       _retryFirst(e.msg);
@@ -195,15 +190,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _more() async {
-    if (loading || _pagesLeft.isEmpty) return;
+    if (loading || page >= pages) return;
     loading = true;
     try {
-      final p = await widget.api.videos(_pagesLeft.last);
-      _pagesLeft.removeLast();
-      if (_firstPageOnly) {
-        _firstPageOnly = false;
-        rest.clear();
-      }
+      final p = await widget.api.videos(page + 1, seed: _seed);
+      page++;
+      pages = p.pages;
       final have = {for (final f in [...shown, ...rest]) f.id};
       rest
         ..addAll(p.items.where((f) => !have.contains(f.id)))
@@ -273,7 +265,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // 每次点播之后，后面接着的片重新洗一遍：不然上滑看到的总是同一串
     rest.shuffle(math.Random());
     _recompose();
-    _more(); // 再从片库里随机添一页进来，下一轮备选就不是同一批
+    _more(); // 再添一页进来，下一轮备选就不是同一批
     final target = cur + 1;
     _after(() => feed.jumpToIndex(target));
   }

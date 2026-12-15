@@ -783,7 +783,8 @@ class _OverlayState extends State<_Overlay> {
   }
   // 长按
   bool _longPress = false, _lockArmed = false;
-  double _lpStartY = 0;
+  double _lpStartY = 0, _lpStartX = 0;
+  bool _lpFast = false;
   // 双指缩放
   final _pointers = <int, Offset>{};
   double _pinchStartDist = 0, _pinchStartZoom = 1;
@@ -874,12 +875,23 @@ class _OverlayState extends State<_Overlay> {
     _longPress = true;
     _lockArmed = false;
     _lpStartY = d.globalPosition.dy;
+    _lpStartX = d.globalPosition.dx;
+    _lpFast = false;
     Native.vibrate(15);
     feed._setSpeed(2, lock: false);
   }
 
   void _onLongMove(LongPressMoveUpdateDetails d) {
     if (!_longPress) return;
+    // 按住后往右拖一点：3 倍；拖回来：2 倍
+    final dx = d.globalPosition.dx - _lpStartX;
+    final fast = _lpFast ? dx > 24 : dx > 56;
+    if (fast != _lpFast) {
+      _lpFast = fast;
+      Native.vibrate(10);
+      feed._setSpeed(fast ? 3 : 2, lock: false);
+      setState(() {});
+    }
     final armed = _lpStartY - d.globalPosition.dy > 64;
     if (armed != _lockArmed) {
       setState(() => _lockArmed = armed);
@@ -891,8 +903,8 @@ class _OverlayState extends State<_Overlay> {
     if (!_longPress) return;
     _longPress = false;
     if (_lockArmed) {
-      feed._setSpeed(2, lock: true);
-      toast(L.speedLockedToast);
+      feed._setSpeed(_lpFast ? 3 : 2, lock: true);
+      toast(L.speedLockedToast(_lpFast ? 3 : 2));
     } else {
       feed._setSpeed(1, lock: false);
     }
@@ -1005,7 +1017,7 @@ class _OverlayState extends State<_Overlay> {
               child: _SubtitleLine(slot: s, subs: subs!, big: fs),
             ),
           if (flash != null) IgnorePointer(child: Center(child: _bubble(flash!, 20))),
-          if (_longPress) IgnorePointer(child: Align(alignment: const Alignment(0, -0.6), child: _bubble(_lockArmed ? L.releaseToLock : L.holdSpeed, 15))),
+          if (_longPress) IgnorePointer(child: Align(alignment: const Alignment(0, -0.6), child: _bubble(_lockArmed ? L.releaseToLock(_lpFast ? 3 : 2) : (_lpFast ? L.holdSpeedFast : L.holdSpeed), 15))),
           if (feed.speed != 1 && !_longPress)
             Positioned(
               top: pad.top + (fs ? 64 : 58),
@@ -1156,7 +1168,7 @@ class _OverlayState extends State<_Overlay> {
   List<Widget> _fullscreenChrome(EdgeInsets pad) {
     final playing = s.ctl?.value.isPlaying == true;
     final subOn = subs?.ready == true && Store.i.subMode != SubMode.off;
-    const speeds = [1.0, 1.25, 1.5, 2.0];
+    const speeds = [1.0, 1.25, 1.5, 2.0, 3.0];
     return [
       Positioned(
         top: 0,

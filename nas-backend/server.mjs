@@ -646,6 +646,16 @@ function card(v, base) {
     ...(info && (canRaw(v.files[0], info) ? { play_path: playPath(v, 1), play_duration: info.duration } : prepOf(v, 1) && { play_path: prepPath(v, 1), play_duration: info.duration })),
   };
 }
+// 首页「接着播」的顺序：整个片库按种子打乱（同一个种子翻页不重不漏），免得同一批、同一类的片扎堆
+function shuffled(items, seed) {
+  let h = 2166136261;
+  for (const c of String(seed)) h = Math.imul(h ^ c.codePointAt(0), 16777619);
+  const rnd = () => { h = (h + 0x6d2b79f5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+
 function paged(items, q, base) {
   const size = Math.min(Math.max(Number(q.get("size")) || 20, 1), 100);
   const page = Math.max(Number(q.get("page")) || 1, 1);
@@ -671,7 +681,7 @@ async function route(method, rawPath, body, base, ctx = {}) {
   if (p === "/api/account/logout") return ok({});
   if (p === "/api/account/me") return ok({ ...USER, ...(ctx.name ? { username: ctx.name, nickname: ctx.name } : {}), ...mediaKey(base), ...(ctx.admin ? { is_admin: true } : {}) });
 
-  if (p === "/api/videos") return ok(paged(all, q, base));
+  if (p === "/api/videos") return ok(paged(q.get("sort") === "random" ? shuffled(all, q.get("seed") || "") : all, q, base));
   if ((m = p.match(/^\/api\/videos\/category\/(.+)$/))) { const c = decodeURIComponent(m[1]); return ok(paged(all.filter((v) => v.category === c || v.tags.includes(c)), q, base)); }
   if ((m = p.match(/^\/api\/videos\/tag\/(.+)$/))) { const t = decodeURIComponent(m[1]); return ok(paged(all.filter((v) => v.tags.includes(t)), q, base)); }
   if (p === "/api/videos/following") return ok(emptyPage(q));

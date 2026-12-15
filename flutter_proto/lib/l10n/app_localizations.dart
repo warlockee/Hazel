@@ -1436,20 +1436,26 @@ abstract class AppLocalizations {
   /// No description provided for @speedLockedToast.
   ///
   /// In zh, this message translates to:
-  /// **'已锁定 2.0x 倍速 · 点顶部标签解除'**
-  String get speedLockedToast;
+  /// **'已锁定 {v}x 倍速 · 点顶部标签解除'**
+  String speedLockedToast(Object v);
 
   /// No description provided for @releaseToLock.
   ///
   /// In zh, this message translates to:
-  /// **'松手锁定 2.0x 倍速'**
-  String get releaseToLock;
+  /// **'松手锁定 {v}x 倍速'**
+  String releaseToLock(Object v);
 
   /// No description provided for @holdSpeed.
   ///
   /// In zh, this message translates to:
-  /// **'2.0x 倍速中 · 上滑锁定'**
+  /// **'2x 倍速中 · 右滑 3x · 上滑锁定'**
   String get holdSpeed;
+
+  /// No description provided for @holdSpeedFast.
+  ///
+  /// In zh, this message translates to:
+  /// **'3x 倍速中 · 左滑回 2x · 上滑锁定'**
+  String get holdSpeedFast;
 
   /// No description provided for @unmute.
   ///
@@ -1532,7 +1538,7 @@ abstract class AppLocalizations {
   /// No description provided for @hintHold.
   ///
   /// In zh, this message translates to:
-  /// **'按住不动：2 倍速，上滑锁定'**
+  /// **'按住不动：2 倍速，右滑 3 倍，上滑锁定'**
   String get hintHold;
 
   /// No description provided for @hintPinch.

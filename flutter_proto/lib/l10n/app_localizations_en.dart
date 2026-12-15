@@ -712,14 +712,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Controls locked · tap the lock on the right to unlock';
 
   @override
-  String get speedLockedToast =>
-      'Locked at 2× · tap the label at the top to unlock';
+  String speedLockedToast(Object v) {
+    return 'Locked at $v× · tap the label at the top to unlock';
+  }
 
   @override
-  String get releaseToLock => 'Release to lock 2× speed';
+  String releaseToLock(Object v) {
+    return 'Release to lock $v× speed';
+  }
 
   @override
-  String get holdSpeed => '2× speed · swipe up to lock';
+  String get holdSpeed => '2× speed · slide right for 3× · swipe up to lock';
+
+  @override
+  String get holdSpeedFast => '3× speed · slide left for 2× · swipe up to lock';
 
   @override
   String get unmute => 'Unmute';
@@ -763,7 +769,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drag left or right to rewind or fast-forward. Drag farther to skip more. Release to jump';
 
   @override
-  String get hintHold => 'Press and hold for 2× speed. Swipe up to lock';
+  String get hintHold =>
+      'Press and hold for 2× speed, slide right for 3×. Swipe up to lock';
 
   @override
   String get hintPinch => 'Pinch to zoom';
