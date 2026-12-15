@@ -132,6 +132,7 @@ class _LandingState extends State<Landing> {
   bool connect = false;
   // 刚从一台服务器退出来（切换 / 断开）：停在「远端」让人接着选
   int tab = Store.i.wantRemote ? 0 : 3;
+  final _exit = _BackToExit();
 
   @override
   void initState() {
@@ -161,7 +162,18 @@ class _LandingState extends State<Landing> {
       });
     }
     const barH = 60.0;
-    return Scaffold(
+    // 返回键和进了服务器之后一样：先回「本机」，在本机再按一次才退出
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (did, _) {
+        if (did) return;
+        if (tab != 3) {
+          setState(() => tab = 3);
+        } else {
+          _exit.press();
+        }
+      },
+      child: Scaffold(
       body: Stack(fit: StackFit.expand, children: [
         // 页面序号和进了服务器之后一样（0 远端 · 1 搜索 · 2 我的 · 3 本机），底部四个标签的位置不变
         IndexedStack(index: tab, children: [
@@ -178,7 +190,22 @@ class _LandingState extends State<Landing> {
         ]),
         Positioned(left: 0, right: 0, bottom: 0, child: _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: false)),
       ]),
+      ),
     );
+  }
+}
+
+/// 在首页按返回：第一次提示，3.5 秒内再按一次才退出
+class _BackToExit {
+  DateTime? _at;
+  void press() {
+    final now = DateTime.now();
+    if (_at != null && now.difference(_at!) < const Duration(milliseconds: 3500)) {
+      SystemNavigator.pop();
+    } else {
+      _at = now;
+      toast(L.backAgain);
+    }
   }
 }
 
@@ -445,7 +472,7 @@ class _ShellState extends State<Shell> {
   int tab = Store.i.wantRemote ? 0 : _start;
   final home = HomeController();
   final searchFocus = FocusNode();
-  DateTime? _backAt;
+  final _exit = _BackToExit();
   Timer? _updTimer;
 
   @override
@@ -510,13 +537,7 @@ class _ShellState extends State<Shell> {
           setState(() => tab = _start);
           return;
         }
-        final now = DateTime.now();
-        if (_backAt != null && now.difference(_backAt!) < const Duration(milliseconds: 3500)) {
-          SystemNavigator.pop();
-        } else {
-          _backAt = now;
-          toast(L.backAgain);
-        }
+        _exit.press();
       },
       child: ValueListenableBuilder<bool>(
         valueListenable: fullscreenOn,
