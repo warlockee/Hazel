@@ -513,7 +513,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     toast(L.endedMobile);
   }
 
-  /* ── 倍速：长按 2 倍，上滑锁定 ── */
+  /* ── 倍速：长按 2 倍（左 1.5 / 右 3），下滑锁定 ── */
   double speed = 1;
   bool speedLocked = false;
   void _setSpeed(double s, {required bool lock}) {
@@ -784,7 +784,8 @@ class _OverlayState extends State<_Overlay> {
   // 长按
   bool _longPress = false, _lockArmed = false;
   double _lpStartY = 0, _lpStartX = 0;
-  bool _lpFast = false;
+  double _lpSpeed = 2;
+  bool _lpWasLocked = false;
   // 双指缩放
   final _pointers = <int, Offset>{};
   double _pinchStartDist = 0, _pinchStartZoom = 1;
@@ -870,29 +871,34 @@ class _OverlayState extends State<_Overlay> {
     });
   }
 
+  /// 按住倍速：按住 2 倍，往左拖 1.5 倍、往右拖 3 倍；不松手往下拖再松开 = 锁定这个倍速。
+  /// 已经锁定时再按住：倍速不变，往下拖再松开 = 解除锁定
   void _onLongStart(LongPressStartDetails d) {
     if (!s.ready || s.ctl?.value.isPlaying != true) return;
     _longPress = true;
     _lockArmed = false;
     _lpStartY = d.globalPosition.dy;
     _lpStartX = d.globalPosition.dx;
-    _lpFast = false;
+    _lpWasLocked = feed.speedLocked;
+    _lpSpeed = _lpWasLocked ? feed.speed : 2;
     Native.vibrate(15);
-    feed._setSpeed(2, lock: false);
+    if (!_lpWasLocked) feed._setSpeed(2, lock: false);
   }
 
   void _onLongMove(LongPressMoveUpdateDetails d) {
     if (!_longPress) return;
-    // 按住后往右拖一点：3 倍；拖回来：2 倍
-    final dx = d.globalPosition.dx - _lpStartX;
-    final fast = _lpFast ? dx > 24 : dx > 56;
-    if (fast != _lpFast) {
-      _lpFast = fast;
-      Native.vibrate(10);
-      feed._setSpeed(fast ? 3 : 2, lock: false);
-      setState(() {});
+    if (!_lpWasLocked) {
+      // 离开中间要拖出 56，回中间要回到 24 以内：手抖不会来回跳
+      final dx = d.globalPosition.dx - _lpStartX;
+      final v = dx > 56 ? 3.0 : dx < -56 ? 1.5 : dx.abs() < 24 ? 2.0 : _lpSpeed;
+      if (v != _lpSpeed) {
+        _lpSpeed = v;
+        Native.vibrate(10);
+        feed._setSpeed(v, lock: false);
+        setState(() {});
+      }
     }
-    final armed = _lpStartY - d.globalPosition.dy > 64;
+    final armed = d.globalPosition.dy - _lpStartY > 64;
     if (armed != _lockArmed) {
       setState(() => _lockArmed = armed);
       if (armed) Native.vibrate(10);
@@ -902,13 +908,26 @@ class _OverlayState extends State<_Overlay> {
   void _onLongEnd() {
     if (!_longPress) return;
     _longPress = false;
-    if (_lockArmed) {
-      feed._setSpeed(_lpFast ? 3 : 2, lock: true);
-      toast(L.speedLockedToast(_lpFast ? 3 : 2));
+    if (_lpWasLocked) {
+      if (_lockArmed) {
+        feed._setSpeed(1, lock: false);
+        toast(L.speedUnlockedToast);
+      }
+    } else if (_lockArmed) {
+      feed._setSpeed(_lpSpeed, lock: true);
+      toast(L.speedLockedToast(_speedText(_lpSpeed)));
     } else {
       feed._setSpeed(1, lock: false);
     }
     setState(() => _lockArmed = false);
+  }
+
+  static String _speedText(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
+
+  String get _holdText {
+    final v = _speedText(_lpSpeed);
+    if (_lpWasLocked) return _lockArmed ? L.releaseToUnlock : L.holdLocked(v);
+    return _lockArmed ? L.releaseToLock(v) : L.holdSpeed(v);
   }
 
   /* ── 双指缩放（不进手势竞技场：用原始触点自己算，免得抢走上下划） ── */
@@ -1017,7 +1036,7 @@ class _OverlayState extends State<_Overlay> {
               child: _SubtitleLine(slot: s, subs: subs!, big: fs),
             ),
           if (flash != null) IgnorePointer(child: Center(child: _bubble(flash!, 20))),
-          if (_longPress) IgnorePointer(child: Align(alignment: const Alignment(0, -0.6), child: _bubble(_lockArmed ? L.releaseToLock(_lpFast ? 3 : 2) : (_lpFast ? L.holdSpeedFast : L.holdSpeed), 15))),
+          if (_longPress) IgnorePointer(child: Align(alignment: const Alignment(0, -0.6), child: _bubble(_holdText, 15))),
           if (feed.speed != 1 && !_longPress)
             Positioned(
               top: pad.top + (fs ? 64 : 58),

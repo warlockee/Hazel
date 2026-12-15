@@ -223,7 +223,7 @@
   "fileUnplayable": "这个文件放不了",
   "endedMobile": "播放完了，点一下画面重播",
   "lockedToast": "操作已锁定 · 点右侧的锁解除",
-  "speedLockedToast": "已锁定 {v}x 倍速 · 点顶部标签解除",
+  "speedLockedToast": "已锁定 {v}x 倍速 · 按住再下滑解除",
   "@speedLockedToast": {
     "placeholders": {
       "v": {
@@ -239,8 +239,24 @@
       }
     }
   },
-  "holdSpeed": "2x 倍速中 · 右滑 3x · 上滑锁定",
-  "holdSpeedFast": "3x 倍速中 · 左滑回 2x · 上滑锁定",
+  "holdSpeed": "{v}x 倍速中 · 左滑 1.5x · 右滑 3x · 下滑锁定",
+  "@holdSpeed": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "holdLocked": "已锁定 {v}x · 下滑解除",
+  "@holdLocked": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "releaseToUnlock": "松手解除倍速锁定",
+  "speedUnlockedToast": "已解除倍速锁定",
   "unmute": "打开声音",
   "lockControls": "锁定操作",
   "removedFromQueueLong": "已移出待播队列",
@@ -254,7 +270,7 @@
   "next": "下一部",
   "hintDoubleTap": "双击左 / 右半边：退 / 进 10 秒",
   "hintDrag": "按住左右拖：拖得越远跳得越多，松手才跳",
-  "hintHold": "按住不动：2 倍速，右滑 3 倍，上滑锁定",
+  "hintHold": "按住不动：2 倍速；左滑 1.5 倍，右滑 3 倍，下滑锁定",
   "hintPinch": "双指：放大画面",
   "gotIt": "知道了",
   "unlockControls": "解除锁定",

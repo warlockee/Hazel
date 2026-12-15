@@ -683,7 +683,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String speedLockedToast(Object v) {
-    return '已锁定 ${v}x 倍速 · 点顶部标签解除';
+    return '已锁定 ${v}x 倍速 · 按住再下滑解除';
   }
 
   @override
@@ -692,10 +692,20 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get holdSpeed => '2x 倍速中 · 右滑 3x · 上滑锁定';
+  String holdSpeed(Object v) {
+    return '${v}x 倍速中 · 左滑 1.5x · 右滑 3x · 下滑锁定';
+  }
 
   @override
-  String get holdSpeedFast => '3x 倍速中 · 左滑回 2x · 上滑锁定';
+  String holdLocked(Object v) {
+    return '已锁定 ${v}x · 下滑解除';
+  }
+
+  @override
+  String get releaseToUnlock => '松手解除倍速锁定';
+
+  @override
+  String get speedUnlockedToast => '已解除倍速锁定';
 
   @override
   String get unmute => '打开声音';
@@ -737,7 +747,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hintDrag => '按住左右拖：拖得越远跳得越多，松手才跳';
 
   @override
-  String get hintHold => '按住不动：2 倍速，右滑 3 倍，上滑锁定';
+  String get hintHold => '按住不动：2 倍速；左滑 1.5 倍，右滑 3 倍，下滑锁定';
 
   @override
   String get hintPinch => '双指：放大画面';

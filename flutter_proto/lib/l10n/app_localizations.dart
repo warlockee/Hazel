@@ -1436,7 +1436,7 @@ abstract class AppLocalizations {
   /// No description provided for @speedLockedToast.
   ///
   /// In zh, this message translates to:
-  /// **'已锁定 {v}x 倍速 · 点顶部标签解除'**
+  /// **'已锁定 {v}x 倍速 · 按住再下滑解除'**
   String speedLockedToast(Object v);
 
   /// No description provided for @releaseToLock.
@@ -1448,14 +1448,26 @@ abstract class AppLocalizations {
   /// No description provided for @holdSpeed.
   ///
   /// In zh, this message translates to:
-  /// **'2x 倍速中 · 右滑 3x · 上滑锁定'**
-  String get holdSpeed;
+  /// **'{v}x 倍速中 · 左滑 1.5x · 右滑 3x · 下滑锁定'**
+  String holdSpeed(Object v);
 
-  /// No description provided for @holdSpeedFast.
+  /// No description provided for @holdLocked.
   ///
   /// In zh, this message translates to:
-  /// **'3x 倍速中 · 左滑回 2x · 上滑锁定'**
-  String get holdSpeedFast;
+  /// **'已锁定 {v}x · 下滑解除'**
+  String holdLocked(Object v);
+
+  /// No description provided for @releaseToUnlock.
+  ///
+  /// In zh, this message translates to:
+  /// **'松手解除倍速锁定'**
+  String get releaseToUnlock;
+
+  /// No description provided for @speedUnlockedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已解除倍速锁定'**
+  String get speedUnlockedToast;
 
   /// No description provided for @unmute.
   ///
@@ -1538,7 +1550,7 @@ abstract class AppLocalizations {
   /// No description provided for @hintHold.
   ///
   /// In zh, this message translates to:
-  /// **'按住不动：2 倍速，右滑 3 倍，上滑锁定'**
+  /// **'按住不动：2 倍速；左滑 1.5 倍，右滑 3 倍，下滑锁定'**
   String get hintHold;
 
   /// No description provided for @hintPinch.

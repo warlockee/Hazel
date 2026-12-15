@@ -223,7 +223,7 @@
   "fileUnplayable": "This file can't be played",
   "endedMobile": "Finished. Tap the video to replay",
   "lockedToast": "Controls locked · tap the lock on the right to unlock",
-  "speedLockedToast": "Locked at {v}× · tap the label at the top to unlock",
+  "speedLockedToast": "Locked at {v}× · hold and swipe down to unlock",
   "@speedLockedToast": {
     "placeholders": {
       "v": {
@@ -239,8 +239,24 @@
       }
     }
   },
-  "holdSpeed": "2× speed · slide right for 3× · swipe up to lock",
-  "holdSpeedFast": "3× speed · slide left for 2× · swipe up to lock",
+  "holdSpeed": "{v}× speed · left 1.5× · right 3× · swipe down to lock",
+  "@holdSpeed": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "holdLocked": "Locked at {v}× · swipe down to unlock",
+  "@holdLocked": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "releaseToUnlock": "Release to unlock speed",
+  "speedUnlockedToast": "Speed unlocked",
   "unmute": "Unmute",
   "lockControls": "Lock controls",
   "removedFromQueueLong": "Removed from Up Next",
@@ -254,7 +270,7 @@
   "next": "Next",
   "hintDoubleTap": "Double-tap the left or right side to skip back or ahead 10 seconds",
   "hintDrag": "Drag left or right to rewind or fast-forward. Drag farther to skip more. Release to jump",
-  "hintHold": "Press and hold for 2× speed, slide right for 3×. Swipe up to lock",
+  "hintHold": "Press and hold for 2× speed; slide left for 1.5×, right for 3×. Swipe down to lock",
   "hintPinch": "Pinch to zoom",
   "gotIt": "Got it",
   "unlockControls": "Unlock",
