@@ -14,7 +14,7 @@ import 'api.dart';
 import 'brand.dart';
 import 'native.dart';
 import 'netproxy.dart';
-import 'desktop/mpv_backend.dart' show PlayStat, playStatFor, playStatsOn;
+import 'desktop/mpv_backend.dart' show PlayStat, exactSeekNext, playStatFor, playStatsOn;
 import 'desktop/player.dart';
 import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
@@ -184,9 +184,13 @@ class Slot extends ChangeNotifier {
     // A-B 循环：过了 B 点（或者已经播完）就回 A 点；刚跳过的 1 秒内不重复跳。
     // 只看 B 点：跳转落在关键帧上，可能比 A 早好几秒，拿「比 A 早」当条件会在 A 前面原地打转
     final lb = loopB;
-    if (loopA != null && lb != null && (v.isPlaying || ended) && now.difference(_loopJumpAt).inMilliseconds > 1000 && position >= lb) {
+    if (_loopPending && lb != null && position < lb) _loopPending = false;
+    // 精确跳转要从关键帧解码到 A 点，慢的机器上可能超过 1 秒：位置回到 B 之前才算跳完，最多等 5 秒
+    final waited = now.difference(_loopJumpAt).inMilliseconds;
+    if (loopA != null && lb != null && (v.isPlaying || ended) && waited > (_loopPending ? 5000 : 1000) && position >= lb) {
       _loopJumpAt = now;
-      seekTo(loopA!).then((_) => _active ? ctl?.play() : null);
+      _loopPending = true;
+      seekTo(loopA!, exact: true).then((_) => _active ? ctl?.play() : null);
       return;
     }
     if (v.isPlaying && !v.isBuffering && _lastSeek != null && (position - _lastSeek!).abs() < 3) _lastSeek = null;
@@ -253,6 +257,7 @@ class Slot extends ChangeNotifier {
   /* ── A-B 循环：放到 B 点就跳回 A 点 ── */
   double? loopA, loopB;
   DateTime _loopJumpAt = DateTime(0);
+  bool _loopPending = false;
 
   /// 按一下设 A，再按设 B（开始循环），第三下取消。返回给界面的提示
   String cycleLoop() {
@@ -269,7 +274,7 @@ class Slot extends ChangeNotifier {
         loopA = a;
         loopB = b;
         msg = L.abOnToast(fmtSec(a), fmtSec(b));
-        seekTo(a);
+        seekTo(a, exact: true);
       }
     } else {
       loopA = loopB = null;
@@ -279,7 +284,7 @@ class Slot extends ChangeNotifier {
     return msg;
   }
 
-  Future<void> seekTo(double s) async {
+  Future<void> seekTo(double s, {bool exact = false}) async {
     final c = ctl;
     if (c == null || !ready) return;
     final d = duration;
@@ -287,7 +292,9 @@ class Slot extends ChangeNotifier {
     _lastSeek = t;
     final replay = ended && t < d - 1;
     if (replay) ended = false;
+    exactSeekNext = exact;
     await c.seekTo(Duration(milliseconds: (t * 1000).round()));
+    exactSeekNext = false;
     // 播完后拖进度条：从拖到的地方接着放
     if (replay && _active) await c.play();
     notifyListeners();

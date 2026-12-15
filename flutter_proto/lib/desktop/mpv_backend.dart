@@ -39,6 +39,10 @@ class PlayStat extends ChangeNotifier {
 }
 
 bool playStatsOn = false;
+
+/// 下一次跳转要精确到帧（A-B 循环回 A 点用）。平时跳转落在关键帧上，快，但可能早好几秒；
+/// 精确跳转要从关键帧解码到目标点，慢一点。调 seekTo 前置 true，用过即清
+bool exactSeekNext = false;
 final _stats = <String, PlayStat>{};
 PlayStat playStatFor(String url) {
   if (_stats.length > 40) _stats.remove(_stats.keys.first);
@@ -330,6 +334,11 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     final player = _players[textureId];
     final np = player?.platform;
     final url = _urls[textureId];
+    final exact = exactSeekNext;
+    exactSeekNext = false;
+    if (exact && np is NativePlayer) {
+      return np.command(['seek', (position.inMilliseconds / 1000).toStringAsFixed(3), 'absolute+exact']);
+    }
     if (!playStatsOn || np is! NativePlayer || url == null) return player?.seek(position);
     final sw = Stopwatch()..start();
     await player!.seek(position);
