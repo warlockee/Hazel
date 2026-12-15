@@ -193,7 +193,8 @@ class _LibraryPageState extends State<LibraryPage> {
                   return _Row(
                     film: f,
                     badge: playing ? L.nowPlaying : null,
-                    onTap: playing ? null : () => play(f),
+                    // 正在播的那部：手机上点它就是回到播放画面（收起片库）
+                    onTap: playing && !widget.sheet ? null : () => play(f),
                     trailing: playing
                         ? null
                         : IconButton(
