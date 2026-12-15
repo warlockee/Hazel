@@ -181,9 +181,10 @@ class Slot extends ChangeNotifier {
       return;
     }
     final now = DateTime.now();
-    // A-B 循环：过了 B 点（或者已经播完）就回 A 点；刚跳过的 1 秒内不重复跳
+    // A-B 循环：过了 B 点（或者已经播完）就回 A 点；刚跳过的 1 秒内不重复跳。
+    // 只看 B 点：跳转落在关键帧上，可能比 A 早好几秒，拿「比 A 早」当条件会在 A 前面原地打转
     final lb = loopB;
-    if (loopA != null && lb != null && (v.isPlaying || ended) && now.difference(_loopJumpAt).inMilliseconds > 1000 && (position >= lb || position < loopA! - 1)) {
+    if (loopA != null && lb != null && (v.isPlaying || ended) && now.difference(_loopJumpAt).inMilliseconds > 1000 && position >= lb) {
       _loopJumpAt = now;
       seekTo(loopA!).then((_) => _active ? ctl?.play() : null);
       return;
