@@ -516,6 +516,11 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   /* ── 倍速：长按 2 倍（左 1.5 / 右 3），下滑锁定 ── */
   double speed = 1;
   bool speedLocked = false;
+  /// 正按着调倍速：页面自己的顶栏（返回、标题、服务器按钮）先让开
+  bool _holding = false;
+  void _setHolding(bool v) {
+    if (_holding != v && mounted) setState(() => _holding = v);
+  }
   void _setSpeed(double s, {required bool lock}) {
     speed = s;
     speedLocked = lock;
@@ -620,7 +625,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
             ),
           ),
           if (fullscreen && slot != null) _fullscreen(current!, slot!),
-          if (!fullscreen && widget.header != null) widget.header!(context, index),
+          if (!fullscreen && !_holding && widget.header != null) widget.header!(context, index),
         ]),
       ),
     );
@@ -786,6 +791,7 @@ class _OverlayState extends State<_Overlay> {
   double _lpStartY = 0, _lpStartX = 0;
   double _lpSpeed = 2;
   bool _lpWasLocked = false;
+  int _lpFrom = 1, _lpStep = 0;
   // 双指缩放
   final _pointers = <int, Offset>{};
   double _pinchStartDist = 0, _pinchStartZoom = 1;
@@ -881,22 +887,34 @@ class _OverlayState extends State<_Overlay> {
     _lpStartX = d.globalPosition.dx;
     _lpWasLocked = feed.speedLocked;
     _lpSpeed = _lpWasLocked ? feed.speed : 2;
+    // 从哪一格出发：没锁定是中间的 2 倍；锁定着就从锁定的那一格（不在三格里的倍速当作中间）
+    _lpFrom = _holdSpeeds.indexOf(_lpSpeed);
+    if (_lpFrom < 0) _lpFrom = 1;
+    _lpStep = 0;
     Native.vibrate(15);
     if (!_lpWasLocked) feed._setSpeed(2, lock: false);
+    feed._setHolding(true);
+    setState(() {});
   }
 
   void _onLongMove(LongPressMoveUpdateDetails d) {
     if (!_longPress) return;
-    if (!_lpWasLocked) {
-      // 离开中间要拖出 56，回中间要回到 24 以内：手抖不会来回跳
-      final dx = d.globalPosition.dx - _lpStartX;
-      final v = dx > 56 ? 3.0 : dx < -56 ? 1.5 : dx.abs() < 24 ? 2.0 : _lpSpeed;
-      if (v != _lpSpeed) {
-        _lpSpeed = v;
-        Native.vibrate(10);
-        feed._setSpeed(v, lock: false);
-        setState(() {});
-      }
+    // 每拖 64 换一格；换回去要多拖回 20，手抖不会来回跳
+    final dx = d.globalPosition.dx - _lpStartX;
+    var step = _lpStep;
+    while (dx > step * 64 + 52) {
+      step++;
+    }
+    while (dx < step * 64 - 52) {
+      step--;
+    }
+    step = step.clamp(-_lpFrom, _holdSpeeds.length - 1 - _lpFrom);
+    if (step != _lpStep) {
+      _lpStep = step;
+      _lpSpeed = _holdSpeeds[_lpFrom + step];
+      Native.vibrate(10);
+      feed._setSpeed(_lpSpeed, lock: _lpWasLocked);
+      setState(() {});
     }
     final armed = d.globalPosition.dy - _lpStartY > 64;
     if (armed != _lockArmed) {
@@ -908,7 +926,9 @@ class _OverlayState extends State<_Overlay> {
   void _onLongEnd() {
     if (!_longPress) return;
     _longPress = false;
+    feed._setHolding(false);
     if (_lpWasLocked) {
+      // 锁定着：换了倍速就按新的继续锁；往下拖过才解除
       if (_lockArmed) {
         feed._setSpeed(1, lock: false);
         toast(L.speedUnlockedToast);
@@ -922,6 +942,7 @@ class _OverlayState extends State<_Overlay> {
     setState(() => _lockArmed = false);
   }
 
+  static const _holdSpeeds = [1.5, 2.0, 3.0];
   static String _speedText(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
 
   /// 按住倍速时的界面：上面一排三个倍速（左 1.5 · 中 2 · 右 3，手指往哪边拖哪个亮），
@@ -930,17 +951,20 @@ class _OverlayState extends State<_Overlay> {
     final accent = Theme.of(context).colorScheme.primary;
     Widget pill(double v) {
       final on = v == _lpSpeed;
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        margin: const EdgeInsets.symmetric(horizontal: 5),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
-        decoration: BoxDecoration(
-          color: on ? accent : Colors.black54,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: on ? accent : Colors.white30),
+      return Expanded(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? accent.withValues(alpha: 0.62) : Colors.black.withValues(alpha: 0.22),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: on ? accent.withValues(alpha: 0.8) : Colors.white24),
+          ),
+          child: Text('${_speedText(v)}x',
+              style: TextStyle(color: on ? Colors.white : Colors.white70, fontSize: on ? 16 : 14, fontWeight: on ? FontWeight.w700 : FontWeight.w500, shadows: _shadowIcon)),
         ),
-        child: Text('${_speedText(v)}x',
-            style: TextStyle(color: on ? Colors.black : (_lpWasLocked ? Colors.white38 : Colors.white), fontSize: on ? 17 : 15, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
       );
     }
 
@@ -949,33 +973,36 @@ class _OverlayState extends State<_Overlay> {
     final label = unlock
         ? (_lockArmed ? L.releaseToUnlock : L.swipeDownUnlock)
         : (_lockArmed ? L.releaseToLock(_speedText(_lpSpeed)) : L.swipeDownLock);
+    final w = MediaQuery.sizeOf(context).width;
+    final domeW = math.min(w * 0.44, 260.0), domeH = fs ? 64.0 : 72.0;
     return [
       Positioned(
-        top: pad.top + (fs ? 56 : 104),
-        left: 0,
-        right: 0,
-        child: IgnorePointer(child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [pill(1.5), pill(2), pill(3)])),
+        top: pad.top + 10,
+        left: math.max(w * 0.16, pad.left + 16),
+        right: math.max(w * 0.16, pad.right + 16),
+        child: IgnorePointer(child: Row(children: [pill(1.5), pill(2), pill(3)])),
       ),
+      // 贴着底边的半圆：往下拖就是朝它去
       Positioned(
         left: 0,
         right: 0,
-        bottom: fs ? bottom + 28 : bottom + 96,
+        bottom: feed.widget.bottomInset,
         child: IgnorePointer(
           child: Center(
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 120),
-              width: fs ? 300 : 260,
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              width: domeW,
+              height: domeH + (fs ? 0 : pad.bottom),
+              padding: EdgeInsets.only(top: 12, bottom: fs ? 0 : pad.bottom),
               decoration: BoxDecoration(
-                color: _lockArmed ? accent : Colors.black54,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: _lockArmed ? accent : Colors.white38, width: 1.5),
+                color: _lockArmed ? accent.withValues(alpha: 0.62) : Colors.black.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.vertical(top: Radius.elliptical(domeW / 2, domeH)),
+                border: Border.all(color: _lockArmed ? accent.withValues(alpha: 0.8) : Colors.white24),
               ),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: 34, color: _lockArmed ? Colors.black : Colors.white),
-                const SizedBox(height: 6),
-                Text(label, style: TextStyle(color: _lockArmed ? Colors.black : Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-                if (!_lockArmed) const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Colors.white70),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, size: 22, color: Colors.white, shadows: _shadowIcon),
+                const SizedBox(height: 3),
+                Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600, shadows: _shadowIcon)),
               ]),
             ),
           ),
@@ -1103,8 +1130,9 @@ class _OverlayState extends State<_Overlay> {
                 ),
               ),
             ),
-          if (!fs) ..._portraitChrome(bottom, pad),
-          if (fs && show) ..._fullscreenChrome(pad),
+          // 按住倍速时别的按钮先收起来，画面上只留倍速和锁定区
+          if (!fs && !_longPress) ..._portraitChrome(bottom, pad),
+          if (fs && show && !_longPress) ..._fullscreenChrome(pad),
           if (feed.locked) _lockShield(),
           if (!isDesktop && !smoke && !Store.i.gestureHintSeen && s.ready && !feed.locked) _gestureHint(),
         ]);
