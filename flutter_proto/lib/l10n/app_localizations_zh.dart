@@ -719,6 +719,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get landscape => '横屏';
 
   @override
+  String get abLoop => 'AB 循环';
+
+  @override
+  String get abSetB => '设 B 点';
+
+  @override
+  String get abClear => '取消循环';
+
+  @override
+  String abAToast(Object t) {
+    return 'A 点 $t · 再点一次设 B 点';
+  }
+
+  @override
+  String abOnToast(Object a, Object b) {
+    return '循环播放 $a – $b';
+  }
+
+  @override
+  String get abOffToast => '已取消循环';
+
+  @override
+  String get abTooShort => 'B 点离 A 点太近，换个位置再点';
+
+  @override
   String get segmented => '分段';
 
   @override

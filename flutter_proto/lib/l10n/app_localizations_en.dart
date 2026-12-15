@@ -749,6 +749,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get landscape => 'Landscape';
 
   @override
+  String get abLoop => 'A-B loop';
+
+  @override
+  String get abSetB => 'Set B';
+
+  @override
+  String get abClear => 'Stop loop';
+
+  @override
+  String abAToast(Object t) {
+    return 'A at $t · tap again to set B';
+  }
+
+  @override
+  String abOnToast(Object a, Object b) {
+    return 'Looping $a – $b';
+  }
+
+  @override
+  String get abOffToast => 'Loop off';
+
+  @override
+  String get abTooShort => 'B is too close to A; move and tap again';
+
+  @override
   String get segmented => 'segmented';
 
   @override

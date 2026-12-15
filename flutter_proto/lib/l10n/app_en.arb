@@ -248,6 +248,30 @@
   "removedFromQueueLong": "Removed from Up Next",
   "addedToQueue": "Added to Up Next",
   "landscape": "Landscape",
+  "abLoop": "A-B loop",
+  "abSetB": "Set B",
+  "abClear": "Stop loop",
+  "abAToast": "A at {t} · tap again to set B",
+  "@abAToast": {
+    "placeholders": {
+      "t": {
+        "type": "Object"
+      }
+    }
+  },
+  "abOnToast": "Looping {a} – {b}",
+  "@abOnToast": {
+    "placeholders": {
+      "a": {
+        "type": "Object"
+      },
+      "b": {
+        "type": "Object"
+      }
+    }
+  },
+  "abOffToast": "Loop off",
+  "abTooShort": "B is too close to A; move and tap again",
   "segmented": "segmented",
   "originalFile": "original file",
   "watchLandscape": "⤢ Watch in landscape",

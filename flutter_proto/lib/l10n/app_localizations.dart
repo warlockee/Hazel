@@ -1499,6 +1499,48 @@ abstract class AppLocalizations {
   /// **'横屏'**
   String get landscape;
 
+  /// No description provided for @abLoop.
+  ///
+  /// In zh, this message translates to:
+  /// **'AB 循环'**
+  String get abLoop;
+
+  /// No description provided for @abSetB.
+  ///
+  /// In zh, this message translates to:
+  /// **'设 B 点'**
+  String get abSetB;
+
+  /// No description provided for @abClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消循环'**
+  String get abClear;
+
+  /// No description provided for @abAToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'A 点 {t} · 再点一次设 B 点'**
+  String abAToast(Object t);
+
+  /// No description provided for @abOnToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'循环播放 {a} – {b}'**
+  String abOnToast(Object a, Object b);
+
+  /// No description provided for @abOffToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消循环'**
+  String get abOffToast;
+
+  /// No description provided for @abTooShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'B 点离 A 点太近，换个位置再点'**
+  String get abTooShort;
+
   /// No description provided for @segmented.
   ///
   /// In zh, this message translates to:

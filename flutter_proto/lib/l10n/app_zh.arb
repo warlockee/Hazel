@@ -248,6 +248,30 @@
   "removedFromQueueLong": "已移出待播队列",
   "addedToQueue": "已加入待播队列",
   "landscape": "横屏",
+  "abLoop": "AB 循环",
+  "abSetB": "设 B 点",
+  "abClear": "取消循环",
+  "abAToast": "A 点 {t} · 再点一次设 B 点",
+  "@abAToast": {
+    "placeholders": {
+      "t": {
+        "type": "Object"
+      }
+    }
+  },
+  "abOnToast": "循环播放 {a} – {b}",
+  "@abOnToast": {
+    "placeholders": {
+      "a": {
+        "type": "Object"
+      },
+      "b": {
+        "type": "Object"
+      }
+    }
+  },
+  "abOffToast": "已取消循环",
+  "abTooShort": "B 点离 A 点太近，换个位置再点",
   "segmented": "分段",
   "originalFile": "原文件",
   "watchLandscape": "⤢ 横屏观看",

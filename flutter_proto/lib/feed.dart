@@ -181,6 +181,13 @@ class Slot extends ChangeNotifier {
       return;
     }
     final now = DateTime.now();
+    // A-B 循环：过了 B 点（或者已经播完）就回 A 点；刚跳过的 1 秒内不重复跳
+    final lb = loopB;
+    if (loopA != null && lb != null && (v.isPlaying || ended) && now.difference(_loopJumpAt).inMilliseconds > 1000 && (position >= lb || position < loopA! - 1)) {
+      _loopJumpAt = now;
+      seekTo(loopA!).then((_) => _active ? ctl?.play() : null);
+      return;
+    }
     if (v.isPlaying && !v.isBuffering && _lastSeek != null && (position - _lastSeek!).abs() < 3) _lastSeek = null;
     if (v.isPlaying && now.difference(_lastSave).inSeconds >= 5) {
       _lastSave = now;
@@ -240,6 +247,35 @@ class Slot extends ChangeNotifier {
   Future<void> pause() async {
     await ctl?.pause();
     notifyListeners();
+  }
+
+  /* ── A-B 循环：放到 B 点就跳回 A 点 ── */
+  double? loopA, loopB;
+  DateTime _loopJumpAt = DateTime(0);
+
+  /// 按一下设 A，再按设 B（开始循环），第三下取消。返回给界面的提示
+  String cycleLoop() {
+    String msg;
+    if (loopA == null) {
+      loopA = position;
+      msg = L.abAToast(fmtSec(loopA!));
+    } else if (loopB == null) {
+      var a = loopA!, b = position;
+      if (b < a) (a, b) = (b, a);
+      if (b - a < 1) {
+        msg = L.abTooShort;
+      } else {
+        loopA = a;
+        loopB = b;
+        msg = L.abOnToast(fmtSec(a), fmtSec(b));
+        seekTo(a);
+      }
+    } else {
+      loopA = loopB = null;
+      msg = L.abOffToast;
+    }
+    notifyListeners();
+    return msg;
   }
 
   Future<void> seekTo(double s) async {
@@ -496,7 +532,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     }
   }
 
-  /// 全屏时的「上一部 / 下一部」（竖屏靠上下滑，全屏时滑不了）
+  /// 全屏时的「上一部 / 下一部」（按钮和上下滑都走这里）
   bool _canStep(int d) => index + d >= 0 && index + d < widget.films.length;
   void _step(int d) {
     if (!_canStep(d)) return;
@@ -788,7 +824,7 @@ class _OverlayState extends State<_Overlay> {
   }
   // 长按
   bool _longPress = false, _lockArmed = false;
-  double _lpStartY = 0, _lpStartX = 0;
+  double _lpStartY = 0, _lpStartX = 0, _vdy = 0;
   double _lpSpeed = 2;
   bool _lpWasLocked = false;
   int _lpFrom = 1, _lpStep = 0;
@@ -1079,6 +1115,25 @@ class _OverlayState extends State<_Overlay> {
             ..onEnd = ((_) => _swipeEnd())
             ..onCancel = (() => _swipeEnd(cancel: true)),
         ),
+        // 全屏（横屏）时也能上下滑换片：竖屏那一列此时不在屏幕上，这里自己认手势
+        if (widget.fullscreen)
+          VerticalDragGestureRecognizer: GestureRecognizerFactoryWithHandlers<VerticalDragGestureRecognizer>(
+            VerticalDragGestureRecognizer.new,
+            (r) => r
+              ..onStart = ((_) {
+                _vdy = 0;
+              })
+              ..onUpdate = ((d) {
+                _vdy += d.delta.dy;
+              })
+              ..onEnd = ((d) {
+                if (feed.locked || feed.zoom > 1.01) return;
+                final v = d.primaryVelocity ?? 0;
+                final up = _vdy < -70 || (v < -600 && _vdy < -20), down = _vdy > 70 || (v > 600 && _vdy > 20);
+                if (up) feed._step(1);
+                if (down) feed._step(-1);
+              }),
+          ),
       };
 
   @override
@@ -1207,6 +1262,7 @@ class _OverlayState extends State<_Overlay> {
           ],
           if (subs?.caps != null)
             _railBtn(Icons.subtitles_rounded, L.subtitles, () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
+          _railBtn(Icons.repeat_rounded, _abLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
           _railBtn(Icons.screen_rotation_rounded, L.landscape, () => feed._enterFull()),
         ]),
       ),
@@ -1327,6 +1383,14 @@ class _OverlayState extends State<_Overlay> {
                 },
                 child: Text('${feed.speed}x', style: const TextStyle(color: Colors.white)),
               ),
+              TextButton.icon(
+                onPressed: () {
+                  toast(s.cycleLoop());
+                  _autoHide();
+                },
+                icon: Icon(Icons.repeat_rounded, size: 18, color: s.loopA != null ? Brand.kernel : Colors.white),
+                label: Text(_abLabel, style: TextStyle(color: s.loopA != null ? Brand.kernel : Colors.white, fontSize: 13)),
+              ),
               if (subs?.caps != null)
                 IconButton(
                   onPressed: () => showSubtitleMenu(context, subs!),
@@ -1395,6 +1459,8 @@ class _OverlayState extends State<_Overlay> {
         ),
       );
 
+  String get _abLabel => s.loopA == null ? L.abLoop : s.loopB == null ? L.abSetB : L.abClear;
+
   Widget _bar() {
     final c = s.ctl;
     if (!s.ready || c == null) return const SizedBox(height: 28);
@@ -1418,7 +1484,24 @@ class _OverlayState extends State<_Overlay> {
                 inactiveTrackColor: Colors.white24,
                 secondaryActiveTrackColor: Colors.white54,
               ),
-              child: Slider(
+              child: Stack(alignment: Alignment.center, children: [
+                // A / B 点的记号（滑条两头各留 14 给滑块）
+                if (total > 0 && s.loopA != null)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: LayoutBuilder(
+                        builder: (_, box) => Stack(children: [
+                          for (final t in [s.loopA, s.loopB].whereType<double>())
+                            Positioned(
+                              left: 14 + (t / total).clamp(0.0, 1.0) * (box.maxWidth - 28) - 1.5,
+                              top: box.maxHeight / 2 - 7,
+                              child: Container(width: 3, height: 14, decoration: BoxDecoration(color: Brand.kernel, borderRadius: BorderRadius.circular(2))),
+                            ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                Slider(
                 value: frac.clamp(0.0, 1.0),
                 secondaryTrackValue: buffered.clamp(0.0, 1.0),
                 onChanged: (x) {
@@ -1431,6 +1514,7 @@ class _OverlayState extends State<_Overlay> {
                   if (widget.fullscreen) _autoHide();
                 },
               ),
+              ]),
             ),
           ),
           Text(fmtSec(total), style: const TextStyle(color: Colors.white, fontSize: 12, shadows: _shadowIcon)),
