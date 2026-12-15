@@ -11,13 +11,15 @@ import 'ui.dart';
 import 'lang.dart';
 
 class LibraryPage extends StatefulWidget {
-  const LibraryPage({super.key, required this.api, required this.currentId, required this.onPlay, this.initialTab = 0, this.onClose});
+  const LibraryPage({super.key, required this.api, required this.currentId, required this.onPlay, this.initialTab = 0, this.onClose, this.sheet = false});
   final Api api;
   final int? currentId;
   final void Function(Film f) onPlay;
   final int initialTab;
   /// 桌面版：嵌在首页右侧当抽屉用（不是单独一页）；点 × 调这个
   final VoidCallback? onClose;
+  /// 手机版：盖在远端播放页上面的一整层（不是单独一页，所以关掉再打开还在原来的位置）；返回箭头调 onClose
+  final bool sheet;
   @override
   State<LibraryPage> createState() => _LibraryPageState();
 }
@@ -99,13 +101,14 @@ class _LibraryPageState extends State<LibraryPage> {
       length: 2,
       initialIndex: widget.initialTab,
       child: Scaffold(
-        backgroundColor: widget.onClose == null ? null : Colors.transparent,
+        backgroundColor: widget.onClose == null || widget.sheet ? null : Colors.transparent,
         appBar: AppBar(
           title: Text(L.library),
           automaticallyImplyLeading: widget.onClose == null,
-          backgroundColor: widget.onClose == null ? null : Colors.transparent,
+          leading: widget.sheet ? BackButton(onPressed: widget.onClose) : null,
+          backgroundColor: widget.onClose == null || widget.sheet ? null : Colors.transparent,
           actions: [
-            if (widget.onClose != null) IconButton(tooltip: L.collapseQ, onPressed: widget.onClose, icon: const Icon(Icons.close_rounded)),
+            if (widget.onClose != null && !widget.sheet) IconButton(tooltip: L.collapseQ, onPressed: widget.onClose, icon: const Icon(Icons.close_rounded)),
           ],
           bottom: TabBar(tabs: [
             Tab(text: L.library),

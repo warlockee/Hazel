@@ -93,6 +93,17 @@ class MainActivity : FlutterActivity() {
         super.onPause()
     }
 
+    /**
+     * 界面被销毁（按返回键退出、系统在后台回收界面）时，把整个进程一起结束。
+     * 不这样做的话进程往往还留着：正在播的 mpv 内核没人关，它的线程接着去调 Dart 那边已经不存在的回调，
+     * 结果是退出瞬间或者下次打开后一放片就原生崩溃（SIGSEGV / SIGABRT，栈里是 msg_wakeup）——“第一次进远端偶尔闪退”。
+     * 要在 super.onDestroy()（它才去销毁 Flutter 引擎）之前结束，中间不留空档；halt 不跑收尾钩子，系统记成正常的自行退出。
+     */
+    override fun onDestroy() {
+        if (!isChangingConfigurations) Runtime.getRuntime().halt(0)
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Java / Kotlin 层未捕获的异常：先把堆栈写进 files/java-crash.txt（下次打开时随崩溃报告上传），再交给系统原来的处理
         val previous = Thread.getDefaultUncaughtExceptionHandler()

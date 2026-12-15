@@ -33,10 +33,17 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
+/// 手机上远端的片库层开着：外壳据此把底部标签栏画成普通样子（不是压在视频上的半透明）
+final remoteLibOpen = ValueNotifier<bool>(false);
+
 /// 外壳用：把某部插到队列最前面并切过去播
 class HomeController {
   void Function(Film f)? _play;
+  bool Function()? _back;
   void playNow(Film f) => _play?.call(f);
+
+  /// 返回键：远端页自己用掉了（收起片库 / 回到刚才挑片的片库）就返回 true
+  bool back() => _back?.call() ?? false;
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
@@ -57,10 +64,51 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int _retries = 0;
   bool _libOff = false;
 
+  /* ── 手机：片库是盖在播放页上的一层，打开过就一直留着（搜索词、分类、滚到哪了都在）──
+     从片库挑了一部去播，按返回回到片库原来的位置；片库开着时按返回收起它 */
+  bool _libBuilt = false, _libOpen = false, _backToLib = false;
+
+  void _setLib(bool open, {bool backToLib = false}) {
+    setState(() {
+      if (open) _libBuilt = true;
+      _libOpen = open;
+      _backToLib = backToLib;
+    });
+    remoteLibOpen.value = open;
+  }
+
+  void _showLib() => _setLib(true);
+
+  void _pickFromLib(Film f) {
+    _setLib(false, backToLib: true);
+    playNow(f);
+  }
+
+  bool _onBack() {
+    if (isDesktop || !started) return false;
+    if (_libOpen) {
+      _setLib(false);
+      return true;
+    }
+    if (_backToLib) {
+      _showLib();
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  void didUpdateWidget(HomePage old) {
+    super.didUpdateWidget(old);
+    // 切去别的标签：这一趟“挑片 → 播放”就算结束了，回来后返回键不再跳回片库
+    if (old.active && !widget.active && pageDepth.value == 0) _backToLib = false;
+  }
+
   @override
   void initState() {
     super.initState();
     widget.controller._play = playNow;
+    widget.controller._back = _onBack;
     WidgetsBinding.instance.addObserver(this);
     Store.i.addListener(_onStore);
     _first();
@@ -270,10 +318,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     final pad = MediaQuery.paddingOf(context);
     if (isDesktop) return _desk(context);
+    final feedView = _phoneFeed(context, pad);
+    if (!_libBuilt) return feedView;
+    return Stack(fit: StackFit.expand, children: [
+      feedView,
+      Offstage(
+        offstage: !_libOpen,
+        child: TickerMode(
+          enabled: _libOpen,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: widget.bottomInset),
+            child: LibraryPage(api: widget.api, currentId: cur < shown.length ? shown[cur].id : null, onPlay: _pickFromLib, onClose: () => _setLib(false), sheet: true),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _phoneFeed(BuildContext context, EdgeInsets pad) {
     return FeedView(
       api: widget.api,
       films: shown,
-      active: widget.active,
+      active: widget.active && !_libOpen,
       controller: feed,
       startPaused: startPaused,
       startTime: startTime,
@@ -307,7 +373,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 8),
           GestureDetector(
-          onTap: () => pushPage(LibraryPage(api: widget.api, currentId: i < shown.length ? shown[i].id : null, onPlay: playNow)),
+          onTap: _showLib,
           child: DecoratedBox(
             decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white24)),
             child: Padding(

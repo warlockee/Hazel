@@ -504,6 +504,8 @@ class _ShellState extends State<Shell> {
         if (backJustConsumed) return;
         // 返回键：先回首页；在首页再按一次（3.5 秒内）退出
         if (tab == 1 && (searchBack?.call() ?? false)) return;
+        // 远端：片库开着就收起；刚从片库挑了片在播，就回到片库原来的位置
+        if (tab == 0 && home.back()) return;
         if (tab != _start) {
           setState(() => tab = _start);
           return;
@@ -541,7 +543,10 @@ class _ShellState extends State<Shell> {
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  child: _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: tab == 0),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: remoteLibOpen,
+                    builder: (_, lib, _) => _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: tab == 0 && !lib),
+                  ),
                 ),
             ],
           ),
