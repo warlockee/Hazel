@@ -1445,17 +1445,17 @@ abstract class AppLocalizations {
   /// **'松手锁定 {v}x 倍速'**
   String releaseToLock(Object v);
 
-  /// No description provided for @holdSpeed.
+  /// No description provided for @swipeDownLock.
   ///
   /// In zh, this message translates to:
-  /// **'{v}x 倍速中 · 左滑 1.5x · 右滑 3x · 下滑锁定'**
-  String holdSpeed(Object v);
+  /// **'下滑锁定'**
+  String get swipeDownLock;
 
-  /// No description provided for @holdLocked.
+  /// No description provided for @swipeDownUnlock.
   ///
   /// In zh, this message translates to:
-  /// **'已锁定 {v}x · 下滑解除'**
-  String holdLocked(Object v);
+  /// **'下滑解除锁定'**
+  String get swipeDownUnlock;
 
   /// No description provided for @releaseToUnlock.
   ///

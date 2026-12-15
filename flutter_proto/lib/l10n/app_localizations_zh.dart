@@ -692,14 +692,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String holdSpeed(Object v) {
-    return '${v}x 倍速中 · 左滑 1.5x · 右滑 3x · 下滑锁定';
-  }
+  String get swipeDownLock => '下滑锁定';
 
   @override
-  String holdLocked(Object v) {
-    return '已锁定 ${v}x · 下滑解除';
-  }
+  String get swipeDownUnlock => '下滑解除锁定';
 
   @override
   String get releaseToUnlock => '松手解除倍速锁定';

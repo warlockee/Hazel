@@ -239,22 +239,8 @@
       }
     }
   },
-  "holdSpeed": "{v}× speed · left 1.5× · right 3× · swipe down to lock",
-  "@holdSpeed": {
-    "placeholders": {
-      "v": {
-        "type": "Object"
-      }
-    }
-  },
-  "holdLocked": "Locked at {v}× · swipe down to unlock",
-  "@holdLocked": {
-    "placeholders": {
-      "v": {
-        "type": "Object"
-      }
-    }
-  },
+  "swipeDownLock": "Swipe down to lock",
+  "swipeDownUnlock": "Swipe down to unlock",
   "releaseToUnlock": "Release to unlock speed",
   "speedUnlockedToast": "Speed unlocked",
   "unmute": "Unmute",

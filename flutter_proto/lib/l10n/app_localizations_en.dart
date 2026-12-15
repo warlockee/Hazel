@@ -722,14 +722,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String holdSpeed(Object v) {
-    return '$v× speed · left 1.5× · right 3× · swipe down to lock';
-  }
+  String get swipeDownLock => 'Swipe down to lock';
 
   @override
-  String holdLocked(Object v) {
-    return 'Locked at $v× · swipe down to unlock';
-  }
+  String get swipeDownUnlock => 'Swipe down to unlock';
 
   @override
   String get releaseToUnlock => 'Release to unlock speed';

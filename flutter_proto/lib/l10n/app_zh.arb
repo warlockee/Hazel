@@ -239,22 +239,8 @@
       }
     }
   },
-  "holdSpeed": "{v}x 倍速中 · 左滑 1.5x · 右滑 3x · 下滑锁定",
-  "@holdSpeed": {
-    "placeholders": {
-      "v": {
-        "type": "Object"
-      }
-    }
-  },
-  "holdLocked": "已锁定 {v}x · 下滑解除",
-  "@holdLocked": {
-    "placeholders": {
-      "v": {
-        "type": "Object"
-      }
-    }
-  },
+  "swipeDownLock": "下滑锁定",
+  "swipeDownUnlock": "下滑解除锁定",
   "releaseToUnlock": "松手解除倍速锁定",
   "speedUnlockedToast": "已解除倍速锁定",
   "unmute": "打开声音",

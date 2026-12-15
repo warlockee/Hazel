@@ -924,10 +924,64 @@ class _OverlayState extends State<_Overlay> {
 
   static String _speedText(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
 
-  String get _holdText {
-    final v = _speedText(_lpSpeed);
-    if (_lpWasLocked) return _lockArmed ? L.releaseToUnlock : L.holdLocked(v);
-    return _lockArmed ? L.releaseToLock(v) : L.holdSpeed(v);
+  /// 按住倍速时的界面：上面一排三个倍速（左 1.5 · 中 2 · 右 3，手指往哪边拖哪个亮），
+  /// 下面一个锁的落点（往下拖到亮起再松手 = 锁定；已锁定时是解除）
+  List<Widget> _holdOverlay(EdgeInsets pad, double bottom, bool fs) {
+    final accent = Theme.of(context).colorScheme.primary;
+    Widget pill(double v) {
+      final on = v == _lpSpeed;
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        margin: const EdgeInsets.symmetric(horizontal: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
+        decoration: BoxDecoration(
+          color: on ? accent : Colors.black54,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: on ? accent : Colors.white30),
+        ),
+        child: Text('${_speedText(v)}x',
+            style: TextStyle(color: on ? Colors.black : (_lpWasLocked ? Colors.white38 : Colors.white), fontSize: on ? 17 : 15, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+      );
+    }
+
+    final unlock = _lpWasLocked;
+    final icon = unlock ? (_lockArmed ? Icons.lock_open_rounded : Icons.lock_rounded) : (_lockArmed ? Icons.lock_rounded : Icons.lock_open_rounded);
+    final label = unlock
+        ? (_lockArmed ? L.releaseToUnlock : L.swipeDownUnlock)
+        : (_lockArmed ? L.releaseToLock(_speedText(_lpSpeed)) : L.swipeDownLock);
+    return [
+      Positioned(
+        top: pad.top + (fs ? 56 : 104),
+        left: 0,
+        right: 0,
+        child: IgnorePointer(child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [pill(1.5), pill(2), pill(3)])),
+      ),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: fs ? bottom + 28 : bottom + 96,
+        child: IgnorePointer(
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              width: fs ? 300 : 260,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(
+                color: _lockArmed ? accent : Colors.black54,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: _lockArmed ? accent : Colors.white38, width: 1.5),
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 34, color: _lockArmed ? Colors.black : Colors.white),
+                const SizedBox(height: 6),
+                Text(label, style: TextStyle(color: _lockArmed ? Colors.black : Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                if (!_lockArmed) const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Colors.white70),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    ];
   }
 
   /* ── 双指缩放（不进手势竞技场：用原始触点自己算，免得抢走上下划） ── */
@@ -1036,7 +1090,7 @@ class _OverlayState extends State<_Overlay> {
               child: _SubtitleLine(slot: s, subs: subs!, big: fs),
             ),
           if (flash != null) IgnorePointer(child: Center(child: _bubble(flash!, 20))),
-          if (_longPress) IgnorePointer(child: Align(alignment: const Alignment(0, -0.6), child: _bubble(_holdText, 15))),
+          if (_longPress) ..._holdOverlay(pad, bottom, fs),
           if (feed.speed != 1 && !_longPress)
             Positioned(
               top: pad.top + (fs ? 64 : 58),
