@@ -58,8 +58,20 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _play(String uri, {List<Film>? list}) async {
-    await OpenFile.open(uri, list: list);
+  /// 接在后面的一部：列表里排在最后那部之后、还没排进播放页的第一部（到底了从头找）
+  Film? _next(List<String> shown) {
+    final vs = videos;
+    if (vs == null || vs.isEmpty) return null;
+    final at = vs.indexWhere((v) => '${v['uri']}' == shown.last);
+    for (var k = 1; k <= vs.length; k++) {
+      final v = vs[(at + k) % vs.length];
+      if (!shown.contains('${v['uri']}')) return Film.local('${v['uri']}', '${v['name'] ?? L.video}');
+    }
+    return null;
+  }
+
+  Future<void> _play(String uri, {bool fromList = false}) async {
+    await OpenFile.open(uri, next: fromList ? _next : null);
     if (mounted) setState(() {}); // 回来后进度条要更新
   }
 
@@ -87,7 +99,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
               else if (vs.isEmpty)
                 _empty(hint, L.localEmpty, L.openFileOrUrl, () => OpenFile.prompt(context))
               else
-                for (final v in vs) _Row(key: ValueKey(v['uri']), v: v, onTap: () => _play('${v['uri']}', list: [for (final x in vs) Film.local('${x['uri']}', '${x['name'] ?? x['title'] ?? L.video}')])),
+                for (final v in vs) _Row(key: ValueKey(v['uri']), v: v, onTap: () => _play('${v['uri']}', fromList: true)),
             ] else ...[
               const SizedBox(height: 24),
               Center(

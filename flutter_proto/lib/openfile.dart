@@ -3,7 +3,6 @@
 //   以 `Hazel.exe "file:<路径>"` 启动（已经开着时 app_links 把这个参数转给那个窗口）。两者都从 links.dart 进到这里
 // - App 里的「打开文件或网址」：安卓用系统的文件选择器（原生通道），其它平台用 file_selector
 // 播放页就是平常那个（手势、全屏、倍速都一样），只是没有收藏 / 待播 / 详情 / 服务端字幕；看到哪了记在本机。
-import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart' as fs;
@@ -35,10 +34,11 @@ class OpenFile {
   }
 
   /// link：content://…、file://…、http(s)://…，或 Windows 命令行来的 file:C:\目录\片.mkv
-  /// list：同一个列表里的其它片（本机视频列表点进来的），播放页里上滑 / 下滑就在它们之间切
-  static Future<void> open(String link, {List<Film>? list}) async {
+  /// next：本机视频列表点进来的——给出已经排进播放页的那几部（地址），返回接下来的一部备选（没有就 null）。
+  /// 播放页每放到一部才问一次下一部，不用把整个列表带进来
+  static Future<void> open(String link, {Film? Function(List<String> shown)? next}) async {
     final uri = normalize(link);
-    final film = list?.where((f) => f.localUri == uri).firstOrNull ?? Film.local(uri, await _title(uri));
+    final film = Film.local(uri, await _title(uri));
     // 首页的信息流默认静音；自己点开的文件当然要有声音
     if (Store.i.muted) Store.i.setMuted(false);
     // 冷启动时链接可能比第一帧界面先到
@@ -46,8 +46,8 @@ class OpenFile {
       await Future.delayed(const Duration(milliseconds: 50));
     }
     final cur = _page.currentState;
-    if (cur != null) return cur.show(film, list);
-    final page = _LocalPage(key: _page, film: film, list: list);
+    if (cur != null) return cur.show(film, next);
+    final page = _LocalPage(key: _page, film: film, next: next);
     // 桌面版没连服务器时没有外壳，播放页自己带标题栏（不然窗口拖不动、关不掉）
     await pushPage(isDesktop && pageNavKey == null ? Scaffold(body: Column(children: [const DeskTitleBar(), Expanded(child: page)])) : page);
   }
@@ -111,22 +111,33 @@ class OpenFile {
 
 /// 放一个本地文件的页面；已经开着时又来一个文件，就地换成新的
 class _LocalPage extends StatefulWidget {
-  const _LocalPage({super.key, required this.film, this.list});
+  const _LocalPage({super.key, required this.film, this.next});
   final Film film;
-  final List<Film>? list;
+  final Film? Function(List<String> shown)? next;
   @override
   State<_LocalPage> createState() => _LocalPageState();
 }
 
 class _LocalPageState extends State<_LocalPage> {
   late Film film = widget.film;
-  late List<Film>? list = widget.list;
-  void show(Film f, List<Film>? l) => setState(() {
+  late Film? Function(List<String> shown)? next = widget.next;
+  late final shown = <String>[film.localUri!];
+  void show(Film f, Film? Function(List<String> shown)? n) => setState(() {
         film = f;
-        list = l;
+        next = n;
+        shown
+          ..clear()
+          ..add(f.localUri!);
       });
+
+  Future<List<Film>> _more() async {
+    final f = next?.call(shown);
+    if (f == null) return const [];
+    shown.add(f.localUri!);
+    return [f];
+  }
 
   @override
   Widget build(BuildContext context) =>
-      PlayerPage(key: ValueKey(film.localUri), api: Store.i.api ?? Api(''), films: list ?? [film], index: math.max(0, list?.indexOf(film) ?? 0), title: film.title);
+      PlayerPage(key: ValueKey(film.localUri), api: Store.i.api ?? Api(''), films: [film], index: 0, title: film.title, loadMore: next == null ? null : _more);
 }

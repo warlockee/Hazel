@@ -1503,6 +1503,8 @@ class _PlayerPageState extends State<PlayerPage> {
   void initState() {
     super.initState();
     depthAtOpen = pageDepth.value;
+    // 一开始就快到末尾了（比如本机视频只带了一部进来）：先要下一部
+    if (widget.index >= films.length - 3) WidgetsBinding.instance.addPostFrameCallback((_) => more());
   }
 
   Future<void> more() async {
