@@ -1549,7 +1549,7 @@ class _PlayerPageState extends State<PlayerPage> {
               child: Row(children: [
                 IconButton(onPressed: () => Navigator.maybePop(ctx), icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, shadows: _shadowIcon)),
                 Flexible(
-                  child: Text(films[i].local ? widget.title : '${widget.title}  ${i + 1} / ${films.length}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  child: Text(films[i].local ? films[i].title : '${widget.title}  ${i + 1} / ${films.length}', maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontSize: 14, shadows: _shadowIcon)),
                 ),
               ]),

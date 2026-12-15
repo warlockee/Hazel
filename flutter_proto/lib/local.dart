@@ -5,6 +5,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'api.dart' show Film;
 import 'package:flutter/material.dart';
 
 import 'desktop/theme.dart';
@@ -57,8 +58,8 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _play(String uri) async {
-    await OpenFile.open(uri);
+  Future<void> _play(String uri, {List<Film>? list}) async {
+    await OpenFile.open(uri, list: list);
     if (mounted) setState(() {}); // 回来后进度条要更新
   }
 
@@ -86,7 +87,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
               else if (vs.isEmpty)
                 _empty(hint, L.localEmpty, L.openFileOrUrl, () => OpenFile.prompt(context))
               else
-                for (final v in vs) _Row(key: ValueKey(v['uri']), v: v, onTap: () => _play('${v['uri']}')),
+                for (final v in vs) _Row(key: ValueKey(v['uri']), v: v, onTap: () => _play('${v['uri']}', list: [for (final x in vs) Film.local('${x['uri']}', '${x['name'] ?? x['title'] ?? L.video}')])),
             ] else ...[
               const SizedBox(height: 24),
               Center(

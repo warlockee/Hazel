@@ -195,7 +195,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       page++;
       pages = p.pages;
       final have = {for (final f in [...shown, ...rest]) f.id};
-      rest.addAll(p.items.where((f) => !have.contains(f.id)));
+      rest.addAll(p.items.where((f) => !have.contains(f.id)).toList()..shuffle(math.Random()));
       _recompose();
     } catch (_) {
     } finally {
@@ -258,6 +258,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
     Store.i.enqueue(f, next: true);
+    // 每次点播之后，后面接着的片重新洗一遍：不然上滑看到的总是同一串
+    rest.shuffle(math.Random());
     _recompose();
     final target = cur + 1;
     _after(() => feed.jumpToIndex(target));
