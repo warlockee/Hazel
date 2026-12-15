@@ -139,6 +139,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
   /// Clears one video.
   @override
   Future<void> dispose(int textureId) async {
+    _aheadTimers.remove(textureId)?.cancel();
     await _players[textureId]?.dispose();
 
     await _streamControllers[textureId]?.close();
@@ -177,6 +178,9 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       await np.setProperty('cache', 'yes');
       await np.setProperty('demuxer-max-bytes', '150MiB');
       await np.setProperty('demuxer-max-back-bytes', '50MiB');
+      // 往前缓存按时长封顶，不然播放器会全速把 150MB 读满（预加载的下一部也一样）：一分钟几百 MB，
+      // 手机的网络一直满负荷，费电也费流量。还没开始放的（预加载）只备 15 秒，真正在放的先备 30 秒，连着看了 20 秒（不是划一下就走）再放到 3 分钟
+      await np.setProperty('cache-secs', '$_aheadIdle');
       await np.setProperty('network-timeout', '20');
       await np.setProperty('stream-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,multiple_requests=1');
       // 拖动：跳到最近的关键帧就开始放（media_kit 默认要精确到帧，得从上一个关键帧一路解码过去，高码率 / 软解时要等好几秒）
@@ -291,9 +295,19 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     return _players[textureId]?.setPlaylistMode(playlistMode);
   }
 
+  static const _aheadIdle = 15, _aheadStart = 30, _aheadPlaying = 180;
+  final _aheadTimers = <int, Timer>{};
+
   /// Starts the video playback.
   @override
   Future<void> play(int textureId) async {
+    final np = _players[textureId]?.platform;
+    if (np is NativePlayer && !_aheadTimers.containsKey(textureId)) {
+      unawaited(np.setProperty('cache-secs', '$_aheadStart').catchError((_) {}));
+      _aheadTimers[textureId] = Timer(const Duration(seconds: 20), () {
+        if (_players[textureId]?.platform == np) unawaited(np.setProperty('cache-secs', '$_aheadPlaying').catchError((_) {}));
+      });
+    }
     return _players[textureId]?.play();
   }
 

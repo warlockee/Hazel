@@ -11,6 +11,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
+
 /// 文件里从 start 开始的一段连续字节（最多留 cap 字节）
 class _Seg {
   _Seg(this.start, this.cap, {this.pin = false, this.own = false});
@@ -125,8 +127,8 @@ class MediaProxy {
     _srv = s;
     s.listen((q) => _handle(q).catchError((_) {}), onError: (_) {});
     _warmTimer ??= Timer.periodic(const Duration(seconds: 25), (_) {
-      // 最近十分钟用过才续：人走了就让连接自己断
-      if (DateTime.now().difference(_lastUse) < const Duration(minutes: 10)) {
+      // 最近十分钟用过才续：人走了就让连接自己断。App 不在前台也不续，免得在后台每 25 秒叫醒一次网络
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed && DateTime.now().difference(_lastUse) < const Duration(minutes: 10)) {
         for (final o in _warmed.keys.toList()) {
           warm(o, force: true);
         }

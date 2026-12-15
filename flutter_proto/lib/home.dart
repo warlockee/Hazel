@@ -104,6 +104,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     super.didUpdateWidget(old);
     // 切去别的标签：这一趟“挑片 → 播放”就算结束了，回来后返回键不再跳回片库
     if (old.active && !widget.active && pageDepth.value == 0) _backToLib = false;
+    if (!old.active && widget.active) _checkLibrary();
   }
 
   @override
@@ -271,7 +272,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _checkLibrary() async {
-    if (_libOff || !started) return;
+    // 不在前台、或者人不在远端这一页：不去问（省电），回来时会补问一次
+    if (_libOff || !started || !widget.active || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
     try {
       final s = await widget.api.libraryStatus();
       final v = (s['version'] as num?)?.toInt();
