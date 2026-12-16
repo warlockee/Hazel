@@ -837,6 +837,10 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     _updatePip();
     final s = slot;
     if (s == null) return;
+    if (_pendingLand && s.ready && _live && mounted && !fullscreen) {
+      _pendingLand = false;
+      _enterFull(auto: true);
+    }
     if (s.ended && !_endHandled) {
       _endHandled = true;
       _handleEnd();
@@ -878,8 +882,11 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   }
 
   /* ── 全屏：横过手机自动进入，竖回来退出；按钮进入的要按退出 ── */
+  bool _pendingLand = false;
   void _onPhysical(String o) {
     IosDiag.add('physical $o live=$_live fullscreen=$fullscreen ready=${slot?.ready}');
+    // 横过来的时候片子还没准备好：记着，等它好了再进全屏（不然会一直停在竖屏界面上）
+    _pendingLand = o == 'landscape' && !fullscreen && slot?.ready != true;
     if (!_live || !mounted) return;
     if (o == 'landscape' && !fullscreen && slot?.ready == true) {
       _enterFull(auto: true);

@@ -297,7 +297,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     if ((playStatsOn || Platform.isIOS) && np is NativePlayer) {
       final sw = Stopwatch()..start();
       final st = playStatFor(resource);
-      unawaited(videoController.waitUntilFirstFrameRendered.then((_) async {
+      unawaited(completer.future.then((_) async {
         st.firstMs = sw.elapsedMilliseconds;
         try {
           final hw = await np.getProperty('hwdec-current');
@@ -464,23 +464,36 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       int? height;
       Duration? duration;
 
+      var gating = false;
       void notify() {
-        if (!completer.isCompleted) {
-          if (width != null && height != null && duration != null) {
-            streamController.add(
-              VideoEvent(
-                eventType: VideoEventType.initialized,
-                size: Size(
-                  (width ?? 0) * 1.0,
-                  (height ?? 0) * 1.0,
-                ),
-                duration: player.state.duration,
-              ),
-            );
-            completer.complete();
-            _confirmHw();
+        if (completer.isCompleted || gating) return;
+        if (width == null || height == null || duration == null) return;
+        gating = true;
+        () async {
+          // 等这部片的第一帧真画出来再算准备好：播放器是重复用的，画面上还留着上一部的最后一帧，早一步露出来就会闪一下
+          final np = player.platform;
+          if (np is NativePlayer && (width ?? 0) > 0) {
+            final sw = Stopwatch()..start();
+            while (sw.elapsedMilliseconds < 1500) {
+              try {
+                if (await np.getProperty('seeking') != 'yes') break;
+              } catch (_) {
+                break;
+              }
+              await Future.delayed(const Duration(milliseconds: 16));
+            }
           }
-        }
+          if (completer.isCompleted || streamController.isClosed) return;
+          streamController.add(
+            VideoEvent(
+              eventType: VideoEventType.initialized,
+              size: Size((width ?? 0) * 1.0, (height ?? 0) * 1.0),
+              duration: player.state.duration,
+            ),
+          );
+          completer.complete();
+          _confirmHw();
+        }();
       }
 
       streamSubscriptions.add(
