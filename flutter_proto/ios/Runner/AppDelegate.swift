@@ -36,6 +36,10 @@ final class HGNative {
         let a = call.arguments as? [String: Any]
         HGPip.shared.set(armed: a?["armed"] as? Bool ?? false, playing: a?["playing"] as? Bool ?? false)
         result(true)
+      } else if call.method == "pipTime" {
+        let a = call.arguments as? [String: Any]
+        HGPip.shared.time(pos: a?["pos"] as? Double ?? 0, dur: a?["dur"] as? Double ?? 0, rate: a?["rate"] as? Double ?? 0)
+        result(true)
       } else {
         result(FlutterMethodNotImplemented)
       }
@@ -116,11 +120,40 @@ enum HGCrash {
 /// 画中画：正在放片时离开应用（回主屏幕 / 切到别的应用），画面缩成系统小窗接着放。
 /// 播放器是自己出图的（mpv），系统的小窗只认它自己的画面层，所以要把每一帧喂给那个层（AVSampleBufferDisplayLayer）。
 /// 应用到了后台不能再碰显卡，进小窗前让画面输出换成 CPU 出图（media_kit_video 里的 setSoftware，我们加的），回来再换回去。
+/// 画中画那个层的宿主：跟着窗口变大小
+final class HGPipHost: UIView {
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    layer.sublayers?.forEach { $0.frame = bounds }
+    CATransaction.commit()
+  }
+}
+
 final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
   static let shared = HGPip()
   var onEvent: ((String, Any?) -> Void)?
 
   private let layer = AVSampleBufferDisplayLayer()
+  // 小窗的进度条看的是这个钟：应用那边隔一会儿把位置、片长、速度报过来
+  private var dur = 0.0
+  private lazy var timebase: CMTimebase? = {
+    var tb: CMTimebase?
+    CMTimebaseCreateWithSourceClock(allocator: kCFAllocatorDefault, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &tb)
+    return tb
+  }()
+
+  func time(pos: Double, dur: Double, rate: Double) {
+    guard let tb = timebase else { return }
+    if layer.controlTimebase == nil { layer.controlTimebase = tb }
+    CMTimebaseSetTime(tb, time: CMTime(seconds: pos, preferredTimescale: 600))
+    CMTimebaseSetRate(tb, rate: rate)
+    if abs(dur - self.dur) > 0.5 {
+      self.dur = dur
+      if #available(iOS 15.0, *) { controller?.invalidatePlaybackState() }
+    }
+  }
   private var host: UIView?
   private var controller: AVPictureInPictureController?
   private var armed = false
@@ -182,7 +215,9 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
     }
     // 系统要求那个层确实在界面里。放在窗口的最底下、Flutter 画面的后面（被它完全盖住）：
     // 不能加成 Flutter 画面的子视图——子视图是画在它上面的，会多出一份视频叠在界面上
-    let v = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 180))
+    // 铺满窗口：小窗收回来时系统的动画是朝这个层的位置去的（放在角上的话会往角上缩）
+    let v = HGPipHost(frame: window.bounds)
+    v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     v.isUserInteractionEnabled = false
     v.backgroundColor = .black
     layer.frame = v.bounds
@@ -271,8 +306,10 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
   }
 
   func pictureInPictureControllerTimeRangeForPlayback(_ c: AVPictureInPictureController) -> CMTimeRange {
-    // 不给进度条（拖动还是回应用里做）
-    CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
+    // 知道片长就给进度条和快进快退；不知道（直播、还没读出来）就当没有尽头
+    dur > 0
+      ? CMTimeRange(start: .zero, duration: CMTime(seconds: dur, preferredTimescale: 600))
+      : CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
   }
 
   func pictureInPictureControllerIsPlaybackPaused(_ c: AVPictureInPictureController) -> Bool { !playing }
@@ -280,6 +317,8 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
   func pictureInPictureController(_ c: AVPictureInPictureController, didTransitionToRenderSize size: CMVideoDimensions) {}
 
   func pictureInPictureController(_ c: AVPictureInPictureController, skipByInterval interval: CMTime, completion done: @escaping () -> Void) {
+    log("skip \(interval.seconds)")
+    onEvent?("pipSkip", interval.seconds)
     done()
   }
 }

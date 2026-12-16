@@ -126,7 +126,8 @@ class Slot extends ChangeNotifier {
       final c = VideoPlayerController.networkUrl(
         Uri.parse(url),
         formatHint: info.url.contains('.m3u8') ? VideoFormat.hls : null,
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false),
+        // 离开应用时停不停由我们自己定（见 FeedView 的前后台处理）：播放器自带的「一进后台就停」会把刚缩成小窗的片子停掉
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false, allowBackgroundPlayback: true),
       );
       ctl = c;
       // 打开一直没回应（本机代理没了、连接半死）也要有个头：超时按失败走，下面会换条路重开
@@ -587,6 +588,14 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
       if (!_live || s == null) return;
       s.ctl?.value.isPlaying == true ? s.pause() : s.play();
     });
+    _pipSkipSub = Native.pipSkip.listen((d) {
+      final s = slot;
+      if (!_live || s == null || !s.ready) return;
+      final dur = s.duration;
+      s.seekTo((s.position + d).clamp(0.0, dur > 1 ? dur - 1 : double.infinity).toDouble());
+      _pipTimeAt = DateTime(0);
+    });
+    if (Platform.isIOS) _pipTimer = Timer.periodic(const Duration(seconds: 1), (_) => _reportPipTime());
     Native.pipOn.addListener(_onPip);
     MediaProxy.i.generation.addListener(_onProxyRestart);
     // 冒烟测试（iOS 模拟器靠环境变量开；安卓设不了环境变量，等于不开）
@@ -696,6 +705,23 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   }
 
   /// 告诉系统：现在离开应用要不要缩成小窗、小窗什么比例、按钮显示播放还是暂停
+  StreamSubscription<double>? _pipSkipSub;
+  Timer? _pipTimer;
+  DateTime _pipTimeAt = DateTime(0);
+  String _pipTimeKey = '';
+  // 小窗的进度条：状态变了马上报，平时 5 秒对一次表（两次之间那边自己按速度走）
+  void _reportPipTime() {
+    final s = slot, c = s?.ctl;
+    if (!_live || s == null || c == null || !s.ready) return;
+    final rate = c.value.isPlaying && !c.value.isBuffering ? c.value.playbackSpeed : 0.0;
+    final key = '${s.film.id}/$rate/${s.duration.round()}';
+    final now = DateTime.now();
+    if (key == _pipTimeKey && now.difference(_pipTimeAt) < const Duration(seconds: 5)) return;
+    _pipTimeKey = key;
+    _pipTimeAt = now;
+    Native.pipTime(s.position, s.duration, rate);
+  }
+
   void _updatePip() {
     if (!Native.android && !Platform.isIOS) return;
     final s = slot, c = s?.ctl;
@@ -868,6 +894,8 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     _pipSub?.cancel();
     _hideTimer?.cancel();
     Native.pipOn.removeListener(_onPip);
+    _pipSkipSub?.cancel();
+    _pipTimer?.cancel();
     MediaProxy.i.generation.removeListener(_onProxyRestart);
     if (slots.containsValue(pipSlot.value)) pipSlot.value = null;
     if (_pipKey.startsWith('true')) Native.setPip(armed: false, playing: false);

@@ -30,6 +30,18 @@ class Native {
   }
 
   /// 安卓：告诉系统现在离开应用时要不要缩成小窗（armed：当前屏上有片可放；playing：正在放）和画面比例
+  /// 小窗上的快进 / 快退（秒，负数是退）
+  static final _pipSkip = StreamController<double>.broadcast();
+  static Stream<double> get pipSkip => _pipSkip.stream;
+
+  /// iPhone / iPad：小窗的进度条要知道放到哪了、片子多长、几倍速（暂停是 0）
+  static Future<void> pipTime(double pos, double dur, double rate) async {
+    if (!Platform.isIOS) return;
+    try {
+      await _ch.invokeMethod('pipTime', {'pos': pos, 'dur': dur, 'rate': rate});
+    } catch (_) {}
+  }
+
   static Future<void> setPip({required bool armed, required bool playing, int w = 16, int h = 9}) async {
     if (!android && !Platform.isIOS) return;
     _listen();
@@ -50,6 +62,7 @@ class Native {
       if (call.method == 'openFile') onOpenFile?.call('${call.arguments}');
       if (call.method == 'pip') pipOn.value = call.arguments == true;
       if (call.method == 'pipToggle') _pipToggle.add(null);
+      if (call.method == 'pipSkip') _pipSkip.add((call.arguments as num).toDouble());
       if (call.method == 'log') diagLog?.call('${call.arguments}');
     });
   }
