@@ -18,6 +18,7 @@ import '../api.dart';
 import '../feed.dart';
 import '../store.dart';
 import '../subtitles.dart';
+import '../tracks.dart';
 import '../ui.dart';
 import 'smoke.dart';
 import 'state.dart';
@@ -413,7 +414,9 @@ class _StageState extends State<_Stage> {
               else if (!playing)
                 IgnorePointer(child: Center(child: Icon(s.ended ? Icons.replay_rounded : Icons.play_arrow_rounded, size: 76, color: Colors.white70))),
               // 字幕
-              if (subs?.ready == true && c != null)
+              if (s.subTracks.isNotEmpty && (s.preferEmb || !(subs?.ready == true && Store.i.subMode != SubMode.off)))
+                Positioned(left: 40, right: 40, bottom: vis ? 96 : 40, child: EmbeddedSubLine(slot: s, big: true))
+              else if (subs?.ready == true && c != null)
                 Positioned(
                   left: 40,
                   right: 40,
@@ -633,6 +636,7 @@ class _Controls extends StatelessWidget {
                     style: const TextStyle(color: Colors.white, fontSize: 13, fontFeatures: [FontFeature.tabularFigures()])),
               ),
             const Spacer(),
+            if (slot.hasTrackChoice) _btn(Icons.multitrack_audio_rounded, L.tracks, () => showTrackMenu(context, slot)),
             if (subs?.caps != null)
               _btn(Icons.subtitles_rounded, L.subtitlesTip, () => showSubtitleMenu(context, subs!),
                   color: Store.i.subMode != SubMode.off && subs?.ready == true ? Brand.kernel : null),

@@ -1056,4 +1056,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String remoteId(Object fp, Object port) {
     return '服务器身份 $fp… · 端口 $port';
   }
+
+  @override
+  String get tracks => '音轨·字幕';
+
+  @override
+  String get audioTracks => '音轨';
+
+  @override
+  String get embeddedSubs => '内嵌字幕';
+
+  @override
+  String get trackOff => '关闭';
+
+  @override
+  String get trackDefault => '默认';
+
+  @override
+  String get trackImageSub => '图片字幕';
 }

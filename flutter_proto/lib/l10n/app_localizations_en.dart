@@ -1096,4 +1096,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String remoteId(Object fp, Object port) {
     return 'Server identity $fp… · port $port';
   }
+
+  @override
+  String get tracks => 'Tracks';
+
+  @override
+  String get audioTracks => 'Audio';
+
+  @override
+  String get embeddedSubs => 'Embedded subtitles';
+
+  @override
+  String get trackOff => 'Off';
+
+  @override
+  String get trackDefault => 'default';
+
+  @override
+  String get trackImageSub => 'image';
 }

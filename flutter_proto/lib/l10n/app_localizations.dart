@@ -1966,6 +1966,42 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'服务器身份 {fp}… · 端口 {port}'**
   String remoteId(Object fp, Object port);
+
+  /// No description provided for @tracks.
+  ///
+  /// In zh, this message translates to:
+  /// **'音轨·字幕'**
+  String get tracks;
+
+  /// No description provided for @audioTracks.
+  ///
+  /// In zh, this message translates to:
+  /// **'音轨'**
+  String get audioTracks;
+
+  /// No description provided for @embeddedSubs.
+  ///
+  /// In zh, this message translates to:
+  /// **'内嵌字幕'**
+  String get embeddedSubs;
+
+  /// No description provided for @trackOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get trackOff;
+
+  /// No description provided for @trackDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get trackDefault;
+
+  /// No description provided for @trackImageSub.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片字幕'**
+  String get trackImageSub;
 }
 
 class _AppLocalizationsDelegate

@@ -636,5 +636,11 @@
         "type": "Object"
       }
     }
-  }
+  },
+  "tracks": "音轨·字幕",
+  "audioTracks": "音轨",
+  "embeddedSubs": "内嵌字幕",
+  "trackOff": "关闭",
+  "trackDefault": "默认",
+  "trackImageSub": "图片字幕"
 }

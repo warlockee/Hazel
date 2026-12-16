@@ -342,5 +342,11 @@
   "remoteOffline": "Can't reach the matchmaking service right now, so devices away from home can't connect back. Devices on the same network are unaffected. It retries by itself.",
   "remoteOff": "Off. When on, devices away from home connect straight back to this server (set HAZEL_REMOTE=on on the server and allow its port).",
   "remoteMapped": "router port opened",
-  "remoteId": "Server identity {fp}… · port {port}"
+  "remoteId": "Server identity {fp}… · port {port}",
+  "tracks": "Tracks",
+  "audioTracks": "Audio",
+  "embeddedSubs": "Embedded subtitles",
+  "trackOff": "Off",
+  "trackDefault": "default",
+  "trackImageSub": "image"
 }

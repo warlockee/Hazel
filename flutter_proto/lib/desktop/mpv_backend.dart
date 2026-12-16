@@ -119,6 +119,12 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
   final _streamControllers = HashMap<int, StreamController<VideoEvent>>();
   final _streamSubscriptions = HashMap<int, List<StreamSubscription>>();
 
+  /// 这个播放器背后的内核对象（选音轨 / 内嵌字幕用）
+  static Player? playerOf(int id) {
+    final p = VideoPlayerPlatform.instance;
+    return p is MediaKitVideoPlayer ? p._players[id] : null;
+  }
+
   /// Registers this class as the default instance of [VideoPlayerPlatform].
   static void registerWith() {
     MediaKit.ensureInitialized();
@@ -384,6 +390,8 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       fill: const Color(0x00000000),
       pauseUponEnteringBackgroundMode: false,
       resumeUponEnteringForegroundMode: false,
+      // 内嵌字幕由我们自己的界面画（位置、字号跟服务端字幕一致）；这个控件自带的那份画在视频里面，字很小，关掉
+      subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
     );
   }
 

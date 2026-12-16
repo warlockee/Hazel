@@ -8,18 +8,20 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:media_kit/media_kit.dart' show AudioTrack, NativePlayer, Player, SubtitleTrack, Tracks;
 import 'package:video_player/video_player.dart';
 
 import 'api.dart';
 import 'brand.dart';
 import 'native.dart';
 import 'netproxy.dart';
-import 'desktop/mpv_backend.dart' show PlayStat, exactSeekNext, playStatFor, playStatsOn;
+import 'desktop/mpv_backend.dart' show MediaKitVideoPlayer, PlayStat, exactSeekNext, playStatFor, playStatsOn;
 import 'desktop/player.dart';
 import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
 import 'store.dart';
 import 'subtitles.dart';
+import 'tracks.dart';
 import 'ui.dart';
 import 'lang.dart';
 
@@ -109,6 +111,7 @@ class Slot extends ChangeNotifier {
       final from = t > 1 && (duration <= 0 || t < duration - tail) ? t : 0.0;
       if (from > 0) await c.seekTo(Duration(milliseconds: (from * 1000).round()));
       c.addListener(_onTick);
+      _watchTracks();
       ready = true;
       error = null;
       _retries = 0;
@@ -254,6 +257,79 @@ class Slot extends ChangeNotifier {
     notifyListeners();
   }
 
+  /* ── 音轨 / 内嵌字幕（文件里自带的）── */
+  List<AudioTrack> audioTracks = const [];
+  List<SubtitleTrack> subTracks = const [];
+  /// 现在选中的（内核的编号；没选是 no）
+  String aid = '', sid = '';
+  String? _wantAid, _wantSid;
+  /// 用户在这部片里亲手选了内嵌字幕：它优先于服务端生成的字幕（两套不叠着放）
+  bool preferEmb = false;
+  /// 内嵌字幕当前这一句（文字类字幕由界面自己画；图片类的由内核直接画进画面）
+  final embSub = ValueNotifier<String>('');
+  final _trackSubs = <StreamSubscription>[];
+  bool get hasTrackChoice => audioTracks.length > 1 || subTracks.isNotEmpty;
+  static const _bitmapSubs = {'hdmv_pgs_subtitle', 'dvd_subtitle', 'dvb_subtitle', 'xsub', 'dvb_teletext'};
+  static bool isBitmapSub(SubtitleTrack t) => _bitmapSubs.contains(t.codec);
+
+  Player? get _mk {
+    final c = ctl;
+    // ignore: invalid_use_of_visible_for_testing_member
+    return c == null ? null : MediaKitVideoPlayer.playerOf(c.playerId);
+  }
+
+  void _watchTracks() {
+    for (final x in _trackSubs) {
+      x.cancel();
+    }
+    _trackSubs.clear();
+    final p = _mk;
+    if (p == null) return;
+    void take(Tracks t) {
+      audioTracks = [for (final a in t.audio) if (a.id != 'auto' && a.id != 'no') a];
+      subTracks = [for (final a in t.subtitle) if (a.id != 'auto' && a.id != 'no') a];
+      _syncTracks();
+    }
+
+    _trackSubs
+      ..add(p.stream.tracks.listen(take))
+      ..add(p.stream.subtitle.listen((l) {
+        if (!_disposed) embSub.value = l.isEmpty ? '' : l.first.trim();
+      }));
+    take(p.state.tracks);
+  }
+
+  /// 读回内核实际选中的；断线重开播放器后把用户选过的重新选上
+  Future<void> _syncTracks() async {
+    final np = _mk?.platform;
+    if (np is! NativePlayer) return;
+    try {
+      if (_wantAid != null && audioTracks.any((t) => t.id == _wantAid)) await np.setProperty('aid', _wantAid!);
+      if (_wantSid != null && (_wantSid == 'no' || subTracks.any((t) => t.id == _wantSid))) await np.setProperty('sid', _wantSid!);
+      final a = await np.getProperty('aid'), b = await np.getProperty('sid');
+      if (_disposed) return;
+      aid = a;
+      sid = b;
+      // 图片类字幕（蓝光 PGS、DVD）没有文字可取，交给内核画；文字类的内核不画，免得和界面画的重了
+      final cur = subTracks.where((t) => t.id == sid).firstOrNull;
+      await np.setProperty('sub-visibility', cur != null && isBitmapSub(cur) ? 'yes' : 'no');
+    } catch (_) {}
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> setAudioTrack(String id) {
+    _wantAid = id;
+    return _syncTracks();
+  }
+
+  /// id 传 no 是关掉
+  Future<void> setSubTrack(String id) {
+    _wantSid = id;
+    preferEmb = id != 'no';
+    if (id == 'no') embSub.value = '';
+    return _syncTracks();
+  }
+
   /* ── A-B 循环：放到 B 点就跳回 A 点 ── */
   double? loopA, loopB;
   DateTime _loopJumpAt = DateTime(0);
@@ -306,6 +382,10 @@ class Slot extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _retryTimer?.cancel();
+    for (final x in _trackSubs) {
+      x.cancel();
+    }
+    embSub.dispose();
     final c = ctl;
     if (c != null && ready && _active) _save(position, duration);
     c?.removeListener(_onTick);
@@ -1180,12 +1260,19 @@ class _OverlayState extends State<_Overlay> {
           else if (!playing && !_longPress && flash == null)
             IgnorePointer(child: Center(child: Icon(s.ended ? Icons.replay_rounded : Icons.play_arrow_rounded, size: 72, color: Colors.white.withValues(alpha: 0.75), shadows: _shadowIcon))),
           // 字幕
-          if (subs?.ready == true)
+          if (subs?.ready == true && !(s.subTracks.isNotEmpty && (s.preferEmb || Store.i.subMode == SubMode.off)))
             Positioned(
               left: 0,
               right: 0,
               bottom: fs ? math.max(MediaQuery.sizeOf(context).height * 0.12, show ? 96.0 : 24.0) : bottom + 150,
               child: _SubtitleLine(slot: s, subs: subs!, big: fs),
+            )
+          else if (s.subTracks.isNotEmpty)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: fs ? math.max(MediaQuery.sizeOf(context).height * 0.12, show ? 96.0 : 24.0) : bottom + 150,
+              child: EmbeddedSubLine(slot: s, big: fs),
             ),
           if (flash != null) IgnorePointer(child: Center(child: _bubble(flash!, 20))),
           if (_longPress) ..._holdOverlay(pad, bottom, fs),
@@ -1278,6 +1365,7 @@ class _OverlayState extends State<_Overlay> {
           ],
           if (subs?.caps != null)
             _railBtn(Icons.subtitles_rounded, L.subtitles, () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
+          if (s.hasTrackChoice) _railBtn(Icons.multitrack_audio_rounded, L.tracks, () => showTrackMenu(context, s)),
           _railBtn(Icons.repeat_rounded, _abLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
           _railBtn(Icons.screen_rotation_rounded, L.landscape, () => feed._enterFull()),
         ]),
@@ -1407,6 +1495,11 @@ class _OverlayState extends State<_Overlay> {
                 icon: Icon(Icons.repeat_rounded, size: 18, color: s.loopA != null ? Brand.kernel : Colors.white),
                 label: Text(_abLabel, style: TextStyle(color: s.loopA != null ? Brand.kernel : Colors.white, fontSize: 13)),
               ),
+              if (s.hasTrackChoice)
+                IconButton(
+                  onPressed: () => showTrackMenu(context, s),
+                  icon: const Icon(Icons.multitrack_audio_rounded, color: Colors.white),
+                ),
               if (subs?.caps != null)
                 IconButton(
                   onPressed: () => showSubtitleMenu(context, subs!),
