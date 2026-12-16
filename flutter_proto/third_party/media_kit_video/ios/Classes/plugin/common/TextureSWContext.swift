@@ -12,7 +12,9 @@ public class TextureSWContext {
   private static func createPixelBuffer(_ size: CGSize) -> CVPixelBuffer {
     let attrs =
       [
-        kCVPixelBufferMetalCompatibilityKey: true
+        kCVPixelBufferMetalCompatibilityKey: true,
+        // Hazel：画中画的显示层只收有 IOSurface 的缓冲
+        kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
       ] as CFDictionary
 
     var pixelBuffer: CVPixelBuffer?

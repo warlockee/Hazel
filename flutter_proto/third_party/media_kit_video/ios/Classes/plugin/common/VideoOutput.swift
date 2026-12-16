@@ -215,12 +215,20 @@ public class VideoOutput: NSObject {
       mpv_set_property_string(self.handle, "hwdec", want ? "videotoolbox-copy" : "auto")
       // 同一个播放器同时只能有一个出图环境：先放掉旧的，再建新的
       VideoOutput.trace?("swap: hwdec set")
+      // 放掉出图环境时，内核会把正在放的画面轨整个关掉（声音照放）。记下是哪一条，新环境建好后重新选上
+      var vid = "auto"
+      if let c = mpv_get_property_string(self.handle, "vid") {
+        let v = String(cString: c)
+        mpv_free(c)
+        if v != "no" && !v.isEmpty { vid = v }
+      }
       self.proxy.set(nil)
       self.texture.shutdown()
       self.texture = nil
       VideoOutput.trace?("swap: old texture freed")
       self.makeTexture()
-      VideoOutput.trace?("swap: new texture made")
+      let r = mpv_set_property_string(self.handle, "vid", vid)
+      VideoOutput.trace?("swap: new texture made, vid=\(vid) -> \(r)")
     }
   }
 }
