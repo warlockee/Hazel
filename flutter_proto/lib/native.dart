@@ -127,7 +127,8 @@ class Native {
       // 引擎会自己调 requestGeometryUpdate 转过去
       return SystemChrome.setPreferredOrientations(switch (mode) {
         'landscape' => [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight],
-        'portrait' => [DeviceOrientation.portraitUp],
+        // 倒着拿也算竖屏：iPad 没有上下之分（iPhone 的清单里没有「倒竖屏」，系统不会转过去）
+        'portrait' => [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown],
         _ => DeviceOrientation.values,
       });
     }

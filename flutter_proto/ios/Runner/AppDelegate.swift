@@ -53,6 +53,10 @@ final class HGNative {
     switch UIDevice.current.orientation {
     case .landscapeLeft, .landscapeRight: o = "landscape"
     case .portrait: o = "portrait"
+    case .portraitUpsideDown:
+      // iPad 倒着拿也是竖屏；iPhone 不支持倒竖屏，不算
+      if UIDevice.current.userInterfaceIdiom != .pad { return }
+      o = "portrait"
     default: return  // 平放、倒过来：不算
     }
     if o == last { return }
