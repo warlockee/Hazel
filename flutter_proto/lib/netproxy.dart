@@ -96,6 +96,7 @@ class MediaProxy {
   /// 片头取多少：要盖住文件头 + 第一个关键帧 + 解码器出第一帧前要的那几帧
   static const headBytes = 1024 * 1024;
   static const skipAhead = 256 * 1024;
+  static const parkAfter = Duration(seconds: 2), parkChunk = 64 * 1024;
   static const _segCap = 4 * 1024 * 1024, _resCap = 40 * 1024 * 1024, _tailMax = 32 * 1024 * 1024, _keep = 4;
 
   HttpServer? _srv;
@@ -496,7 +497,33 @@ class MediaProxy {
     out.listen((_) {}, onDone: bye, onError: (_) => bye(), cancelOnError: true);
     out.done.then((_) => bye(), onError: (_) => bye());
     final left = leftC.future;
-    Future<void> push() => Future.any([out.flush().catchError((_) => bye()), left]);
+    // 安卓：播放器停下不读了（缓冲够了：暂停着的、预加载的下一部），过 2 秒就把这条连接掐掉，上游那一路也随之放掉；
+    // 它想接着读时会从断的地方重新连过来（内核自己会重连；已经取到手的那段还留着，直接给）。
+    // 原因：安卓 15 的内核（6.6）里，本机连接的接收方停读一阵再读，发送方要过很久才接着发——单独写程序在模拟器上量过，
+    // 停 5 秒等 1.5 秒，停 20 秒等 7 秒；这期间播放器内核的读取线程出不来，跳转排在后面干等，
+    // 表现为滑到预加载好的片子上第一次跳转要 2～7 秒（之后每次跳转都是新连接，就正常了）。
+    // 必须是「掐掉」（linger 0，对方立刻收到复位）：正常关闭的结束标记排在没发完的数据后面，一样被堵着（试过，更糟）。
+    // 每次只交给系统一小块：放得慢但一直在读的（缓冲满了以后按码率细水长流）每块都能在 2 秒内交完，不会被误掐
+    Future<void> push() => Future.any([
+          (Platform.isAndroid
+                  ? out.flush().timeout(parkAfter, onTimeout: () {
+                      try {
+                        out.setRawOption(RawSocketOption(1, 13, Uint8List.fromList(const [1, 0, 0, 0, 0, 0, 0, 0]))); // SOL_SOCKET, SO_LINGER = {开, 0 秒}
+                      } catch (_) {}
+                      bye();
+                    })
+                  : out.flush())
+              .catchError((_) => bye()),
+          left,
+        ]);
+    // 一块一块交出去；中途对方走了 / 被掐了就停
+    Future<void> give(List<int> c) async {
+      for (var o = 0; o < c.length && !gone; o += parkChunk) {
+        out.add(o == 0 && c.length <= parkChunk ? c : Uint8List.sublistView(c is Uint8List ? c : Uint8List.fromList(c), o, min(o + parkChunk, c.length)));
+        await push();
+      }
+    }
+
     var pos = start;
     // 片头快给完时先把「片头之后」的请求发出去，等片头给完响应也到了，中间不断流
     Future<HttpClientResponse>? next;
@@ -515,11 +542,11 @@ class MediaProxy {
             next = _open(url, 'bytes=$nextAt-')..ignore();
           }
           if (pos < s.end) {
-            for (final c in s.read(pos)) {
-              out.add(c);
+            final upTo = s.end;
+            for (final c in s.read(pos).toList()) {
+              await give(c);
             }
-            pos = s.end;
-            await push();
+            pos = upTo;
           } else {
             await Future.any([s.changed(), left]);
           }
@@ -545,9 +572,8 @@ class MediaProxy {
             } else if (seg.live) {
               seg.stop();
             }
-            out.add(c);
+            await give(c);
             pos += c.length;
-            await push();
           }
         } finally {
           seg.stop();
