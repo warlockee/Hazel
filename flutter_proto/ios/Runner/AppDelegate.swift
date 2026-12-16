@@ -78,7 +78,27 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
 
   private var pipActive: Bool { controller?.isPictureInPictureActive ?? false }
 
+  private var audioObserved = false
+  /// 诊断：系统对音频会话做了什么（被打断、换了输出、服务重启），连同当时的采样率记下来
+  private func observeAudio() {
+    if audioObserved { return }
+    audioObserved = true
+    let nc = NotificationCenter.default, ses = AVAudioSession.sharedInstance()
+    let state = { "cat=\(ses.category.rawValue) rate=\(ses.sampleRate) otherAudio=\(ses.isOtherAudioPlaying)" }
+    nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
+      self?.log("audio interruption type=\(n.userInfo?[AVAudioSessionInterruptionTypeKey] ?? "?") reason=\(n.userInfo?[AVAudioSessionInterruptionReasonKey] ?? "?") opts=\(n.userInfo?[AVAudioSessionInterruptionOptionKey] ?? "?") \(state())")
+    }
+    nc.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in
+      self?.log("audio routeChange reason=\(n.userInfo?[AVAudioSessionRouteChangeReasonKey] ?? "?") \(state())")
+    }
+    nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.log("audio mediaServicesWereReset \(state())")
+    }
+    log("audio now \(state())")
+  }
+
   func set(armed: Bool, playing: Bool) {
+    observeAudio()
     self.armed = armed
     self.playing = playing
     guard #available(iOS 15.0, *), AVPictureInPictureController.isPictureInPictureSupported() else {

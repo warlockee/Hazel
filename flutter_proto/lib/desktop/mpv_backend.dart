@@ -278,7 +278,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
           st.video = '${await np.getProperty('video-codec')} ${await np.getProperty('width')}x${await np.getProperty('height')}';
         } catch (_) {}
         st.changed();
-        IosDiag.add('first frame ${st.firstMs}ms ${st.decoder} ${st.video} direct=${resource.startsWith('http://127.0.0.1')}');
+        IosDiag.add('first frame ${st.firstMs}ms ${st.decoder} ${st.video} direct=${resource.startsWith('http://127.0.0.1')} arate=${await np.getProperty('audio-params/samplerate')} ach=${await np.getProperty('audio-params/channel-count')}');
       }).catchError((_) {}));
     }
     await player.open(

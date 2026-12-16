@@ -323,6 +323,17 @@ class Slot extends ChangeNotifier {
         try { out.add('$k=${await np.getProperty(k)}'); } catch (_) {}
       }
       IosDiag.add('STALL ${_stallN}s film=${film.id} ${out.join(' ')}');
+      // 内核说自己在放、缓冲也够，可声音和画面都不走：声音输出停了（画面是跟着声音走的）。把声音输出重开一次
+      if (_stallN == 2) {
+        try {
+          if (await np.getProperty('core-idle') == 'no' && await np.getProperty('paused-for-cache') == 'no') {
+            await np.command(['ao-reload']);
+            IosDiag.add('ao-reload');
+          }
+        } catch (e) {
+          IosDiag.add('ao-reload failed $e');
+        }
+      }
     });
   }
 
