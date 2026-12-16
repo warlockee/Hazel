@@ -317,6 +317,24 @@ class Slot extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  /// 菜单要不要露出来：有得选，或者是本机文件（可以加载外挂字幕）
+  bool get showTracks => hasTrackChoice || film.local;
+
+  /// 加载一个外挂字幕文件并选中它
+  Future<bool> addSubFile(String path) async {
+    final np = _mk?.platform;
+    if (np is! NativePlayer) return false;
+    try {
+      await np.command(['sub-add', path, 'select']);
+      _wantSid = await np.getProperty('sid');
+      preferEmb = true;
+      await _syncTracks();
+      return subTracks.any((t) => t.id == sid);
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> setAudioTrack(String id) {
     _wantAid = id;
     return _syncTracks();
@@ -1365,7 +1383,7 @@ class _OverlayState extends State<_Overlay> {
           ],
           if (subs?.caps != null)
             _railBtn(Icons.subtitles_rounded, L.subtitles, () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
-          if (s.hasTrackChoice) _railBtn(Icons.multitrack_audio_rounded, L.tracks, () => showTrackMenu(context, s)),
+          if (s.showTracks) _railBtn(Icons.multitrack_audio_rounded, L.tracks, () => showTrackMenu(context, s)),
           _railBtn(Icons.repeat_rounded, _abLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
           _railBtn(Icons.screen_rotation_rounded, L.landscape, () => feed._enterFull()),
         ]),
@@ -1495,7 +1513,7 @@ class _OverlayState extends State<_Overlay> {
                 icon: Icon(Icons.repeat_rounded, size: 18, color: s.loopA != null ? Brand.kernel : Colors.white),
                 label: Text(_abLabel, style: TextStyle(color: s.loopA != null ? Brand.kernel : Colors.white, fontSize: 13)),
               ),
-              if (s.hasTrackChoice)
+              if (s.showTracks)
                 IconButton(
                   onPressed: () => showTrackMenu(context, s),
                   icon: const Icon(Icons.multitrack_audio_rounded, color: Colors.white),

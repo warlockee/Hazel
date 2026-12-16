@@ -86,6 +86,9 @@ class Native {
   /// 安卓：系统文件选择器里挑一个视频，返回 content:// 地址；取消了是 null
   static Future<String?> pickVideo() => _ch.invokeMethod<String>('pickVideo');
 
+  /// 安卓：系统文件选择器里挑一个字幕文件，抄到缓存目录（文字类的转成 UTF-8），返回路径；取消了是 null
+  static Future<String?> pickSubtitle() => _ch.invokeMethod<String>('pickSubtitle');
+
   static Future<void> install(String path) => _ch.invokeMethod('install', {'path': path});
   static Future<void> openInstallSettings() => _ch.invokeMethod('openInstallSettings');
 

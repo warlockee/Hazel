@@ -345,8 +345,10 @@
   "remoteId": "Server identity {fp}… · port {port}",
   "tracks": "Tracks",
   "audioTracks": "Audio",
-  "embeddedSubs": "Embedded subtitles",
+  "embeddedSubs": "Subtitle tracks",
   "trackOff": "Off",
   "trackDefault": "default",
-  "trackImageSub": "image"
+  "trackImageSub": "image",
+  "loadSubFile": "Load subtitle file…",
+  "subLoadFailed": "Couldn't load that subtitle"
 }

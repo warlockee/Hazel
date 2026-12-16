@@ -1,4 +1,7 @@
 // 文件里自带的音轨和字幕：选哪一条。和「字幕」菜单（服务端生成的字幕）是两回事。
+import 'dart:io';
+
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart' as fs;
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart' show SubtitleTrack;
 
@@ -6,6 +9,7 @@ import 'brand.dart';
 import 'desktop/theme.dart';
 import 'feed.dart' show Slot;
 import 'lang.dart';
+import 'native.dart';
 import 'subtitles.dart' show Cue, SubtitleText;
 import 'store.dart' show SubMode;
 import 'ui.dart';
@@ -72,8 +76,8 @@ class _TrackMenu extends StatelessWidget {
                     () => slot.setAudioTrack(t.id),
                   ),
               ],
+              _head(L.embeddedSubs),
               if (slot.subTracks.isNotEmpty) ...[
-                _head(L.embeddedSubs),
                 _row(L.trackOff, slot.sid == 'no' || slot.sid.isEmpty, () => slot.setSubTrack('no')),
                 for (final (i, SubtitleTrack t) in slot.subTracks.indexed)
                   _row(
@@ -82,6 +86,15 @@ class _TrackMenu extends StatelessWidget {
                     () => slot.setSubTrack(t.id),
                   ),
               ],
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.note_add_outlined, color: Colors.white70, size: 20),
+                title: Text(L.loadSubFile, style: const TextStyle(color: Colors.white)),
+                onTap: () async {
+                  final ok = await _pickSub(slot);
+                  if (ok == false) toast(L.subLoadFailed);
+                },
+              ),
             ]),
           ),
         ),
@@ -98,4 +111,27 @@ class EmbeddedSubLine extends StatelessWidget {
         valueListenable: slot.embSub,
         builder: (_, t, _) => t.isEmpty ? const SizedBox.shrink() : SubtitleText(cue: Cue(0, 0, t, null), mode: SubMode.orig, translated: false, big: big),
       );
+}
+
+const _subExts = ['srt', 'ass', 'ssa', 'vtt', 'sub', 'idx', 'sup', 'smi', 'lrc'];
+
+/// 选一个字幕文件加载进来。true 成功、false 失败、null 用户取消了
+Future<bool?> _pickSub(Slot slot) async {
+  try {
+    String? path;
+    if (Platform.isAndroid) {
+      path = await Native.pickSubtitle();
+    } else {
+      final f = await fs.FileSelectorPlatform.instance.openFile(acceptedTypeGroups: [
+        // iPhone 的选择器按系统类型筛，字幕没有通用类型：不筛
+        if (!Platform.isIOS) fs.XTypeGroup(label: L.subtitles, extensions: _subExts),
+        fs.XTypeGroup(label: L.allFiles),
+      ]);
+      path = f?.path;
+    }
+    if (path == null) return null;
+    return await slot.addSubFile(path);
+  } catch (_) {
+    return false;
+  }
 }

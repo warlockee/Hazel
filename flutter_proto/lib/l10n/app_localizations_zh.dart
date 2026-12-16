@@ -1064,7 +1064,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioTracks => '音轨';
 
   @override
-  String get embeddedSubs => '内嵌字幕';
+  String get embeddedSubs => '字幕轨';
 
   @override
   String get trackOff => '关闭';
@@ -1074,4 +1074,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get trackImageSub => '图片字幕';
+
+  @override
+  String get loadSubFile => '加载字幕文件…';
+
+  @override
+  String get subLoadFailed => '字幕加载失败';
 }

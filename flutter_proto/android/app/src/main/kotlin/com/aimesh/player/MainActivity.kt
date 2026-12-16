@@ -35,6 +35,7 @@ import java.io.File
  * - 直接播本机文件：content:// 地址的文件名、系统文件选择器（lib/openfile.dart）
  */
 private const val PICK_VIDEO = 4101
+private const val PICK_SUB = 4102
 private const val ASK_VIDEO = 4102
 
 class MainActivity : FlutterActivity() {
@@ -225,6 +226,15 @@ class MainActivity : FlutterActivity() {
                             putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "application/x-matroska", "application/octet-stream"))
                         }, PICK_VIDEO)
                     }
+                    "pickSubtitle" -> {
+                        pickResult?.success(null)
+                        pickResult = result
+                        // 字幕文件没有统一的类型（多半报成 octet-stream / text），不限类型
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        }, PICK_SUB)
+                    }
                     "vibrate" -> {
                         @Suppress("DEPRECATION")
                         val v = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator?
@@ -243,12 +253,78 @@ class MainActivity : FlutterActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == PICK_SUB) {
+            val r = pickResult
+            pickResult = null
+            val u = if (resultCode == RESULT_OK) data?.data else null
+            if (u == null) { r?.success(null); return }
+            Thread {
+                val path = try { copySubtitle(u) } catch (_: Exception) { null }
+                runOnUiThread { if (path != null) r?.success(path) else r?.error("native", "subtitle", null) }
+            }.start()
+            return
+        }
         if (requestCode != PICK_VIDEO) return super.onActivityResult(requestCode, resultCode, data)
         val uri = if (resultCode == RESULT_OK) data?.data else null
         // 留住读权限：下次从「看到哪了」接着放时还能打开
         if (uri != null) try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
         pickResult?.success(uri?.toString())
         pickResult = null
+    }
+
+    /** 把选中的字幕文件抄到缓存目录（播放内核读不了 content:// 地址），返回路径。
+     *  文字类字幕顺手转成 UTF-8：安卓上的内核不带编码识别，GBK / Big5 / Shift-JIS 的字幕直接给它会是乱码 */
+    private fun copySubtitle(uri: Uri): String? {
+        var name = "subtitle.srt"
+        try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0)?.let { name = it }
+            }
+        } catch (_: Exception) { }
+        name = name.replace(Regex("[/\\\\:*?\"<>|\\u0000-\\u001f]"), "_").takeLast(120)
+        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+        if (bytes.isEmpty() || bytes.size > 64 * 1024 * 1024) return null
+        val dir = File(cacheDir, "subs").apply { mkdirs() }
+        dir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 7L * 86400_000) it.delete() }
+        val out = File(dir, name)
+        val ext = name.substringAfterLast('.', "").lowercase()
+        val text = ext in setOf("srt", "ass", "ssa", "vtt", "smi", "sami", "lrc", "txt", "sbv")
+        if (!text) { out.writeBytes(bytes); return out.path }
+        val utf8 = try {
+            Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)); true
+        } catch (_: Exception) { false }
+        val bom16 = bytes.size >= 2 && ((bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) || (bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()))
+        if (utf8 && !bom16) { out.writeBytes(bytes); return out.path }
+        val str = if (bom16) String(bytes, Charsets.UTF_16) else guessDecode(bytes)
+        out.writeText(str, Charsets.UTF_8)
+        return out.path
+    }
+
+    /** 不是 UTF-8 的文字：挨个编码试，能完整解出来、而且解出来的字最像人话的那个算数 */
+    private fun guessDecode(bytes: ByteArray): String {
+        val common = "的一是了不在有人我他这個们們來来說说時时に の は を た が で て と し ない です ます 이 다 는 에 을 가 고 하".filter { it != ' ' }.toSet()
+        var best: String? = null
+        var bestScore = 0.0
+        for (name in listOf("GB18030", "Big5", "Shift_JIS", "EUC-KR")) {
+            val t = try {
+                java.nio.charset.Charset.forName(name).newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+            } catch (_: Exception) { continue }
+            var wide = 0; var ok = 0; var hit = 0
+            for (ch in t) {
+                if (ch.code < 0x80) continue
+                wide++
+                val c = ch.code
+                if (c in 0x4E00..0x9FFF || c in 0x3000..0x30FF || c in 0xAC00..0xD7A3 || c in 0xFF00..0xFFEF) ok++
+                if (ch in common) hit++
+            }
+            if (wide == 0) return t
+            val score = ok.toDouble() / wide + 3.0 * hit / wide
+            if (score > bestScore) { bestScore = score; best = t }
+        }
+        return if (best != null && bestScore >= 0.6) best else String(bytes, java.nio.charset.Charset.forName("windows-1252"))
     }
 
     private val videoPermission get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE

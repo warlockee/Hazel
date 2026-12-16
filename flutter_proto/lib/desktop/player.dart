@@ -636,7 +636,7 @@ class _Controls extends StatelessWidget {
                     style: const TextStyle(color: Colors.white, fontSize: 13, fontFeatures: [FontFeature.tabularFigures()])),
               ),
             const Spacer(),
-            if (slot.hasTrackChoice) _btn(Icons.multitrack_audio_rounded, L.tracks, () => showTrackMenu(context, slot)),
+            if (slot.showTracks) _btn(Icons.multitrack_audio_rounded, L.tracks, () => showTrackMenu(context, slot)),
             if (subs?.caps != null)
               _btn(Icons.subtitles_rounded, L.subtitlesTip, () => showSubtitleMenu(context, subs!),
                   color: Store.i.subMode != SubMode.off && subs?.ready == true ? Brand.kernel : null),

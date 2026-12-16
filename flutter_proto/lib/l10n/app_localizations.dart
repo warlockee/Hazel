@@ -1982,7 +1982,7 @@ abstract class AppLocalizations {
   /// No description provided for @embeddedSubs.
   ///
   /// In zh, this message translates to:
-  /// **'内嵌字幕'**
+  /// **'字幕轨'**
   String get embeddedSubs;
 
   /// No description provided for @trackOff.
@@ -2002,6 +2002,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'图片字幕'**
   String get trackImageSub;
+
+  /// No description provided for @loadSubFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载字幕文件…'**
+  String get loadSubFile;
+
+  /// No description provided for @subLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'字幕加载失败'**
+  String get subLoadFailed;
 }
 
 class _AppLocalizationsDelegate

@@ -1104,7 +1104,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioTracks => 'Audio';
 
   @override
-  String get embeddedSubs => 'Embedded subtitles';
+  String get embeddedSubs => 'Subtitle tracks';
 
   @override
   String get trackOff => 'Off';
@@ -1114,4 +1114,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trackImageSub => 'image';
+
+  @override
+  String get loadSubFile => 'Load subtitle file…';
+
+  @override
+  String get subLoadFailed => 'Couldn\'t load that subtitle';
 }

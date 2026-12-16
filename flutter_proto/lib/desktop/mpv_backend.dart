@@ -185,6 +185,8 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
         }
       }
       await np.setProperty('audio-fallback-to-null', 'yes');
+      // 本机文件：旁边名字对得上的字幕文件自动带上（片名.srt、片名.zh.ass…）。网络地址不受影响
+      await np.setProperty('sub-auto', 'fuzzy');
       await np.setProperty('cache', 'yes');
       await np.setProperty('demuxer-max-bytes', '150MiB');
       await np.setProperty('demuxer-max-back-bytes', '50MiB');
