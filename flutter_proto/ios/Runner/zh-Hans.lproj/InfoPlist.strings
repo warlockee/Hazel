@@ -1,3 +1,4 @@
 /* 桌面上的应用名：中文系统 */
 "CFBundleDisplayName" = "榛子";
 "NSLocalNetworkUsageDescription" = "用来连接局域网里的 Hazel 服务器。";
+"CFBundleDisplayName~ipad" = "榛子 HD";

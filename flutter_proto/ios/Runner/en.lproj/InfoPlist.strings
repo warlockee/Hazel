@@ -1,3 +1,4 @@
 /* 桌面上的应用名：英文及其他语言 */
 "CFBundleDisplayName" = "Hazel";
 "NSLocalNetworkUsageDescription" = "Hazel connects to your media server on the local network.";
+"CFBundleDisplayName~ipad" = "Hazel HD";
