@@ -22,6 +22,7 @@ import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
 import 'iosdiag.dart';
 import 'store.dart';
+import 'tunnel.dart';
 import 'subtitles.dart';
 import 'tracks.dart';
 import 'ui.dart';
@@ -93,6 +94,15 @@ class Slot extends ChangeNotifier {
     u != null ? Store.i.saveLocal(u, film.title, t, dur) : Store.i.addHistory(film.id, ep, t, dur);
   }
 
+  String _tunnelBrief() {
+    try {
+      final st = Tunnel.status(Store.i.server);
+      return st == null ? 'off' : (st.entries.where((e) => e.value is! List && e.value is! Map).map((e) => '${e.key}:${e.value}').join(','));
+    } catch (e) {
+      return 'err $e';
+    }
+  }
+
   Future<void> _start() async {
     var usedDirect = false;
     var usedProxy = false;
@@ -109,6 +119,8 @@ class Slot extends ChangeNotifier {
       // 经本机代理播（连接常热、片头可能已经取回来了）；代理出了问题就直连
       final url = _noProxy ? info.url : MediaProxy.i.wrap(info.url);
       usedProxy = url != info.url;
+      IosDiag.add('open film=${film.id} kind=${local != null ? 'local' : direct != null ? 'listed' : 'asked'} proxy=$usedProxy api=${sw.elapsedMilliseconds}ms active=$_active '
+          'tunnel=${local != null ? '-' : _tunnelBrief()}');
       if (playStatsOn) stat = playStatFor(url)..apiMs = sw.elapsedMilliseconds;
       durHint = info.duration;
       final c = VideoPlayerController.networkUrl(
@@ -118,6 +130,7 @@ class Slot extends ChangeNotifier {
       );
       ctl = c;
       await c.initialize();
+      IosDiag.add('opened film=${film.id} ${sw.elapsedMilliseconds}ms disposed=$_disposed');
       if (_disposed) {
         c.dispose();
         return;
@@ -139,6 +152,7 @@ class Slot extends ChangeNotifier {
       if (_active && !startPaused) c.play();
       notifyListeners();
     } catch (e) {
+      IosDiag.add('open failed film=${film.id} proxy=$usedProxy direct=$usedDirect disposed=$_disposed tunnelErr=${Tunnel.lastError()} e=$e');
       if (_disposed) return;
       if (usedProxy) {
         _noProxy = true;

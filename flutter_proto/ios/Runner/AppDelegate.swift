@@ -113,7 +113,7 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
     }
     controller?.canStartPictureInPictureAutomaticallyFromInline = armed && playing
     controller?.invalidatePlaybackState()
-    let line = "armed=\(armed) playing=\(playing) possible=\(controller?.isPictureInPicturePossible ?? false)"
+    let line = "armed=\(armed) playing=\(playing) possible=\(controller?.isPictureInPicturePossible ?? false) cat=\(AVAudioSession.sharedInstance().category.rawValue) layer=\(layer.status.rawValue)"
     if line != lastLog { lastLog = line; log(line) }
   }
 
@@ -146,7 +146,7 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
       // 进后台之前就换好：等系统通知“小窗要开始了”再换可能来不及
       nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
         guard let s = self, s.armed, s.playing else { return }
-        s.log("resignActive -> software")
+        s.log("resignActive -> software possible=\(s.controller?.isPictureInPicturePossible ?? false) auto=\(s.controller?.canStartPictureInPictureAutomaticallyFromInline ?? false) cat=\(AVAudioSession.sharedInstance().category.rawValue) layer=\(s.layer.status.rawValue) hostInWindow=\(s.host?.window != nil)")
         VideoOutputManager.shared?.setSoftware(true)
       }
       nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
