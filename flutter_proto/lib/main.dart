@@ -91,6 +91,11 @@ class _AppState extends State<App> with WidgetsBindingObserver {
       supportedLocales: AppLocalizations.supportedLocales,
       theme: isDesktop ? buildDeskTheme(Store.i.dark) : buildTheme(Store.i.dark),
       home: const Gate(),
+      // 安卓画中画：小窗里只留画面，盖住其余界面
+      builder: (_, child) => ValueListenableBuilder<bool>(
+        valueListenable: Native.pipOn,
+        builder: (_, on, _) => Stack(children: [?child, if (on) const Positioned.fill(child: PipVideo())]),
+      ),
     ),
   );
 }

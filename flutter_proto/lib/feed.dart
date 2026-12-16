@@ -28,6 +28,22 @@ import 'lang.dart';
 /// 全屏中：外壳据此隐藏底部标签栏
 final fullscreenOn = ValueNotifier<bool>(false);
 
+/// 画中画小窗里放的那一部（安卓）
+final pipSlot = ValueNotifier<Slot?>(null);
+
+/// 小窗里只有画面：盖在整个界面上面
+class PipVideo extends StatelessWidget {
+  const PipVideo({super.key});
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Slot?>(
+        valueListenable: pipSlot,
+        builder: (_, s, _) => ColoredBox(
+          color: Colors.black,
+          child: s == null ? const SizedBox.expand() : _Video(slot: s, zoom: 1, pan: Offset.zero, fit: BoxFit.contain),
+        ),
+      );
+}
+
 /// 返回键已经被播放页用掉了（退出全屏 / 锁定中）：同一次按键外壳就别再处理。
 /// 同一页面上的几个 PopScope 都会收到同一次返回，顺序不定，所以用时间戳判断。
 DateTime backConsumedAt = DateTime(0);
@@ -50,6 +66,7 @@ class Slot extends ChangeNotifier {
   String? error;
   double durHint = 0;
   bool _active = false, _disposed = false;
+  bool _wasPlaying = false;
   int _retries = 0;
   Timer? _retryTimer;
   DateTime _lastSave = DateTime(0);
@@ -182,6 +199,10 @@ class Slot extends ChangeNotifier {
       notifyListeners();
       _scheduleRetry();
       return;
+    }
+    if (v.isPlaying != _wasPlaying) {
+      _wasPlaying = v.isPlaying;
+      notifyListeners(); // 画中画的按钮和「离开时要不要缩成小窗」跟着它变
     }
     final now = DateTime.now();
     // A-B 循环：过了 B 点（或者已经播完）就回 A 点；刚跳过的 1 秒内不重复跳。
@@ -485,6 +506,9 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   Offset pan = Offset.zero;
   bool _pinching = false;
   StreamSubscription<String>? _physSub;
+  StreamSubscription<void>? _pipSub;
+  String _pipKey = '';
+  Timer? _hideTimer;
   Timer? _smokeTimer;
 
   Film? get current => index < widget.films.length ? widget.films[index] : null;
@@ -498,6 +522,12 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     widget.controller?._jumpIndex = _jumpToIndex;
     Store.i.addListener(_onStore);
     _physSub = Native.physical.listen(_onPhysical);
+    _pipSub = Native.pipToggle.listen((_) {
+      final s = slot;
+      if (!_live || s == null) return;
+      s.ctl?.value.isPlaying == true ? s.pause() : s.play();
+    });
+    Native.pipOn.addListener(_onPip);
     // 冒烟测试（iOS 模拟器靠环境变量开；安卓设不了环境变量，等于不开）
     if (smoke) {
       _smokeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -560,10 +590,47 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    final vis = s == AppLifecycleState.resumed;
+    _resumed = s == AppLifecycleState.resumed;
+    _hideTimer?.cancel();
+    // 正在放片时离开应用，系统会把它缩成小窗（画中画）：「不在前台」的通知比「进了小窗」的早到，
+    // 等一下再决定要不要停，免得小窗一出来先卡一下
+    if (!_resumed && _appVisible && _pipKey.startsWith('true/true') && s == AppLifecycleState.inactive) {
+      _hideTimer = Timer(const Duration(milliseconds: 900), _applyVisible);
+      return;
+    }
+    _applyVisible();
+  }
+
+  bool _resumed = true;
+  void _applyVisible() {
+    final vis = _resumed || Native.pipOn.value;
     if (vis == _appVisible) return;
     _appVisible = vis;
     _sync();
+  }
+
+  void _onPip() {
+    _hideTimer?.cancel();
+    _applyVisible();
+    _updatePip();
+  }
+
+  /// 告诉系统：现在离开应用要不要缩成小窗、小窗什么比例、按钮显示播放还是暂停
+  void _updatePip() {
+    if (!Native.android) return;
+    final s = slot, c = s?.ctl;
+    final armed = _live && s != null && c != null && s.ready && s.error == null;
+    final playing = armed && c.value.isPlaying;
+    final sz = armed ? c.value.size : Size.zero;
+    final key = '$armed/$playing/${sz.width.round()}x${sz.height.round()}';
+    if (armed) {
+      pipSlot.value = s;
+    } else if (slots.containsValue(pipSlot.value)) {
+      pipSlot.value = null;
+    }
+    if (key == _pipKey) return;
+    _pipKey = key;
+    Native.setPip(armed: armed, playing: playing, w: sz.width > 0 ? sz.width.round() : 16, h: sz.height > 0 ? sz.height.round() : 9);
   }
 
   void _onStore() {
@@ -624,11 +691,13 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
         slots[next.id] = Slot(widget.api, next)..addListener(_onSlot);
       });
     }
+    _updatePip();
     setState(() {});
   }
 
   bool _endHandled = false;
   void _onSlot() {
+    _updatePip();
     final s = slot;
     if (s == null) return;
     if (s.ended && !_endHandled) {
@@ -713,6 +782,11 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     Store.i.removeListener(_onStore);
     _physSub?.cancel();
+    _pipSub?.cancel();
+    _hideTimer?.cancel();
+    Native.pipOn.removeListener(_onPip);
+    if (slots.containsValue(pipSlot.value)) pipSlot.value = null;
+    if (_pipKey.startsWith('true')) Native.setPip(armed: false, playing: false);
     _smokeTimer?.cancel();
     _nextTimer?.cancel();
     if (fullscreen) {

@@ -35,7 +35,8 @@ import java.io.File
  * - 直接播本机文件：content:// 地址的文件名、系统文件选择器（lib/openfile.dart）
  */
 private const val PICK_VIDEO = 4101
-private const val PICK_SUB = 4102
+private const val PICK_SUB = 4103
+private const val PIP_TOGGLE = "com.aimesh.player.PIP_TOGGLE"
 private const val ASK_VIDEO = 4102
 
 class MainActivity : FlutterActivity() {
@@ -84,6 +85,45 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /* ── 画中画：正在放片时离开应用（回桌面 / 切到别的应用），画面缩成小窗接着放 ── */
+    private var pipArmed = false
+    private var pipPlaying = false
+    private var pipW = 16
+    private var pipH = 9
+    private val pipReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: Intent?) { channel?.invokeMethod("pipToggle", null) }
+    }
+
+    private fun pipParams(): android.app.PictureInPictureParams {
+        // 系统只接受 1:2.39 到 2.39:1 之间的比例
+        var w = pipW.coerceAtLeast(1); var h = pipH.coerceAtLeast(1)
+        if (w * 100 > h * 239) { w = 239; h = 100 } else if (h * 100 > w * 239) { w = 100; h = 239 }
+        val pi = android.app.PendingIntent.getBroadcast(this, 0, Intent(PIP_TOGGLE).setPackage(packageName), android.app.PendingIntent.FLAG_IMMUTABLE)
+        val label = if (pipPlaying) "Pause" else "Play"
+        val icon = android.graphics.drawable.Icon.createWithResource(this, if (pipPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+        val b = android.app.PictureInPictureParams.Builder()
+            .setAspectRatio(android.util.Rational(w, h))
+            .setActions(listOf(android.app.RemoteAction(icon, label, label, pi)))
+        if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(pipArmed && pipPlaying).setSeamlessResizeEnabled(true)
+        return b.build()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // 安卓 12 起由系统自己进（上面的 setAutoEnterEnabled）；更老的要在这里手动进
+        if (Build.VERSION.SDK_INT in 26..30 && pipArmed && pipPlaying) {
+            try {
+                channel?.invokeMethod("pip", true)
+                enterPictureInPictureMode(pipParams())
+            } catch (_: Exception) { channel?.invokeMethod("pip", false) }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        channel?.invokeMethod("pip", isInPictureInPictureMode)
+    }
+
     override fun onResume() {
         super.onResume()
         if (orientationListener.canDetectOrientation()) orientationListener.enable()
@@ -119,6 +159,7 @@ class MainActivity : FlutterActivity() {
         }
         super.onCreate(savedInstanceState)
         takeShared(intent)
+        androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver, android.content.IntentFilter(PIP_TOGGLE), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
@@ -225,6 +266,14 @@ class MainActivity : FlutterActivity() {
                             type = "*/*"
                             putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "application/x-matroska", "application/octet-stream"))
                         }, PICK_VIDEO)
+                    }
+                    "setPip" -> {
+                        pipArmed = call.argument<Boolean>("armed") == true
+                        pipPlaying = call.argument<Boolean>("playing") == true
+                        pipW = call.argument<Number>("w")?.toInt() ?: 16
+                        pipH = call.argument<Number>("h")?.toInt() ?: 9
+                        if (Build.VERSION.SDK_INT >= 26) try { setPictureInPictureParams(pipParams()) } catch (_: Exception) { }
+                        result.success(true)
                     }
                     "pickSubtitle" -> {
                         pickResult?.success(null)

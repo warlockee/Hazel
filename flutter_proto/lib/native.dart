@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -19,6 +20,22 @@ class Native {
     return _physical.stream;
   }
 
+  /// 安卓：现在是不是画中画小窗
+  static final pipOn = ValueNotifier<bool>(false);
+  static final _pipToggle = StreamController<void>.broadcast();
+  /// 小窗上的「播放 / 暂停」被点了
+  static Stream<void> get pipToggle {
+    _listen();
+    return _pipToggle.stream;
+  }
+
+  /// 安卓：告诉系统现在离开应用时要不要缩成小窗（armed：当前屏上有片可放；playing：正在放）和画面比例
+  static Future<void> setPip({required bool armed, required bool playing, int w = 16, int h = 9}) async {
+    if (!android) return;
+    _listen();
+    await _quiet('setPip', {'armed': armed, 'playing': playing, 'w': w, 'h': h});
+  }
+
   static bool _listening = false;
   static void _listen() {
     if (_listening) return;
@@ -26,6 +43,8 @@ class Native {
     _ch.setMethodCallHandler((call) async {
       if (call.method == 'physical') _physical.add('${call.arguments}');
       if (call.method == 'openFile') onOpenFile?.call('${call.arguments}');
+      if (call.method == 'pip') pipOn.value = call.arguments == true;
+      if (call.method == 'pipToggle') _pipToggle.add(null);
     });
   }
 
