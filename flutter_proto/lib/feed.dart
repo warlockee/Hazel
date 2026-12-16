@@ -253,6 +253,7 @@ class Slot extends ChangeNotifier {
   void setActive(bool on) {
     if (_active == on) return;
     _active = on;
+    _stallWatch(on);
     final c = ctl;
     if (c == null || !ready) return;
     if (on) {
@@ -296,6 +297,34 @@ class Slot extends ChangeNotifier {
   bool get hasTrackChoice => audioTracks.length > 1 || subTracks.isNotEmpty;
   static const _bitmapSubs = {'hdmv_pgs_subtitle', 'dvd_subtitle', 'dvb_subtitle', 'xsub', 'dvb_teletext'};
   static bool isBitmapSub(SubtitleTrack t) => _bitmapSubs.contains(t.codec);
+
+  // iPhone / iPad 诊断：在放却不往前走（卡住）超过 2 秒，把播放器当时的状态记下来
+  Timer? _stallTimer;
+  double _stallPos = -1;
+  int _stallN = 0;
+  void _stallWatch(bool on) {
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    if (!on || !Platform.isIOS) return;
+    _stallN = 0;
+    _stallTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+      final c = ctl;
+      if (c == null || !ready || !c.value.isPlaying) { _stallN = 0; return; }
+      final pos = c.value.position.inMilliseconds / 1000;
+      if ((pos - _stallPos).abs() > 0.05) { _stallPos = pos; if (_stallN >= 2) IosDiag.add('stall over at ${pos.toStringAsFixed(1)} after ${_stallN}s'); _stallN = 0; return; }
+      _stallN++;
+      if (_stallN != 2 && _stallN != 6) return;
+      final np = _mk?.platform;
+      if (np is! NativePlayer) return;
+      final out = <String>[];
+      for (final k in const ['time-pos', 'audio-pts', 'core-idle', 'paused-for-cache', 'seeking', 'pause', 'eof-reached', 'demuxer-cache-duration', 'demuxer-cache-idle',
+        'cache-buffering-state', 'hwdec-current', 'video-codec', 'audio-codec', 'current-ao', 'audio-params/samplerate', 'audio-params/channel-count', 'avsync',
+        'frame-drop-count', 'decoder-frame-drop-count', 'vo-delayed-frame-count', 'estimated-vf-fps', 'container-fps', 'file-format', 'video-params/pixelformat', 'video-bitrate']) {
+        try { out.add('$k=${await np.getProperty(k)}'); } catch (_) {}
+      }
+      IosDiag.add('STALL ${_stallN}s film=${film.id} ${out.join(' ')}');
+    });
+  }
 
   Player? get _mk {
     final c = ctl;
@@ -424,6 +453,7 @@ class Slot extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _stallTimer?.cancel();
     _retryTimer?.cancel();
     for (final x in _trackSubs) {
       x.cancel();
