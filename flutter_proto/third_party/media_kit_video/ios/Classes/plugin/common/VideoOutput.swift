@@ -182,8 +182,13 @@ public class VideoOutput: NSObject {
     if tr { traceFrames -= 1; VideoOutput.trace?("frame: render \(Int(size.width))x\(Int(size.height)) sw=\(software)") }
     texture.render(size)
     if tr { VideoOutput.trace?("frame: rendered") }
-    if let sink = VideoOutput.frameSink, let pb = texture.copyPixelBuffer() {
-      sink(pb.takeRetainedValue())
+    // 只有正在放的那个播放器往小窗送画面：预先备着的下一部（停在第一帧）重画时不能把自己的画面送过去
+    if let sink = VideoOutput.frameSink {
+      var paused: Int32 = 0
+      mpv_get_property(handle, "pause", MPV_FORMAT_FLAG, &paused)
+      if paused == 0, let pb = texture.copyPixelBuffer() {
+        sink(pb.takeRetainedValue())
+      }
     }
     if tr { VideoOutput.trace?("frame: sunk, main.sync") }
     DispatchQueue.main.sync { [weak self] in
