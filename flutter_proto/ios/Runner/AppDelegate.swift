@@ -82,7 +82,7 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
     self.armed = armed
     self.playing = playing
     guard #available(iOS 15.0, *), AVPictureInPictureController.isPictureInPictureSupported() else {
-      if !loggedUnsupported { loggedUnsupported = true; NSLog("HGPip: picture in picture not supported here") }
+      if !loggedUnsupported { loggedUnsupported = true; log("not supported here") }
       return
     }
     if armed {
@@ -94,26 +94,28 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
     controller?.canStartPictureInPictureAutomaticallyFromInline = armed && playing
     controller?.invalidatePlaybackState()
     let line = "armed=\(armed) playing=\(playing) possible=\(controller?.isPictureInPicturePossible ?? false)"
-    if line != lastLog { lastLog = line; NSLog("HGPip: \(line)") }
+    if line != lastLog { lastLog = line; log(line) }
   }
 
   @available(iOS 15.0, *)
   private func ensure() {
     if controller != nil { return }
-    // 后台还要出声：播放类的音频会话（Info.plist 里也声明了 audio 后台模式）
-    try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-    try? AVAudioSession.sharedInstance().setActive(true)
+    // 音频会话不在这里动：播放内核自己已经设成了播放类。正在出声的时候再改一次会让它的声音输出停住，
+    // 画面跟着声音走，也就卡在开头（真机上“一播就停”）
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-    guard let root = scenes.flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?.rootViewController?.view
-      ?? scenes.first?.windows.first?.rootViewController?.view else { return }
-    // 系统要求那个层确实在界面里：垫在 Flutter 画面的下面（被它盖住，看不见）
-    let v = UIView(frame: CGRect(x: 0, y: 0, width: root.bounds.width, height: root.bounds.width * 9 / 16))
+    guard let window = scenes.flatMap({ $0.windows }).first(where: { $0.isKeyWindow }) ?? scenes.first?.windows.first else {
+      log("no window")
+      return
+    }
+    // 系统要求那个层确实在界面里。放在窗口的最底下、Flutter 画面的后面（被它完全盖住）：
+    // 不能加成 Flutter 画面的子视图——子视图是画在它上面的，会多出一份视频叠在界面上
+    let v = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 180))
     v.isUserInteractionEnabled = false
     v.backgroundColor = .black
     layer.frame = v.bounds
     layer.videoGravity = .resizeAspect
     v.layer.addSublayer(layer)
-    root.insertSubview(v, at: 0)
+    window.insertSubview(v, at: 0)
     host = v
     let c = AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: layer, playbackDelegate: self))
     c.delegate = self
@@ -124,13 +126,20 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
       // 进后台之前就换好：等系统通知“小窗要开始了”再换可能来不及
       nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
         guard let s = self, s.armed, s.playing else { return }
+        s.log("resignActive -> software")
         VideoOutputManager.shared?.setSoftware(true)
       }
       nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
         guard let s = self, !s.pipActive else { return }
+        s.log("becomeActive -> hardware")
         VideoOutputManager.shared?.setSoftware(false)
       }
     }
+  }
+
+  private func log(_ m: String) {
+    NSLog("HGPip: \(m)")
+    DispatchQueue.main.async { self.onEvent?("log", "pip \(m)") }
   }
 
   private func push(_ pb: CVPixelBuffer) {
@@ -155,17 +164,23 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
   // ── 小窗的生命周期 ──
   func pictureInPictureControllerWillStartPictureInPicture(_ c: AVPictureInPictureController) {
     VideoOutputManager.shared?.setSoftware(true)
+    log("willStart")
     onEvent?("pip", true)
+  }
+
+  func pictureInPictureControllerDidStartPictureInPicture(_ c: AVPictureInPictureController) {
+    log("didStart")
   }
 
   func pictureInPictureControllerDidStopPictureInPicture(_ c: AVPictureInPictureController) {
     if UIApplication.shared.applicationState == .active { VideoOutputManager.shared?.setSoftware(false) }
+    log("didStop appState=\(UIApplication.shared.applicationState.rawValue) layer=\(layer.status.rawValue) err=\(String(describing: layer.error))")
     onEvent?("pip", false)
     if !armed { VideoOutput.frameSink = nil }
   }
 
   func pictureInPictureController(_ c: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {
-    NSLog("HGPip: failed to start: \(error)")
+    log("failedToStart \(error)")
     onEvent?("pip", false)
   }
 
@@ -175,7 +190,9 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
 
   // ── 小窗上的播放 / 暂停 ──
   func pictureInPictureController(_ c: AVPictureInPictureController, setPlaying playing: Bool) {
-    if playing != self.playing { onEvent?("pipToggle", nil) }
+    log("setPlaying \(playing) (was \(self.playing))")
+    // 只在小窗开着的时候听它的：别的时候系统也可能来叫一声，照做的话片子会自己停
+    if pipActive, playing != self.playing { onEvent?("pipToggle", nil) }
   }
 
   func pictureInPictureControllerTimeRangeForPlayback(_ c: AVPictureInPictureController) -> CMTimeRange {

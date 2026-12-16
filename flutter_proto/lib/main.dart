@@ -17,6 +17,7 @@ import 'desktop/shell.dart';
 import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
 import 'feed.dart';
+import 'iosdiag.dart';
 import 'home.dart';
 import 'invite.dart';
 import 'links.dart';
@@ -43,6 +44,7 @@ Future<void> main() async {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
   await Tunnel.init();
+  IosDiag.init();
   await Store.i.load();
   await smokeLogin();
   // 播放器和服务端之间的本机代理：连接常热、提前取片头（见 netproxy.dart）。起不来就算了，播放照旧直连

@@ -38,6 +38,9 @@ class Native {
     } catch (_) {}
   }
 
+  /// 原生那边想记一笔的（iPhone / iPad 的诊断记录，见 iosdiag.dart）
+  static void Function(String line)? diagLog;
+
   static bool _listening = false;
   static void _listen() {
     if (_listening) return;
@@ -47,6 +50,7 @@ class Native {
       if (call.method == 'openFile') onOpenFile?.call('${call.arguments}');
       if (call.method == 'pip') pipOn.value = call.arguments == true;
       if (call.method == 'pipToggle') _pipToggle.add(null);
+      if (call.method == 'log') diagLog?.call('${call.arguments}');
     });
   }
 

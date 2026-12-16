@@ -20,6 +20,7 @@ import 'desktop/mpv_backend.dart' show MediaKitVideoPlayer, PlayStat, exactSeekN
 import 'desktop/player.dart';
 import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
+import 'iosdiag.dart';
 import 'store.dart';
 import 'subtitles.dart';
 import 'tracks.dart';
@@ -193,6 +194,7 @@ class Slot extends ChangeNotifier {
     final fatal = v.hasError && !(v.errorDescription ?? '').contains('audio device');
     if (fatal && error == null) {
       debugPrint('player ${film.id} error: ${v.errorDescription}');
+      IosDiag.add('player error: ${v.errorDescription}');
       smokeReport('player ${film.id} error: ${v.errorDescription}');
       _resumeAt = _lastSeek ?? (position > 0 ? position : _resumeAt);
       error = L.videoUnavailable;
@@ -203,6 +205,7 @@ class Slot extends ChangeNotifier {
     }
     if (v.isPlaying != _wasPlaying) {
       _wasPlaying = v.isPlaying;
+      if (_active) IosDiag.add('playing=${v.isPlaying} pos=${position.toStringAsFixed(1)} buffering=${v.isBuffering} size=${v.size.width.round()}x${v.size.height.round()}');
       notifyListeners(); // 画中画的按钮和「离开时要不要缩成小窗」跟着它变
     }
     final now = DateTime.now();
@@ -591,6 +594,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
+    IosDiag.add('lifecycle ${s.name} live=$_live pip=${Native.pipOn.value} key=$_pipKey');
     _resumed = s == AppLifecycleState.resumed;
     if (_resumed) {
       _hideTimer?.cancel();
@@ -619,6 +623,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   }
 
   void _onPip() {
+    IosDiag.add('pipOn=${Native.pipOn.value}');
     _hideTimer?.cancel();
     _hideTimer = null;
     _applyVisible();
@@ -640,6 +645,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     }
     if (key == _pipKey) return;
     _pipKey = key;
+    IosDiag.add('setPip $key');
     Native.setPip(armed: armed, playing: playing, w: sz.width > 0 ? sz.width.round() : 16, h: sz.height > 0 ? sz.height.round() : 9);
   }
 
@@ -752,6 +758,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
   /* ── 全屏：横过手机自动进入，竖回来退出；按钮进入的要按退出 ── */
   void _onPhysical(String o) {
+    IosDiag.add('physical $o live=$_live fullscreen=$fullscreen ready=${slot?.ready}');
     if (!_live || !mounted) return;
     if (o == 'landscape' && !fullscreen && slot?.ready == true) {
       _enterFull(auto: true);
@@ -761,6 +768,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   }
 
   void _enterFull({bool auto = false}) {
+    IosDiag.add('enterFull auto=$auto');
     setState(() {
       fullscreen = true;
       _autoFull = auto;
