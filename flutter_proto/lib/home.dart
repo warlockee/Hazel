@@ -5,6 +5,7 @@
 //   插队播放 = 放进队列最前 → 它就在当前后一格 → 翻一格过去；成为当前播放的一律出队。
 // - 播完：有下一部（队列优先）就自动接着放
 // - 每 60 秒（以及回到前台时）看一次片库版本：有新片 / 删片就提示并合进列表，不打断播放
+import 'desktop/smoke.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
@@ -145,7 +146,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final items = [...p.items];
       // 上次没看完的那部放最前，停在续播位置
       final h = Store.i.history.firstOrNull;
-      if (h != null && h.t > 3 && !h.finished) {
+      // 冒烟测试要它自己播起来：上一次测试留下的观看记录不算数
+      if (h != null && h.t > 3 && !h.finished && !smoke) {
         var f = items.where((x) => x.id == h.id).firstOrNull;
         try {
           f ??= await widget.api.detail(h.id);
