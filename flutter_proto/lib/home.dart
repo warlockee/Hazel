@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'netproxy.dart';
 import 'package:flutter/services.dart';
 
 import 'api.dart';
@@ -133,6 +134,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) {
       Tunnel.resumed();
+      unawaited(MediaProxy.i.ensureAlive());
       _checkLibrary();
     }
   }

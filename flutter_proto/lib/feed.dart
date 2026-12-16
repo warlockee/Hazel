@@ -129,7 +129,8 @@ class Slot extends ChangeNotifier {
         videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false),
       );
       ctl = c;
-      await c.initialize();
+      // 打开一直没回应（本机代理没了、连接半死）也要有个头：超时按失败走，下面会换条路重开
+      await c.initialize().timeout(const Duration(seconds: 20));
       IosDiag.add('opened film=${film.id} ${sw.elapsedMilliseconds}ms disposed=$_disposed');
       if (_disposed) {
         c.dispose();
@@ -587,6 +588,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
       s.ctl?.value.isPlaying == true ? s.pause() : s.play();
     });
     Native.pipOn.addListener(_onPip);
+    MediaProxy.i.generation.addListener(_onProxyRestart);
     // 冒烟测试（iOS 模拟器靠环境变量开；安卓设不了环境变量，等于不开）
     if (smoke) {
       _smokeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -675,6 +677,14 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     if (vis == _appVisible) return;
     _appVisible = vis;
     _sync();
+  }
+
+  // 本机代理重开了（换了端口）：还没放起来的片子手里是旧地址，重新打开
+  void _onProxyRestart() {
+    IosDiag.add('proxy restarted, reopening ${slots.values.where((s) => !s.ready && !s.film.local).length}');
+    for (final s in slots.values.toList()) {
+      if (!s.ready && !s.film.local) s.retry();
+    }
   }
 
   void _onPip() {
@@ -858,6 +868,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     _pipSub?.cancel();
     _hideTimer?.cancel();
     Native.pipOn.removeListener(_onPip);
+    MediaProxy.i.generation.removeListener(_onProxyRestart);
     if (slots.containsValue(pipSlot.value)) pipSlot.value = null;
     if (_pipKey.startsWith('true')) Native.setPip(armed: false, playing: false);
     _smokeTimer?.cancel();

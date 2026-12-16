@@ -11,7 +11,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
+import 'package:flutter/widgets.dart' show AppLifecycleState, ValueNotifier, WidgetsBinding;
 
 /// 文件里从 start 开始的一段连续字节（最多留 cap 字节）
 class _Seg {
@@ -134,6 +134,23 @@ class MediaProxy {
         }
       }
     });
+  }
+
+  /// 每重开一次加一：用着旧地址、还没放起来的片子据此重新打开
+  final ValueNotifier<int> generation = ValueNotifier(0);
+
+  /// 从后台回来时查一下本机监听还在不在。iPhone / iPad 上应用被挂起后系统会把它收走，
+  /// 而且连上去不是立刻失败，是一直没回应（片子就一直转圈）——不在了就重开
+  Future<void> ensureAlive() async {
+    final s = _srv;
+    if (s == null) return;
+    try {
+      final c = await Socket.connect(InternetAddress.loopbackIPv4, s.port, timeout: const Duration(milliseconds: 400));
+      c.destroy();
+    } catch (_) {
+      await restart();
+      generation.value++;
+    }
   }
 
   /// 本机监听可能被系统收走（手机切后台久了）：播放失败时重开
