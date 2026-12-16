@@ -235,7 +235,7 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
     controller?.canStartPictureInPictureAutomaticallyFromInline = armed && playing
     controller?.invalidatePlaybackState()
     let line = "armed=\(armed) playing=\(playing) possible=\(controller?.isPictureInPicturePossible ?? false) cat=\(AVAudioSession.sharedInstance().category.rawValue) layer=\(layer.status.rawValue)"
-    if line != lastLog { lastLog = line; log(line) }
+    if line != lastLog { lastLog = line; NSLog("HGPip: \(line)") }
   }
 
   @available(iOS 15.0, *)
@@ -270,12 +270,14 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
       nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
         guard let s = self, s.armed, s.playing else { return }
         s.pendingHardware = false
+        VideoOutput.sinkEveryFrame = true
         s.log("resignActive -> software possible=\(s.controller?.isPictureInPicturePossible ?? false) auto=\(s.controller?.canStartPictureInPictureAutomaticallyFromInline ?? false) cat=\(AVAudioSession.sharedInstance().category.rawValue) layer=\(s.layer.status.rawValue) hostInWindow=\(s.host?.window != nil)")
         VideoOutputManager.shared?.setSoftware(true)
         HGCrash.watchMain(seconds: 20)
       }
       nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
         guard let s = self, !s.pipActive else { return }
+        VideoOutput.sinkEveryFrame = false
         s.log("becomeActive, hardware pending")
         s.pendingHardware = true
       }
@@ -309,6 +311,7 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
 
   // ── 小窗的生命周期 ──
   func pictureInPictureControllerWillStartPictureInPicture(_ c: AVPictureInPictureController) {
+    VideoOutput.sinkEveryFrame = true
     VideoOutputManager.shared?.setSoftware(true)
     log("willStart")
     onEvent?("pip", true)
@@ -319,7 +322,7 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
   }
 
   func pictureInPictureControllerDidStopPictureInPicture(_ c: AVPictureInPictureController) {
-    if UIApplication.shared.applicationState == .active { pendingHardware = true }
+    if UIApplication.shared.applicationState == .active { pendingHardware = true; VideoOutput.sinkEveryFrame = false }
     log("didStop appState=\(UIApplication.shared.applicationState.rawValue) layer=\(layer.status.rawValue) err=\(String(describing: layer.error))")
     onEvent?("pip", false)
     if !armed { VideoOutput.frameSink = nil }

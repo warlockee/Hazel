@@ -46,13 +46,17 @@ class IosDiag {
     final l = '${(ms / 1000).toStringAsFixed(2)} $line';
     _lines.add(l);
     try {
-      File(_file).writeAsStringSync('$l\n', mode: FileMode.append, flush: true);
+      File(_file).writeAsStringSync('$l\n', mode: FileMode.append);
     } catch (_) {}
     // 要进后台了：马上发，过会儿可能就没机会了
-    if (line.startsWith('lifecycle') || line.startsWith('pip ')) unawaited(_flush());
+    if (line.startsWith('lifecycle paused') || line.startsWith('lifecycle hidden')) unawaited(_flush());
     if (_lines.length > 400) _lines.removeRange(0, _lines.length - 400);
-    // 攒 4 秒发一次
-    _timer ??= Timer(const Duration(seconds: 4), _flush);
+    // 平时攒一分钟发一次（服务器只留最近 200 份报告，发太勤会把别的设备的崩溃报告挤掉）；出了事的那几种马上发
+    if (line.startsWith('STALL') || line.contains('error') || line.contains('failed')) {
+      unawaited(_flush());
+      return;
+    }
+    _timer ??= Timer(const Duration(seconds: 60), _flush);
   }
 
   static Future<void> _flush() async {
@@ -78,6 +82,6 @@ class IosDiag {
       }
     } catch (_) {}
     _sending = false;
-    if (_lines.isNotEmpty) _timer ??= Timer(const Duration(seconds: 4), _flush);
+    if (_lines.isNotEmpty) _timer ??= Timer(const Duration(seconds: 60), _flush);
   }
 }

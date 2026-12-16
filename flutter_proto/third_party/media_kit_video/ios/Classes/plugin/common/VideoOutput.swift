@@ -39,6 +39,9 @@ public class VideoOutput: NSObject {
   // ── Hazel：画中画 ──
   /// 每出一帧就交出去一份（系统小窗要自己喂画面）；没人要时是 nil
   public static var frameSink: ((CVPixelBuffer) -> Void)?
+  /// 要进小窗 / 小窗开着：每一帧都送
+  public static var sinkEveryFrame = false
+  private var lastSunk: TimeInterval = 0
   /// Hazel 诊断：直接落盘的跟踪（见 Runner 的 HGCrash）
   public static var trace: ((String) -> Void)?
   private var traceFrames = 0
@@ -183,7 +186,10 @@ public class VideoOutput: NSObject {
     texture.render(size)
     if tr { VideoOutput.trace?("frame: rendered") }
     // 只有正在放的那个播放器往小窗送画面：预先备着的下一部（停在第一帧）重画时不能把自己的画面送过去
-    if let sink = VideoOutput.frameSink {
+    // 平时（应用在前台、没开小窗）每秒只送一帧，让小窗随时能开就行；每帧都送等于系统多合成一份看不见的视频
+    let nowT = ProcessInfo.processInfo.systemUptime
+    if let sink = VideoOutput.frameSink, VideoOutput.sinkEveryFrame || nowT - lastSunk >= 1 {
+      lastSunk = nowT
       var paused: Int32 = 0
       mpv_get_property(handle, "pause", MPV_FORMAT_FLAG, &paused)
       if paused == 0, let pb = texture.copyPixelBuffer() {

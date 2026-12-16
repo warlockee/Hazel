@@ -151,12 +151,23 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
   @override
   Future<void> dispose(int textureId) async {
     _aheadTimers.remove(textureId)?.cancel();
-    await _players[textureId]?.dispose();
-
-    await _streamControllers[textureId]?.close();
+    final player = _players[textureId], vc = _videoControllers[textureId];
     await Future.wait(
       _streamSubscriptions[textureId]?.map((e) => e.cancel()) ?? [],
     );
+    await _streamControllers[textureId]?.close();
+    // 不销毁，停掉放回去下次接着用：新建一个播放器要建显卡环境、编着色器，会把正在放的那一部卡掉几帧
+    // （实测 Windows 上每部片开播 3 秒左右丢 3～5 帧，就是这时候在给下一部建播放器）
+    if (player != null && vc != null && player.platform is NativePlayer && _pool.length < _poolMax) {
+      try {
+        await player.stop();
+        _pool.add((player, vc));
+      } catch (_) {
+        await player.dispose().catchError((_) {});
+      }
+    } else {
+      await player?.dispose();
+    }
 
     _players.remove(textureId);
     _urls.remove(textureId);
@@ -165,14 +176,27 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     _streamSubscriptions.remove(textureId);
   }
 
+  /// 闲着的播放器（连同它的画面输出），最多留 2 个
+  static final _pool = <(Player, VideoController)>[];
+  static const _poolMax = 2;
+
   /// Creates an instance of a video player and returns its textureId.
   @override
   Future<int?> create(DataSource dataSource) async {
-    final player = Player(configuration: const PlayerConfiguration(bufferSize: 32 * 1024 * 1024, title: appName, logLevel: kDebugMode ? MPVLogLevel.v : MPVLogLevel.error));
+    // 播放器是重复用的（见 _pool）：有闲着的就拿来换一部片放，没有才新建
+    final pooled = _pool.isNotEmpty ? _pool.removeLast() : null;
+    final player = pooled?.$1 ?? Player(configuration: const PlayerConfiguration(bufferSize: 32 * 1024 * 1024, title: appName, logLevel: kDebugMode ? MPVLogLevel.v : MPVLogLevel.error));
     if (kDebugMode) player.stream.error.listen((e) => debugPrint('mpv-error: $e'));
     if (kDebugMode) player.stream.log.listen((l) => debugPrint('mpv[${l.prefix}] ${l.level}: ${l.text.trimRight()}'));
     final np = player.platform;
-    if (np is NativePlayer) {
+    if (np is NativePlayer && pooled != null) {
+      // 上一部片留下的选择不带到这一部
+      for (final e in const {'aid': 'auto', 'sid': 'auto', 'vid': 'auto', 'speed': '1', 'ab-loop-a': 'no', 'ab-loop-b': 'no'}.entries) {
+        await np.setProperty(e.key, e.value);
+      }
+      await np.setProperty('cache-secs', '$_aheadIdle');
+    }
+    if (np is NativePlayer && pooled == null) {
       // 测试包（冒烟模式）：每个播放器把内核日志写到临时目录的 hazel-mpv-<序号>.log，出问题时能看到内核自己怎么说；
       // 同一目录放一个 hazel-mpv.conf（每行 名字=值），可以不重新打包就试内核的各种开关
       if (smoke) {
@@ -189,6 +213,8 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       // 本机文件：旁边名字对得上的字幕文件自动带上（片名.srt、片名.zh.ass…）。网络地址不受影响
       await np.setProperty('sub-auto', 'fuzzy');
       await np.setProperty('cache', 'yes');
+      // 缓冲见底后攒够多少再接着放：默认 1 秒，停顿太长。0.35 秒够盖住网络的小抖动
+      await np.setProperty('cache-pause-wait', '0.35');
       await np.setProperty('demuxer-max-bytes', '150MiB');
       await np.setProperty('demuxer-max-back-bytes', '50MiB');
       // 往前缓存按时长封顶，不然播放器会全速把 150MB 读满（预加载的下一部也一样）：一分钟几百 MB，
@@ -221,10 +247,11 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     // 测试用：--dart-define=HAZEL_VO / HAZEL_HWDEC 可以指定画面输出和解码方式。安卓模拟器上 media_kit 默认强制软解，
     // 要在模拟器里走手机那条硬解路，用 HAZEL_VO=gpu HAZEL_HWDEC=auto-safe
     const vo = String.fromEnvironment('HAZEL_VO');
-    final videoController = VideoController(player,
-        configuration: vo.isEmpty
-            ? VideoControllerConfiguration(enableHardwareAcceleration: hw)
-            : const VideoControllerConfiguration(vo: vo, hwdec: String.fromEnvironment('HAZEL_HWDEC', defaultValue: 'mediacodec')));
+    final videoController = pooled?.$2 ??
+        VideoController(player,
+            configuration: vo.isEmpty
+                ? VideoControllerConfiguration(enableHardwareAcceleration: hw)
+                : const VideoControllerConfiguration(vo: vo, hwdec: String.fromEnvironment('HAZEL_HWDEC', defaultValue: 'mediacodec')));
     // NOTE: [StreamController] without broadcast buffers events.
     final streamController = StreamController<VideoEvent>();
     final streamSubscriptions = <StreamSubscription>[];

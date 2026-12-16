@@ -18,6 +18,7 @@ import 'native.dart';
 import 'netproxy.dart';
 import 'desktop/mpv_backend.dart' show MediaKitVideoPlayer, PlayStat, exactSeekNext, playStatFor, playStatsOn;
 import 'desktop/player.dart';
+import 'desktop/bench.dart' show benchFilms;
 import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
 import 'iosdiag.dart';
@@ -135,8 +136,20 @@ class Slot extends ChangeNotifier {
       );
       ctl = c;
       // 打开一直没回应（本机代理没了、连接半死）也要有个头：超时按失败走，下面会换条路重开
-      await c.initialize().timeout(const Duration(seconds: 20));
+      // 只对正在看的这部计时：预先备着的那部在前一部停着时本来就要等（桌面版一启动是停着的），那不算失败
+      final init = c.initialize();
+      var done = false, waited = 0;
+      unawaited(init.then((_) => done = true, onError: (_) => done = true));
+      while (!done) {
+        await Future.any([init.catchError((_) {}), Future.delayed(const Duration(milliseconds: 500))]);
+        if (done) break;
+        waited = _active ? waited + 500 : 0;
+        if (waited >= 20000) throw TimeoutException('open took over 20s');
+        if (_disposed) break;
+      }
+      if (done) await init;
       IosDiag.add('opened film=${film.id} ${sw.elapsedMilliseconds}ms disposed=$_disposed');
+      if (benchFilms > 0) smokeReport('bench opened film=${film.id} ${sw.elapsedMilliseconds}ms active=$_active proxy=$usedProxy');
       if (_disposed) {
         c.dispose();
         return;
@@ -158,7 +171,8 @@ class Slot extends ChangeNotifier {
       if (_active && !startPaused) c.play();
       notifyListeners();
     } catch (e) {
-      IosDiag.add('open failed film=${film.id} proxy=$usedProxy direct=$usedDirect disposed=$_disposed tunnelErr=${Tunnel.lastError()} e=$e');
+if (benchFilms > 0) smokeReport('bench open FAILED film=${film.id} active=$_active proxy=$usedProxy e=$e');
+            IosDiag.add('open failed film=${film.id} proxy=$usedProxy direct=$usedDirect disposed=$_disposed tunnelErr=${Tunnel.lastError()} e=$e');
       if (_disposed) return;
       if (usedProxy) {
         _noProxy = true;

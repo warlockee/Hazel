@@ -24,12 +24,17 @@ Future<void> runBench({required Slot? Function() slot, required void Function() 
   Future<String> watch(Slot s, int ms) async {
     var last = await pos(s), stall = 0, run = 0, worst = 0, cache = 0;
     final d0 = await drops(s);
+    var dPrev = d0[0];
+    final when = <String>[];
     final sw = Stopwatch()..start();
     var at = 0;
     while (sw.elapsedMilliseconds < ms && alive()) {
       at += 100;
       final wait = at - sw.elapsedMilliseconds;
       if (wait > 0) await Future.delayed(Duration(milliseconds: wait));
+      final dn = n(await s.prop('frame-drop-count')).round();
+      if (dn > dPrev) when.add('$at:${dn - dPrev}');
+      dPrev = dn;
       final p = await pos(s);
       if ((p - last).abs() < 0.03) {
         stall += 100;
@@ -42,7 +47,7 @@ Future<void> runBench({required Slot? Function() slot, required void Function() 
       last = p;
     }
     final d1 = await drops(s);
-    return 'stall=${stall}ms worst=${worst}ms cachehit=$cache drop=${d1[0] - d0[0]}/${d1[1] - d0[1]}/${d1[2] - d0[2]}';
+    return 'stall=${stall}ms worst=${worst}ms cachehit=$cache drop=${d1[0] - d0[0]}/${d1[1] - d0[1]}/${d1[2] - d0[2]}${when.isEmpty ? '' : ' dropAt=${when.join(',')}'}';
   }
 
   /// 从现在起到画面比 from 多走了 0.25 秒，花了多久（最多等 20 秒）
@@ -77,7 +82,7 @@ Future<void> runBench({required Slot? Function() slot, required void Function() 
       await Future.delayed(const Duration(milliseconds: 8));
     }
     final move = await untilMoving(s, sw);
-    final w = await watch(s, 5000);
+    final w = await watch(s, 6000);
     smokeReport('bench $tag film=$id ready=${ready}ms move=${move}ms $w '
         'v=${await s.prop('video-codec')}|${await s.prop('width')}x${await s.prop('height')}|${await s.prop('container-fps')}fps hw=${await s.prop('hwdec-current')} '
         'fmt=${await s.prop('file-format')} dur=${s.duration.round()}');
@@ -87,6 +92,12 @@ Future<void> runBench({required Slot? Function() slot, required void Function() 
   final t0 = Stopwatch()..start();
   while (t0.elapsedMilliseconds < 60000 && !(slot()?.ready ?? false)) {
     await Future.delayed(const Duration(milliseconds: 100));
+  }
+  // 桌面版启动后第一部是停着的（等人按播放）：替人按一下
+  final first = slot();
+  if (first != null && first.ctl?.value.isPlaying != true) {
+    smokeReport('bench first film was paused, pressing play');
+    first.play();
   }
   await Future.delayed(const Duration(seconds: 4));
   smokeReport('bench begin films=$benchFilms');
