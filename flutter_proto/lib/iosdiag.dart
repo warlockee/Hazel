@@ -16,19 +16,46 @@ class IosDiag {
   static void init() {
     if (!Platform.isIOS) return;
     Native.diagLog = add;
+    // 上次没来得及发出去的（应用被系统杀掉 / 崩溃之前的最后几行最有用），和原生那边记下的崩溃现场
+    try {
+      final f = File(_file);
+      if (f.existsSync()) {
+        for (final l in f.readAsLinesSync()) {
+          if (l.isNotEmpty) _lines.add('prev| $l');
+        }
+      }
+      f.writeAsStringSync('');
+      final c = File('${Directory.systemTemp.path}/hazel-crash.txt');
+      if (c.existsSync() && c.lengthSync() > 0) {
+        final when = c.lastModifiedSync().toUtc().toIso8601String();
+        for (final l in c.readAsStringSync().split('\n').take(120)) {
+          if (l.isNotEmpty) _lines.add('CRASH $when| $l');
+        }
+        c.writeAsStringSync('');
+      }
+    } catch (_) {}
     add('start ${Platform.operatingSystemVersion}');
   }
+
+  static String get _file => '${Directory.systemTemp.path}/hazel-iosdiag.txt';
 
   static void add(String line) {
     if (!Platform.isIOS) return;
     final ms = DateTime.now().difference(_t0).inMilliseconds;
-    _lines.add('${(ms / 1000).toStringAsFixed(2)} $line');
+    final l = '${(ms / 1000).toStringAsFixed(2)} $line';
+    _lines.add(l);
+    try {
+      File(_file).writeAsStringSync('$l\n', mode: FileMode.append, flush: true);
+    } catch (_) {}
+    // 要进后台了：马上发，过会儿可能就没机会了
+    if (line.startsWith('lifecycle') || line.startsWith('pip ')) unawaited(_flush());
     if (_lines.length > 400) _lines.removeRange(0, _lines.length - 400);
     // 攒 4 秒发一次
     _timer ??= Timer(const Duration(seconds: 4), _flush);
   }
 
   static Future<void> _flush() async {
+    _timer?.cancel();
     _timer = null;
     final api = Store.i.api;
     if (_sending || _lines.isEmpty) return;
@@ -42,7 +69,12 @@ class IosDiag {
     try {
       final app = await Native.info();
       final ok = await api.diagReport({'app': app['versionName'], 'os': 'ios', 'osVersion': Platform.operatingSystemVersion, 'model': app['model'], 'events': batch});
-      if (ok) _lines.removeRange(0, batch.length.clamp(0, _lines.length));
+      if (ok) {
+        _lines.removeRange(0, batch.length.clamp(0, _lines.length));
+        try {
+          File(_file).writeAsStringSync(_lines.map((l) => '$l\n').join(), flush: true);
+        } catch (_) {}
+      }
     } catch (_) {}
     _sending = false;
     if (_lines.isNotEmpty) _timer ??= Timer(const Duration(seconds: 4), _flush);

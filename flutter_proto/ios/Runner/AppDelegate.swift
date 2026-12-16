@@ -10,6 +10,7 @@ import media_kit_video
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    HGCrash.install()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -57,6 +58,29 @@ final class HGNative {
     if o == last { return }
     last = o
     channel?.invokeMethod("physical", arguments: o)
+  }
+}
+
+// 崩溃现场：iPhone / iPad 上拿不到系统的崩溃记录，自己记一份到临时目录，下次启动由 Dart 那边发到自己的服务器
+private var hgCrashFd: Int32 = -1
+private var hgFrames = [UnsafeMutableRawPointer?](repeating: nil, count: 96)
+enum HGCrash {
+  static func install() {
+    hgCrashFd = open(NSTemporaryDirectory() + "hazel-crash.txt", O_WRONLY | O_CREAT | O_APPEND, 0o644)
+    NSSetUncaughtExceptionHandler { e in
+      let s = "EXC \(e.name.rawValue) \(e.reason ?? "")\n" + e.callStackSymbols.joined(separator: "\n") + "\n"
+      s.withCString { _ = write(hgCrashFd, $0, strlen($0)) }
+    }
+    for sig in [SIGABRT, SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGFPE] {
+      signal(sig) { n in
+        var d: [UInt8] = [83, 73, 71, 32, UInt8(48 + (n / 10) % 10), UInt8(48 + n % 10), 10]
+        _ = write(hgCrashFd, &d, 7)
+        let c = backtrace(&hgFrames, 96)
+        backtrace_symbols_fd(&hgFrames, c, hgCrashFd)
+        signal(n, SIG_DFL)
+        raise(n)
+      }
+    }
   }
 }
 
