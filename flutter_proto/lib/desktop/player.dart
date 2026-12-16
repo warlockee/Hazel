@@ -20,6 +20,7 @@ import '../store.dart';
 import '../subtitles.dart';
 import '../tracks.dart';
 import '../ui.dart';
+import 'bench.dart';
 import 'smoke.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -47,6 +48,7 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     Store.i.addListener(_onStore);
     addKeyHandler(_onKey);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+    unawaited(runBench(slot: () => slot, next: next, alive: () => mounted));
     if (smoke) {
       _smokeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         final s = slot;

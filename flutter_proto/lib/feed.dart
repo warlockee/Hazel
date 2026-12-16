@@ -116,6 +116,10 @@ class Slot extends ChangeNotifier {
           ? PlayInfo(local, 0)
           : direct != null ? PlayInfo('${api.keyed}$direct', film.playDuration) : await api.play(film.id, ep: ep);
       if (_disposed) return;
+      // 手机上本机代理的监听会被系统悄悄收走（应用被挂起过；系统在后台预先启动过应用也算），
+      // 连上去不报错、只是没回应。用之前先确认它还在（本机连一下，1 毫秒的事），不在就重开
+      if (local == null && !_noProxy && !isDesktop) await MediaProxy.i.ensureAlive(notify: false);
+      if (_disposed) return;
       // 经本机代理播（连接常热、片头可能已经取回来了）；代理出了问题就直连
       final url = _noProxy ? info.url : MediaProxy.i.wrap(info.url);
       usedProxy = url != info.url;
@@ -351,6 +355,17 @@ class Slot extends ChangeNotifier {
         }
       }
     });
+  }
+
+  /// 播放内核的一个属性（实测用，见 desktop/bench.dart）；拿不到是空串
+  Future<String> prop(String k) async {
+    final np = _mk?.platform;
+    if (np is! NativePlayer) return '';
+    try {
+      return await np.getProperty(k);
+    } catch (_) {
+      return '';
+    }
   }
 
   Player? get _mk {

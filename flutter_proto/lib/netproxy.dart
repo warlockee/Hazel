@@ -141,15 +141,20 @@ class MediaProxy {
 
   /// 从后台回来时查一下本机监听还在不在。iPhone / iPad 上应用被挂起后系统会把它收走，
   /// 而且连上去不是立刻失败，是一直没回应（片子就一直转圈）——不在了就重开
-  Future<void> ensureAlive() async {
+  DateTime _aliveAt = DateTime(0);
+  Future<void> ensureAlive({bool notify = true}) async {
     final s = _srv;
     if (s == null) return;
+    // 刚查过就不再查（连着开几部片时）
+    final now = DateTime.now();
+    if (now.difference(_aliveAt) < const Duration(seconds: 2)) return;
+    _aliveAt = now;
     try {
       final c = await Socket.connect(InternetAddress.loopbackIPv4, s.port, timeout: const Duration(milliseconds: 400));
       c.destroy();
     } catch (_) {
       await restart();
-      generation.value++;
+      if (notify) generation.value++;
     }
   }
 
