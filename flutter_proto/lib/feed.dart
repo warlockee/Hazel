@@ -18,7 +18,7 @@ import 'native.dart';
 import 'netproxy.dart';
 import 'desktop/mpv_backend.dart' show MediaKitVideoPlayer, PlayStat, exactSeekNext, playStatFor, playStatsOn;
 import 'desktop/player.dart';
-import 'desktop/bench.dart' show benchFilms;
+import 'desktop/bench.dart';
 import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
 import 'iosdiag.dart';
@@ -628,6 +628,8 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     if (Platform.isIOS) _pipTimer = Timer.periodic(const Duration(seconds: 1), (_) => _reportPipTime());
     Native.pipOn.addListener(_onPip);
     MediaProxy.i.generation.addListener(_onProxyRestart);
+    // 流畅度实测（手机 / 平板上用 --dart-define=HAZEL_BENCH=<几部片> 开）
+    unawaited(runBench(slot: () => slot, next: () => _step(1), alive: () => mounted));
     // 冒烟测试（iOS 模拟器靠环境变量开；安卓设不了环境变量，等于不开）
     if (smoke) {
       _smokeTimer = Timer.periodic(const Duration(seconds: 1), (_) {

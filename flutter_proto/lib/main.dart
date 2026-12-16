@@ -474,7 +474,7 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   /// 打开 App 先看到的页：本机视频（3）。冒烟测试要片库自己播起来，从片库（0）开始
-  static final int _start = smoke ? 0 : 3;
+  static final int _start = smoke || benchFilms > 0 ? 0 : 3;
   // 刚选了 / 刚连上一台服务器：直接到「远端」
   int tab = Store.i.wantRemote ? 0 : _start;
   final home = HomeController();

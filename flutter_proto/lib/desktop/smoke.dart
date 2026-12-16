@@ -14,7 +14,9 @@ final _env = Platform.environment;
 String _get(String k, String fallback) => (_env[k] ?? '').isNotEmpty ? _env[k]! : fallback;
 final _server = _get('HAZEL_SMOKE_SERVER', const String.fromEnvironment('HAZEL_SMOKE_SERVER'));
 final bool smoke = _server.isNotEmpty;
-final _out = _get('HAZEL_SMOKE_OUT', smoke ? '${Directory.systemTemp.path}/hazel-smoke.txt' : '');
+/// 流畅度实测（desktop/bench.dart）要几部片：环境变量 HAZEL_BENCH，或者编译时的 --dart-define（iPhone / iPad 上只能这样给）
+final int benchFilms = int.tryParse(_env['HAZEL_BENCH'] ?? '') ?? const int.fromEnvironment('HAZEL_BENCH');
+final _out = _get('HAZEL_SMOKE_OUT', smoke || benchFilms > 0 ? '${Directory.systemTemp.path}/hazel-smoke.txt' : '');
 
 Future<void> smokeLogin() async {
   // 已经连着测试服务器就不用再登录；连着别的服务器要换成测试服务器

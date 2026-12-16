@@ -4,12 +4,10 @@
 //   seek   拖进度：done=内核说跳完了  move=画面走起来了  stall=随后 2 秒里不走的时间
 //   cold   连着快切两部（后一部来不及预先备好）时的 start
 import 'dart:async';
-import 'dart:io';
 
 import '../feed.dart' show Slot;
 import 'smoke.dart';
 
-final int benchFilms = int.tryParse(Platform.environment['HAZEL_BENCH'] ?? '') ?? 0;
 bool _running = false;
 
 Future<void> runBench({required Slot? Function() slot, required void Function() next, required bool Function() alive}) async {

@@ -13,7 +13,8 @@ cd "$ROOT/flutter_proto"
 P=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
 [ "$P" = "$V" ] || { echo "pubspec 版本 $P 和要构建的 $V 不一致"; exit 1; }
 flutter pub get >/dev/null
-flutter build ios --release --no-codesign 2>&1 | grep -E "error:|✓|Warning: Building for device with codesigning disabled" || true
+# HAZEL_FLUTTER_ARGS：测试包用的额外参数（比如 --dart-define=HAZEL_BENCH=8 开流畅度实测）
+flutter build ios --release --no-codesign ${HAZEL_FLUTTER_ARGS:-} 2>&1 | grep -E "error:|✓|Warning: Building for device with codesigning disabled" || true
 APP=build/ios/iphoneos/Runner.app
 [ -x "$APP/Runner" ] || { echo "没构建出 Runner.app"; exit 1; }
 /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
