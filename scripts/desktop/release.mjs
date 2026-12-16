@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * 一条命令发桌面新版（Flutter，工程在 flutter_proto/，和安卓共用 pubspec.yaml 的版本号）：
- * 改版本号并提交推送 → 构建：Windows 安装程序在 GitHub Actions「Desktop (Flutter)」（.github/workflows/desktop.yml），
+ * 改版本号并提交推送 → 构建：Windows 安装程序默认在自己的 Windows 机器（ssh 别名 win，跑 scripts/desktop/build-win.ps1），
+ * 连不上就用 GitHub Actions「Desktop (Flutter)」（.github/workflows/desktop.yml）；
  * macOS zip / dmg 默认在自己的 Mac（ssh 别名 mbp，跑 scripts/desktop/build-mac.sh，约 1.5 分钟，真机测硬件渲染），两边同时跑；
  * Mac 连不上就自动改用 CI 构建 macOS → 下载产物、校验 → 传到 get.infer.ing → 原子更新 latest.json 的 windows / macos 键。
  * 已安装的桌面版查 https://get.infer.ing/latest.json，自己会提示更新。
@@ -11,6 +12,7 @@
  *   node scripts/desktop/release.mjs --run-id <id>          # 不重新构建，用那次 CI 的产物（版本号必须一致；没跑完会等，没分到机器的会重跑）
  * 其它：--version x.y.z  --notes-en "…"  --notes-file <路径>  --min-version-code <n>  --platforms both|windows|macos  --host <ssh 别名，默认 alien-hub>
  *       --mac-host <ssh 别名，默认 mbp>  --mac-ci（macOS 也用 CI 构建；用 --run-id 时默认就是这样）
+ *       --win-host <ssh 别名，默认 win>  --win-ci（Windows 也用 CI 构建；用 --run-id 时默认就是这样）
  * 需要：gh（已登录，有 warlockee/Hazel 的权限）、ssh 到 alien-hub。
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -63,7 +65,15 @@ if (macHost && run("ssh", ["-o", "ConnectTimeout=8", "-o", "BatchMode=yes", macH
   log(`连不上 ${macHost}，macOS 改用 CI 构建`);
   macHost = null;
 }
-const ciPlatforms = macHost ? (platforms === "macos" ? null : "windows") : platforms;
+/* Windows 在哪构建：默认自己的 Windows 机器（ssh 别名 win）；连不上、或者用 --win-ci / --run-id 时用 CI */
+let winHost = platforms === "macos" || flag("--win-ci") || runId ? null : opt("--win-host") || "win";
+if (winHost && run("ssh", ["-o", "ConnectTimeout=8", "-o", "BatchMode=yes", winHost, "exit"], { allowFail: true }).status !== 0) {
+  if (opt("--win-host")) die(`连不上 ${winHost}`);
+  log(`连不上 ${winHost}，Windows 改用 CI 构建`);
+  winHost = null;
+}
+const ciList = ["windows", "macos"].filter((p) => (platforms === "both" || platforms === p) && !(p === "macos" ? macHost : winHost));
+const ciPlatforms = ciList.length === 2 ? "both" : ciList[0] || null;
 let buildSha;
 if (!runId) {
   if (git("rev-parse", "--abbrev-ref", "HEAD") !== "main") die("要在 main 分支上发版");
@@ -81,6 +91,7 @@ if (!runId) {
   buildSha = head;
 }
 const macBuild = macHost ? startMacBuild(macHost, buildSha || JSON.parse(run("gh", ["run", "view", String(runId), "-R", REPO, "--json", "headSha"]).stdout).headSha) : null;
+const winBuild = winHost ? startWinBuild(winHost, buildSha) : null;
 if (!runId && ciPlatforms) {
 
   /* ——— 2. 触发 CI，等它跑完 ——— */
@@ -95,6 +106,24 @@ if (!runId && ciPlatforms) {
   log(`CI 在跑（${ciPlatforms}）：https://github.com/${REPO}/actions/runs/${runId}（Windows 约 5 分钟，macOS 约 7 分钟，不算排队）`);
 }
 if (runId) await waitCi(runId);
+
+/* 在自己的 Windows 机器上构建 + 冒烟测试（scripts/desktop/build-win.ps1）。那边的检出在 D:\\dev\\hazel-build，产物在 D:\\dev\\hazel-out\\<版本> */
+function startWinBuild(h, sha) {
+  const logFile = join(tmpdir(), `hazel-win-${version}.log`);
+  const fd = openSync(logFile, "w");
+  const git = `& 'C:\\Program Files\\Git\\cmd\\git.exe'`;
+  const remote = [
+    "$ErrorActionPreference='Stop'",
+    `if (!(Test-Path D:\\dev\\hazel-build\\.git)) { ${git} clone -q https://github.com/${REPO}.git D:\\dev\\hazel-build; if ($LASTEXITCODE) { exit 1 } }`,
+    "Set-Location D:\\dev\\hazel-build",
+    `${git} fetch -q origin; if ($LASTEXITCODE) { exit 1 }`,
+    `${git} checkout -q --force --detach ${sha}; if ($LASTEXITCODE) { exit 1 }`,
+    `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\desktop\\build-win.ps1 -Version ${version} -Out D:\\dev\\hazel-out\\${version}; exit $LASTEXITCODE`,
+  ].join("; ");
+  const child = spawn("ssh", ["-o", "BatchMode=yes", "-o", "ServerAliveInterval=30", h, `powershell -NoProfile -ExecutionPolicy Bypass -Command "${remote}"`], { stdio: ["ignore", fd, fd] });
+  log(`Windows 在 ${h} 上构建（${sha.slice(0, 7)}，日志 ${logFile}）`);
+  return new Promise((res) => child.on("exit", (code) => { closeSync(fd); res({ code, logFile, host: h }); }));
+}
 
 /* 在自己的 Mac 上构建 + 冒烟测试。输出直接写进日志文件（spawnSync 等 CI 时事件循环是堵住的，不能走管道） */
 function startMacBuild(h, sha) {
@@ -138,7 +167,19 @@ async function waitCi(id) {
 
 /* ——— 3. 下载产物、校验 ——— */
 const dl = mkdtempSync(join(tmpdir(), "hazel-desk-"));
-if (runId) run("gh", ["run", "download", String(runId), "-R", REPO, "-D", macHost ? join(dl, "windows") : dl, ...(macHost ? ["-n", "windows"] : [])]);
+// 两个平台都是 CI 出的：整包下载（里面是 windows/、macos/ 两个目录）；只有一个：单独下那一个
+const ciGot = runId ? (ciPlatforms ?? (macHost ? "windows" : "both")) : null;
+if (ciGot) run("gh", ["run", "download", String(runId), "-R", REPO, "-D", ciGot === "both" ? dl : join(dl, ciGot), ...(ciGot === "both" ? [] : ["-n", ciGot])]);
+if (winBuild) {
+  const { code, logFile, host: h } = await winBuild;
+  const out = readFileSync(logFile, "utf8");
+  if (code !== 0 || !/BUILD_OK/.test(out)) die(`${h} 上 Windows 构建或冒烟测试失败（退出码 ${code}），日志 ${logFile}：\n${out.split("\n").slice(-20).join("\n")}`);
+  log(out.match(/冒烟测试通过.*/)?.[0] || "Windows 冒烟测试通过");
+  mkdirSync(join(dl, "windows"), { recursive: true });
+  run("scp", ["-q", `${h}:D:/dev/hazel-out/${version}/Hazel-${version}-setup.exe`, join(dl, "windows", `Hazel-${version}-setup.exe`)]);
+  const want = out.match(/BUILD_OK \S+ ([0-9a-f]{64})/)?.[1];
+  if (want && want !== await sha256File(join(dl, "windows", `Hazel-${version}-setup.exe`))) die("Windows 安装包取回来以后校验和对不上");
+}
 if (macBuild) {
   const { code, logFile, host: h } = await macBuild;
   if (code !== 0) die(`${h} 上 macOS 构建或冒烟测试失败（退出码 ${code}），日志 ${logFile}：\n${readFileSync(logFile, "utf8").split("\n").slice(-20).join("\n")}`);
