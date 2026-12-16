@@ -23,11 +23,14 @@ func quicConf() *quic.Config {
 		// 不用 QUIC 自带的保活：每隔几秒一个包，手机在后台也停不下来。保活和“路径还通不通”由设备一侧
 		// 按使用情况自己探（见 session.go 的 watch）：用着的时候探得勤，安静下来就疏，久了干脆断开。
 		// 服务器一侧从不主动发包。
-		MaxIdleTimeout:                 60 * time.Second,
-		InitialStreamReceiveWindow:     2 << 20,
-		MaxStreamReceiveWindow:         16 << 20,
-		InitialConnectionReceiveWindow: 4 << 20,
-		MaxConnectionReceiveWindow:     32 << 20,
+		MaxIdleTimeout:             60 * time.Second,
+		InitialStreamReceiveWindow: 2 << 20,
+		MaxStreamReceiveWindow:     8 << 20,
+		// 整条连接的窗口要远大于单条流的：播放器缓冲够了就停下不读（暂停着的、预加载的下一部），
+		// 停着的每条流都占着自己那一整份窗口。连接窗口只有两三条流那么大时会被它们占满，
+		// 新请求（跳转）一个字节也收不到，要等旧的断开。这个窗口只在读得动时才会自己长，所以一开始就给足
+		InitialConnectionReceiveWindow: 96 << 20,
+		MaxConnectionReceiveWindow:     128 << 20,
 		MaxIncomingStreams:             256,
 	}
 }

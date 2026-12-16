@@ -1037,7 +1037,8 @@ class _OverlayState extends State<_Overlay> {
       Positioned(
         left: 0,
         right: 0,
-        bottom: feed.widget.bottomInset,
+        // 全屏时底栏不在，直接贴屏幕底边
+        bottom: fs ? 0 : feed.widget.bottomInset,
         child: IgnorePointer(
           child: Center(
             child: AnimatedContainer(
