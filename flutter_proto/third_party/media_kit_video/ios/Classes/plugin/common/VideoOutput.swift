@@ -44,6 +44,7 @@ public class VideoOutput: NSObject {
   private var traceFrames = 0
   /// 换出图方式后，等内核把画面重新接上再往界面上送（最多等到这个时刻）；0 = 没在等
   private var holdUntil: TimeInterval = 0
+  private var holdSkip = 0
   /// Flutter 那边登记的一直是它；里面真正出图的可以换（显卡 ↔ 不用显卡）
   private let proxy = TextureProxy()
   private var software = false
@@ -165,6 +166,14 @@ public class VideoOutput: NSObject {
         mpv_free(c)
       }
       if !ready { return }
+      // 画面接上后内核画的第一帧还是空的（实测只用了 3 毫秒，后面的才是真画面）：画掉它，不往界面上送
+      if holdSkip > 0, ProcessInfo.processInfo.systemUptime <= holdUntil {
+        holdSkip -= 1
+        if currentSize != videoSize { currentSize = videoSize; texture.resize(videoSize) }
+        texture.render(videoSize)
+        VideoOutput.trace?("swap: first frame after reconnect dropped")
+        return
+      }
       holdUntil = 0
       proxy.hold(false)
       VideoOutput.trace?("swap: video back, showing")
@@ -237,6 +246,7 @@ public class VideoOutput: NSObject {
       }
       self.proxy.hold(true)
       self.holdUntil = ProcessInfo.processInfo.systemUptime + 2
+      self.holdSkip = 1
       self.proxy.set(nil)
       self.texture.shutdown()
       self.texture = nil
