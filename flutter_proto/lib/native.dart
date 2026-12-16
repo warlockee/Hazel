@@ -34,6 +34,12 @@ class Native {
   static final _pipSkip = StreamController<double>.broadcast();
   static Stream<double> get pipSkip => _pipSkip.stream;
 
+  /// iPhone / iPad：播放本来就要顿一下的时刻（拖进度）。原生那边借这个机会把出图换回显卡（见 HGPip.naturalBreak）
+  static void pipBreak() {
+    if (!Platform.isIOS) return;
+    _ch.invokeMethod('pipBreak').catchError((_) {});
+  }
+
   /// iPhone / iPad：小窗的进度条要知道放到哪了、片子多长、几倍速（暂停是 0）
   static Future<void> pipTime(double pos, double dur, double rate) async {
     if (!Platform.isIOS) return;

@@ -36,6 +36,9 @@ final class HGNative {
         let a = call.arguments as? [String: Any]
         HGPip.shared.set(armed: a?["armed"] as? Bool ?? false, playing: a?["playing"] as? Bool ?? false)
         result(true)
+      } else if call.method == "pipBreak" {
+        HGPip.shared.naturalBreak("seek")
+        result(true)
       } else if call.method == "pipTime" {
         let a = call.arguments as? [String: Any]
         HGPip.shared.time(pos: a?["pos"] as? Double ?? 0, dur: a?["dur"] as? Double ?? 0, rate: a?["rate"] as? Double ?? 0)
@@ -183,10 +186,21 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
     log("audio now \(state())")
   }
 
+  /// 回到应用后要把出图换回显卡，但换的那一下画面和声音会顿一下（内核要重开画面轨）。
+  /// 所以不马上换：等一个本来就会顿的时刻（暂停、拖进度、换片）再换，正放着的就先用 CPU 出图接着放
+  private var pendingHardware = false
+  func naturalBreak(_ why: String) {
+    guard pendingHardware, !pipActive, UIApplication.shared.applicationState == .active else { return }
+    pendingHardware = false
+    log("hardware now (\(why))")
+    VideoOutputManager.shared?.setSoftware(false)
+  }
+
   func set(armed: Bool, playing: Bool) {
     observeAudio()
     self.armed = armed
     self.playing = playing
+    if !armed || !playing { naturalBreak(armed ? "paused" : "not playing") }
     guard #available(iOS 15.0, *), AVPictureInPictureController.isPictureInPictureSupported() else {
       if !loggedUnsupported { loggedUnsupported = true; log("not supported here") }
       return
@@ -234,14 +248,15 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
       // 进后台之前就换好：等系统通知“小窗要开始了”再换可能来不及
       nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
         guard let s = self, s.armed, s.playing else { return }
+        s.pendingHardware = false
         s.log("resignActive -> software possible=\(s.controller?.isPictureInPicturePossible ?? false) auto=\(s.controller?.canStartPictureInPictureAutomaticallyFromInline ?? false) cat=\(AVAudioSession.sharedInstance().category.rawValue) layer=\(s.layer.status.rawValue) hostInWindow=\(s.host?.window != nil)")
         VideoOutputManager.shared?.setSoftware(true)
         HGCrash.watchMain(seconds: 20)
       }
       nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
         guard let s = self, !s.pipActive else { return }
-        s.log("becomeActive -> hardware")
-        VideoOutputManager.shared?.setSoftware(false)
+        s.log("becomeActive, hardware pending")
+        s.pendingHardware = true
       }
     }
   }
@@ -283,7 +298,7 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
   }
 
   func pictureInPictureControllerDidStopPictureInPicture(_ c: AVPictureInPictureController) {
-    if UIApplication.shared.applicationState == .active { VideoOutputManager.shared?.setSoftware(false) }
+    if UIApplication.shared.applicationState == .active { pendingHardware = true }
     log("didStop appState=\(UIApplication.shared.applicationState.rawValue) layer=\(layer.status.rawValue) err=\(String(describing: layer.error))")
     onEvent?("pip", false)
     if !armed { VideoOutput.frameSink = nil }

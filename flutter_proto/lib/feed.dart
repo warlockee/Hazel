@@ -460,6 +460,7 @@ class Slot extends ChangeNotifier {
   }
 
   Future<void> seekTo(double s, {bool exact = false}) async {
+    if (_active) Native.pipBreak();
     final c = ctl;
     if (c == null || !ready) return;
     final d = duration;
