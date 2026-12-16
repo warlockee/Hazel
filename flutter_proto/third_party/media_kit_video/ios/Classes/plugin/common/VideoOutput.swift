@@ -216,6 +216,7 @@ public class VideoOutput: NSObject {
       // 同一个播放器同时只能有一个出图环境：先放掉旧的，再建新的
       VideoOutput.trace?("swap: hwdec set")
       self.proxy.set(nil)
+      self.texture.shutdown()
       self.texture = nil
       VideoOutput.trace?("swap: old texture freed")
       self.makeTexture()

@@ -28,9 +28,17 @@ public class TextureHW: NSObject, FlutterTexture, ResizableTextureProtocol {
     self.initMPV()
   }
 
-  deinit {
+  private var dead = false
+  public func shutdown() {
+    if dead { return }
+    dead = true
     disposePixelBuffer()
     disposeMPV()
+    renderContext = nil
+  }
+
+  deinit {
+    shutdown()
     OpenGLESHelpers.deleteTextureCache(textureCache)
 
     // Deleting the context may cause potential RAM or VRAM memory leaks, as it
@@ -109,6 +117,7 @@ public class TextureHW: NSObject, FlutterTexture, ResizableTextureProtocol {
   }
 
   public func resize(_ size: CGSize) {
+    if dead { return }
     if size.width == 0 || size.height == 0 {
       return
     }
@@ -147,6 +156,7 @@ public class TextureHW: NSObject, FlutterTexture, ResizableTextureProtocol {
   }
 
   public func render(_ size: CGSize) {
+    if dead { return }
     let textureContext = textureContexts.nextAvailable()
     if textureContext == nil {
       return

@@ -24,16 +24,21 @@ public class TextureSW: NSObject, FlutterTexture, ResizableTextureProtocol {
 
     super.init()
 
-    DispatchQueue.main.async {
-      VideoOutput.trace?("TextureSW initMPV begin")
-      self.initMPV()
-      VideoOutput.trace?("TextureSW initMPV end")
-    }
+    // Hazel：当场建好（原来是丢给主线程稍后建）。换出图方式时下一帧马上就来，不能还没建好
+    self.initMPV()
+  }
+
+  private var dead = false
+  public func shutdown() {
+    if dead { return }
+    dead = true
+    disposePixelBuffer()
+    disposeMPV()
+    renderContext = nil
   }
 
   deinit {
-    disposePixelBuffer()
-    disposeMPV()
+    shutdown()
   }
 
   public func copyPixelBuffer() -> Unmanaged<CVPixelBuffer>? {
@@ -76,6 +81,7 @@ public class TextureSW: NSObject, FlutterTexture, ResizableTextureProtocol {
   }
 
   public func resize(_ size: CGSize) {
+    if dead { return }
     if size.width == 0 || size.height == 0 {
       return
     }
@@ -102,6 +108,7 @@ public class TextureSW: NSObject, FlutterTexture, ResizableTextureProtocol {
   }
 
   public func render(_ size: CGSize) {
+    if dead { return }
     let textureContext = textureContexts.nextAvailable()
     if textureContext == nil {
       return
