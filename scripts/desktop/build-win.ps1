@@ -4,6 +4,7 @@
 # 由 scripts/desktop/release.mjs 经 ssh 调用；ssh 进来的会话没有桌面，应用照样能起来放片（实测）。
 param([Parameter(Mandatory = $true)][string]$Version, [Parameter(Mandatory = $true)][string]$Out)
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8  # 输出里有中文，发版脚本要认「冒烟测试通过」那一行
 # ssh 会话的 PATH 是服务启动时的旧值：按注册表里现在的来
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 $env:PUB_CACHE = 'D:\dev\pub-cache'; $env:GOPATH = 'D:\dev\go'
