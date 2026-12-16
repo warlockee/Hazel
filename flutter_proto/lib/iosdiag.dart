@@ -31,7 +31,12 @@ class IosDiag {
   static Future<void> _flush() async {
     _timer = null;
     final api = Store.i.api;
-    if (api == null || _sending || _lines.isEmpty) return;
+    if (_sending || _lines.isEmpty) return;
+    if (api == null) {
+      // 还没登录上：过会儿再试，别把开头那几行丢了
+      _timer = Timer(const Duration(seconds: 4), _flush);
+      return;
+    }
     _sending = true;
     final batch = List.of(_lines);
     try {
@@ -40,5 +45,6 @@ class IosDiag {
       if (ok) _lines.removeRange(0, batch.length.clamp(0, _lines.length));
     } catch (_) {}
     _sending = false;
+    if (_lines.isNotEmpty) _timer ??= Timer(const Duration(seconds: 4), _flush);
   }
 }
