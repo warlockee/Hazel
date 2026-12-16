@@ -1,0 +1,20 @@
+diff --git a/video/out/opengl/hwdec_d3d11egl.c b/video/out/opengl/hwdec_d3d11egl.c
+index 50fcf5a..4d40d36 100644
+--- a/video/out/opengl/hwdec_d3d11egl.c
++++ b/video/out/opengl/hwdec_d3d11egl.c
+@@ -101,11 +101,14 @@ static int init(struct ra_hwdec *hw)
+     GL *gl = ra_gl_get(hw->ra_ctx->ra);
+ 
+     const char *exts = eglQueryString(egl_display, EGL_EXTENSIONS);
++    // Hazel: newer ANGLE lists EGL_EXT_device_query only as a client extension
++    const char *client_exts = eglQueryString(EGL_NO_DISPLAY, EGL_EXTENSIONS);
+     if (!gl_check_extension(exts, "EGL_ANGLE_d3d_share_handle_client_buffer") ||
+         !gl_check_extension(exts, "EGL_ANGLE_stream_producer_d3d_texture") ||
+         !(gl_check_extension(gl->extensions, "GL_OES_EGL_image_external_essl3") ||
+           gl->es == 200) ||
+-        !gl_check_extension(exts, "EGL_EXT_device_query") ||
++        !(gl_check_extension(exts, "EGL_EXT_device_query") ||
++          (client_exts && gl_check_extension(client_exts, "EGL_EXT_device_query"))) ||
+         !(gl->mpgl_caps & MPGL_CAP_TEX_RG))
+         return -1;
+ 

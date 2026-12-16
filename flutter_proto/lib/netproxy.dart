@@ -558,6 +558,12 @@ class MediaProxy {
       if (!gone) await out.close().timeout(const Duration(seconds: 5));
     } catch (_) {}
     dropNext();
+    // 一开头就向服务端要来的那一路，播放器没等到用就走了（快速换片 / 连着跳转）：也得放掉。
+    // 不放的话它一直占着一条流和它那份收发窗口，攒到十几条，整条直连上别的请求一个字节也收不到，
+    // 要等探活超时（4 秒）断开重连才恢复——实测 Windows 上放三四分钟必现一次
+    try {
+      up?.listen((_) {}).cancel();
+    } catch (_) {}
     // 发了一半出错也是直接断开：播放器会从断的地方重连
     out.destroy();
   }
