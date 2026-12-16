@@ -3,6 +3,7 @@
 // 播放器池：只给「当前」和「下一部」建播放器（下一部停稳 2.5 秒后才建：/play 会让服务端预热转码，快速划过的片不要去叫醒它），
 // 其余一律释放。只有当前这一屏有进度条、手势和字幕。
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -591,11 +592,19 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     _resumed = s == AppLifecycleState.resumed;
-    _hideTimer?.cancel();
+    if (_resumed) {
+      _hideTimer?.cancel();
+      _hideTimer = null;
+      _applyVisible();
+      return;
+    }
     // 正在放片时离开应用，系统会把它缩成小窗（画中画）：「不在前台」的通知比「进了小窗」的早到，
-    // 等一下再决定要不要停，免得小窗一出来先卡一下
-    if (!_resumed && _appVisible && _pipKey.startsWith('true/true') && s == AppLifecycleState.inactive) {
-      _hideTimer = Timer(const Duration(milliseconds: 900), _applyVisible);
+    // 这时候先停一下的话小窗反而起不来（系统只给正在放的开小窗）。等一会儿，小窗没出来再停
+    if (_appVisible && _pipKey.startsWith('true/true')) {
+      _hideTimer ??= Timer(const Duration(milliseconds: 1500), () {
+        _hideTimer = null;
+        _applyVisible();
+      });
       return;
     }
     _applyVisible();
@@ -611,13 +620,14 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
   void _onPip() {
     _hideTimer?.cancel();
+    _hideTimer = null;
     _applyVisible();
     _updatePip();
   }
 
   /// 告诉系统：现在离开应用要不要缩成小窗、小窗什么比例、按钮显示播放还是暂停
   void _updatePip() {
-    if (!Native.android) return;
+    if (!Native.android && !Platform.isIOS) return;
     final s = slot, c = s?.ctl;
     final armed = _live && s != null && c != null && s.ready && s.error == null;
     final playing = armed && c.value.isPlaying;

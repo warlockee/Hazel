@@ -72,6 +72,9 @@ dependency_overrides:
     path: third_party/media_kit_libs_macos_video
   media_kit_libs_ios_video:
     path: third_party/media_kit_libs_ios_video
+  # 画面输出这一层的拷贝（官方 2.0.1）：只改了 iOS 部分，为了画中画——进后台前换成不用显卡的出图方式，并把每一帧交给系统的小窗
+  media_kit_video:
+    path: third_party/media_kit_video
 dev_dependencies:
   flutter_test:
     sdk: flutter

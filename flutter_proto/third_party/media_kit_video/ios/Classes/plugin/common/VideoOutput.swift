@@ -1,0 +1,227 @@
+#if canImport(Flutter)
+  import Flutter
+#elseif canImport(FlutterMacOS)
+  import FlutterMacOS
+#endif
+
+// This class creates and manipulates the different types of FlutterTexture,
+// handles resizing, rendering calls, and notify Flutter when a new frame is
+// available to render.
+//
+// To improve the user experience, a worker is used to execute heavy tasks on a
+// dedicated thread.
+public class VideoOutput: NSObject {
+  // Will be called on the main thread
+  public typealias TextureUpdateCallback = (Int64, CGSize) -> Void
+
+  private static let isSimulator: Bool = {
+    let isSim: Bool
+    #if targetEnvironment(simulator)
+      isSim = true
+    #else
+      isSim = false
+    #endif
+    return isSim
+  }()
+
+  private let handle: OpaquePointer
+  private let enableHardwareAcceleration: Bool
+  private let registry: FlutterTextureRegistry
+  private let textureUpdateCallback: TextureUpdateCallback
+  private let worker: Worker = .init()
+  private var width: Int64?
+  private var height: Int64?
+  private var texture: ResizableTextureProtocol!
+  private var textureId: Int64 = -1
+  private var currentSize: CGSize = CGSize.zero
+  private var disposed: Bool = false
+
+  // ── Hazel：画中画 ──
+  /// 每出一帧就交出去一份（系统小窗要自己喂画面）；没人要时是 nil
+  public static var frameSink: ((CVPixelBuffer) -> Void)?
+  /// Flutter 那边登记的一直是它；里面真正出图的可以换（显卡 ↔ 不用显卡）
+  private let proxy = TextureProxy()
+  private var software = false
+
+  init(
+    handle: Int64,
+    configuration: VideoOutputConfiguration,
+    registry: FlutterTextureRegistry,
+    textureUpdateCallback: @escaping TextureUpdateCallback
+  ) {
+    let handle = OpaquePointer(bitPattern: Int(handle))
+    assert(handle != nil, "handle casting")
+
+    self.handle = handle!
+    width = configuration.width
+    height = configuration.height
+    enableHardwareAcceleration = configuration.enableHardwareAcceleration
+    self.registry = registry
+    self.textureUpdateCallback = textureUpdateCallback
+
+    super.init()
+
+    worker.enqueue {
+      self._init()
+    }
+  }
+
+  deinit {
+    worker.cancel()
+
+    disposed = true
+    disposeTextureId()
+  }
+
+  public func setSize(width: Int64?, height: Int64?) {
+    worker.enqueue {
+      self.width = width
+      self.height = height
+    }
+  }
+
+  private func _init() {
+    let enableHardwareAcceleration =
+      VideoOutput.isSimulator ? false : enableHardwareAcceleration
+
+    NSLog(
+      "VideoOutput: enableHardwareAcceleration: \(enableHardwareAcceleration)"
+    )
+
+    if VideoOutput.isSimulator {
+      NSLog(
+        "VideoOutput: warning: hardware rendering is disabled in the iOS simulator, due to an incompatibility with OpenGL ES"
+      )
+    }
+
+    software = !enableHardwareAcceleration
+    makeTexture()
+
+    DispatchQueue.main.sync { [weak self]() in
+      guard let that = self else {
+        return
+      }
+      that.registerTextureId()
+    }
+  }
+
+  // Must be run on the main thread
+  private func registerTextureId() {
+    // Textures must be registered on the platform thread.
+    textureId = registry.register(proxy)
+    // textureUpdateCallback must run on the main thread
+    textureUpdateCallback(textureId, CGSize(width: 0, height: 0))
+  }
+
+  private func disposeTextureId() {
+    let registry_ = self.registry
+    let textureId_ = self.textureId
+    textureId = -1
+    DispatchQueue.main.async {
+      // Textures must be unregistered on the platform thread
+      registry_.unregisterTexture(textureId_)
+    }
+  }
+
+  public func updateCallback() {
+    worker.enqueue {
+      self._updateCallback()
+    }
+  }
+
+  private func _updateCallback() {
+    let size = videoSize
+
+    if size.width == 0 || size.height == 0 {
+      return
+    }
+
+    if currentSize != size {
+      currentSize = size
+
+      texture.resize(size)
+      DispatchQueue.main.sync { [weak self] in
+        guard let that = self else { return }
+        // textureUpdateCallback must run on the main thread
+        that.textureUpdateCallback(that.textureId, size)
+      }
+    }
+
+    if disposed {
+      return
+    }
+
+    texture.render(size)
+    if let sink = VideoOutput.frameSink, let pb = texture.copyPixelBuffer() {
+      sink(pb.takeRetainedValue())
+    }
+    DispatchQueue.main.sync { [weak self] in
+      guard let that = self else { return }
+      // Textures must be marked as available from the main thread
+      that.registry.textureFrameAvailable(that.textureId)
+    }
+  }
+
+    private var videoSize: CGSize {
+        // fixed size
+        if width != nil && height != nil {
+            return CGSize(
+                width: Double(width!),
+                height: Double(height!)
+            )
+        }
+        
+        let params = MPVHelpers.getVideoOutParams(handle)
+        return CGSize(
+            width: Double(width ?? (params.rotate == 0 || params.rotate == 180
+                                    ? params.dw
+                                    : params.dh)),
+            height: Double(height ?? (params.rotate == 0 || params.rotate == 180
+                                      ? params.dh
+                                      : params.dw))
+        )
+  }
+
+  private func makeTexture() {
+    let update: () -> Void = { [weak self] in self?.updateCallback() }
+    texture = software
+      ? SafeResizableTexture(TextureSW(handle: handle, updateCallback: update))
+      : SafeResizableTexture(TextureHW(handle: handle, updateCallback: update))
+    proxy.set(texture)
+    currentSize = CGSize.zero  // 下一帧重新建缓冲
+  }
+
+  /// 画中画：应用到了后台不能再碰显卡（OpenGL ES 在后台会被系统直接杀掉），进后台前换成 CPU 出图，回来再换回去。
+  /// 本来就是 CPU 出图的（模拟器、关了硬件加速）什么都不用做
+  public func setSoftware(_ on: Bool) {
+    worker.enqueue {
+      let want = on || VideoOutput.isSimulator || !self.enableHardwareAcceleration
+      if want == self.software || self.disposed { return }
+      self.software = want
+      // CPU 出图拿不到留在显卡里的解码结果：解码改成“硬解后拷回内存”，换回来时恢复自动
+      mpv_set_property_string(self.handle, "hwdec", want ? "videotoolbox-copy" : "auto")
+      // 同一个播放器同时只能有一个出图环境：先放掉旧的，再建新的
+      self.proxy.set(nil)
+      self.texture = nil
+      self.makeTexture()
+    }
+  }
+}
+
+
+/// Hazel：登记给 Flutter 的那张“画”，里面真正出图的对象可以换
+public class TextureProxy: NSObject, FlutterTexture {
+  private let lock = NSLock()
+  private var target: FlutterTexture?
+  func set(_ t: FlutterTexture?) {
+    lock.lock()
+    target = t
+    lock.unlock()
+  }
+  public func copyPixelBuffer() -> Unmanaged<CVPixelBuffer>? {
+    lock.lock()
+    let t = target
+    lock.unlock()
+    return t?.copyPixelBuffer()
+  }
+}

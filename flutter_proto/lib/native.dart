@@ -20,7 +20,7 @@ class Native {
     return _physical.stream;
   }
 
-  /// 安卓：现在是不是画中画小窗
+  /// 安卓 / iPhone：现在是不是画中画小窗
   static final pipOn = ValueNotifier<bool>(false);
   static final _pipToggle = StreamController<void>.broadcast();
   /// 小窗上的「播放 / 暂停」被点了
@@ -31,9 +31,11 @@ class Native {
 
   /// 安卓：告诉系统现在离开应用时要不要缩成小窗（armed：当前屏上有片可放；playing：正在放）和画面比例
   static Future<void> setPip({required bool armed, required bool playing, int w = 16, int h = 9}) async {
-    if (!android) return;
+    if (!android && !Platform.isIOS) return;
     _listen();
-    await _quiet('setPip', {'armed': armed, 'playing': playing, 'w': w, 'h': h});
+    try {
+      await _ch.invokeMethod('setPip', {'armed': armed, 'playing': playing, 'w': w, 'h': h});
+    } catch (_) {}
   }
 
   static bool _listening = false;
