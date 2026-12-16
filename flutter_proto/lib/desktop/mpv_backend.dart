@@ -22,6 +22,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
+import '../iosdiag.dart';
 import '../api.dart' show appName;
 import '../netproxy.dart';
 import 'smoke.dart';
@@ -266,7 +267,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
 
     smokeReport('open $resource');
     _urls[textureId] = resource;
-    if (playStatsOn && np is NativePlayer) {
+    if ((playStatsOn || Platform.isIOS) && np is NativePlayer) {
       final sw = Stopwatch()..start();
       final st = playStatFor(resource);
       unawaited(videoController.waitUntilFirstFrameRendered.then((_) async {
@@ -277,6 +278,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
           st.video = '${await np.getProperty('video-codec')} ${await np.getProperty('width')}x${await np.getProperty('height')}';
         } catch (_) {}
         st.changed();
+        IosDiag.add('first frame ${st.firstMs}ms ${st.decoder} ${st.video} direct=${resource.startsWith('http://127.0.0.1')}');
       }).catchError((_) {}));
     }
     await player.open(
@@ -347,9 +349,11 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     if (exact && np is NativePlayer) {
       return np.command(['seek', (position.inMilliseconds / 1000).toStringAsFixed(3), 'absolute+exact']);
     }
-    if (!playStatsOn || np is! NativePlayer || url == null) return player?.seek(position);
+    final diag = Platform.isIOS;
+    if (!(playStatsOn || diag) || np is! NativePlayer || url == null) return player?.seek(position);
     final sw = Stopwatch()..start();
     await player!.seek(position);
+    final cmdMs = sw.elapsedMilliseconds;
     // mpv 的 seeking 属性：从下命令到新位置的画面出来之前一直是 yes
     unawaited(() async {
       try {
@@ -361,6 +365,12 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
         playStatFor(url)
           ..seekMs = sw.elapsedMilliseconds
           ..changed();
+        if (diag) {
+          IosDiag.add('seek to=${(position.inMilliseconds / 1000).toStringAsFixed(1)} cmd=${cmdMs}ms done=${sw.elapsedMilliseconds}ms '
+              'hw=${await np.getProperty('hwdec-current')} cache=${await np.getProperty('demuxer-cache-duration')} '
+              'codec=${await np.getProperty('video-codec')} ${await np.getProperty('width')}x${await np.getProperty('height')} '
+              'fps=${await np.getProperty('container-fps')} br=${await np.getProperty('video-bitrate')} drop=${await np.getProperty('frame-drop-count')}');
+        }
       } catch (_) {}
     }());
   }
