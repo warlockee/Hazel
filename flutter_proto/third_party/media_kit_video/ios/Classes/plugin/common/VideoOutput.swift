@@ -42,6 +42,8 @@ public class VideoOutput: NSObject {
   /// Hazel 诊断：直接落盘的跟踪（见 Runner 的 HGCrash）
   public static var trace: ((String) -> Void)?
   private var traceFrames = 0
+  /// 换出图方式后，等内核把画面重新接上再往界面上送（最多等到这个时刻）；0 = 没在等
+  private var holdUntil: TimeInterval = 0
   /// Flutter 那边登记的一直是它；里面真正出图的可以换（显卡 ↔ 不用显卡）
   private let proxy = TextureProxy()
   private var software = false
@@ -156,6 +158,17 @@ public class VideoOutput: NSObject {
       return
     }
 
+    if holdUntil > 0 {
+      var ready = ProcessInfo.processInfo.systemUptime > holdUntil
+      if !ready, let c = mpv_get_property_string(handle, "vo-configured") {
+        ready = String(cString: c) == "yes"
+        mpv_free(c)
+      }
+      if !ready { return }
+      holdUntil = 0
+      proxy.hold(false)
+      VideoOutput.trace?("swap: video back, showing")
+    }
     let tr = traceFrames > 0
     if tr { traceFrames -= 1; VideoOutput.trace?("frame: render \(Int(size.width))x\(Int(size.height)) sw=\(software)") }
     texture.render(size)
@@ -222,6 +235,8 @@ public class VideoOutput: NSObject {
         mpv_free(c)
         if v != "no" && !v.isEmpty { vid = v }
       }
+      self.proxy.hold(true)
+      self.holdUntil = ProcessInfo.processInfo.systemUptime + 2
       self.proxy.set(nil)
       self.texture.shutdown()
       self.texture = nil
@@ -243,10 +258,25 @@ public class TextureProxy: NSObject, FlutterTexture {
     target = t
     lock.unlock()
   }
+  /// 换出图方式的那一小会儿：新的还没出第一帧（内核重开画面时会先画几帧黑的），界面上先留着换之前的最后一帧
+  private var last: CVPixelBuffer?
+  private var holding = false
+  func hold(_ on: Bool) {
+    lock.lock()
+    holding = on
+    lock.unlock()
+  }
   public func copyPixelBuffer() -> Unmanaged<CVPixelBuffer>? {
     lock.lock()
-    let t = target
+    let t = target, h = holding, l = last
     lock.unlock()
-    return t?.copyPixelBuffer()
+    if h, let l = l { return Unmanaged.passRetained(l) }
+    guard let pb = t?.copyPixelBuffer() else {
+      return l.map { Unmanaged.passRetained($0) }
+    }
+    lock.lock()
+    last = pb.takeUnretainedValue()
+    lock.unlock()
+    return pb
   }
 }
