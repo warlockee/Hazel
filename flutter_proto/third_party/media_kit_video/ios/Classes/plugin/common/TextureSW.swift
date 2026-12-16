@@ -25,7 +25,9 @@ public class TextureSW: NSObject, FlutterTexture, ResizableTextureProtocol {
     super.init()
 
     DispatchQueue.main.async {
+      VideoOutput.trace?("TextureSW initMPV begin")
       self.initMPV()
+      VideoOutput.trace?("TextureSW initMPV end")
     }
   }
 

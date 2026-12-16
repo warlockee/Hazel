@@ -39,6 +39,9 @@ public class VideoOutput: NSObject {
   // ── Hazel：画中画 ──
   /// 每出一帧就交出去一份（系统小窗要自己喂画面）；没人要时是 nil
   public static var frameSink: ((CVPixelBuffer) -> Void)?
+  /// Hazel 诊断：直接落盘的跟踪（见 Runner 的 HGCrash）
+  public static var trace: ((String) -> Void)?
+  private var traceFrames = 0
   /// Flutter 那边登记的一直是它；里面真正出图的可以换（显卡 ↔ 不用显卡）
   private let proxy = TextureProxy()
   private var software = false
@@ -139,7 +142,9 @@ public class VideoOutput: NSObject {
     if currentSize != size {
       currentSize = size
 
+      VideoOutput.trace?("resize \(Int(size.width))x\(Int(size.height)) sw=\(software)")
       texture.resize(size)
+      VideoOutput.trace?("resized, main.sync")
       DispatchQueue.main.sync { [weak self] in
         guard let that = self else { return }
         // textureUpdateCallback must run on the main thread
@@ -151,15 +156,20 @@ public class VideoOutput: NSObject {
       return
     }
 
+    let tr = traceFrames > 0
+    if tr { traceFrames -= 1; VideoOutput.trace?("frame: render \(Int(size.width))x\(Int(size.height)) sw=\(software)") }
     texture.render(size)
+    if tr { VideoOutput.trace?("frame: rendered") }
     if let sink = VideoOutput.frameSink, let pb = texture.copyPixelBuffer() {
       sink(pb.takeRetainedValue())
     }
+    if tr { VideoOutput.trace?("frame: sunk, main.sync") }
     DispatchQueue.main.sync { [weak self] in
       guard let that = self else { return }
       // Textures must be marked as available from the main thread
       that.registry.textureFrameAvailable(that.textureId)
     }
+    if tr { VideoOutput.trace?("frame: done") }
   }
 
     private var videoSize: CGSize {
@@ -194,16 +204,22 @@ public class VideoOutput: NSObject {
   /// 画中画：应用到了后台不能再碰显卡（OpenGL ES 在后台会被系统直接杀掉），进后台前换成 CPU 出图，回来再换回去。
   /// 本来就是 CPU 出图的（模拟器、关了硬件加速）什么都不用做
   public func setSoftware(_ on: Bool) {
+    VideoOutput.trace?("setSoftware(\(on)) queued")
     worker.enqueue {
       let want = on || VideoOutput.isSimulator || !self.enableHardwareAcceleration
+      VideoOutput.trace?("setSoftware(\(on)) run want=\(want) now=\(self.software) disposed=\(self.disposed)")
       if want == self.software || self.disposed { return }
       self.software = want
+      self.traceFrames = 4
       // CPU 出图拿不到留在显卡里的解码结果：解码改成“硬解后拷回内存”，换回来时恢复自动
       mpv_set_property_string(self.handle, "hwdec", want ? "videotoolbox-copy" : "auto")
       // 同一个播放器同时只能有一个出图环境：先放掉旧的，再建新的
+      VideoOutput.trace?("swap: hwdec set")
       self.proxy.set(nil)
       self.texture = nil
+      VideoOutput.trace?("swap: old texture freed")
       self.makeTexture()
+      VideoOutput.trace?("swap: new texture made")
     }
   }
 }

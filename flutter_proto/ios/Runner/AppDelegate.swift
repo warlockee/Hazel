@@ -65,12 +65,37 @@ final class HGNative {
 private var hgCrashFd: Int32 = -1
 private var hgFrames = [UnsafeMutableRawPointer?](repeating: nil, count: 96)
 enum HGCrash {
+  /// 直接落盘的一行（任何线程都能调；不经过主线程，主线程卡死了也记得下来）
+  static func trace(_ m: String) {
+    let s = String(format: "T %.3f %@ %@\n", ProcessInfo.processInfo.systemUptime, Thread.isMainThread ? "main" : "bg", m)
+    s.withCString { _ = write(hgCrashFd, $0, strlen($0)) }
+  }
+
+  /// 主线程还活着吗：后台线程每秒问一次，1 秒没应就记一笔
+  static func watchMain(seconds: Int) {
+    DispatchQueue.global().async {
+      for i in 0..<seconds {
+        let sem = DispatchSemaphore(value: 0)
+        DispatchQueue.main.async { sem.signal() }
+        if sem.wait(timeout: .now() + 1) == .timedOut {
+          trace("MAIN BLOCKED at +\(i)s")
+          sem.wait()
+          trace("main back")
+        } else {
+          Thread.sleep(forTimeInterval: 1)
+        }
+      }
+      trace("watch end")
+    }
+  }
+
   static func install() {
     hgCrashFd = open(NSTemporaryDirectory() + "hazel-crash.txt", O_WRONLY | O_CREAT | O_APPEND, 0o644)
     NSSetUncaughtExceptionHandler { e in
       let s = "EXC \(e.name.rawValue) \(e.reason ?? "")\n" + e.callStackSymbols.joined(separator: "\n") + "\n"
       s.withCString { _ = write(hgCrashFd, $0, strlen($0)) }
     }
+    VideoOutput.trace = { HGCrash.trace($0) }
     for sig in [SIGABRT, SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGFPE] {
       signal(sig) { n in
         var d: [UInt8] = [83, 73, 71, 32, UInt8(48 + (n / 10) % 10), UInt8(48 + n % 10), 10]
@@ -172,6 +197,7 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
         guard let s = self, s.armed, s.playing else { return }
         s.log("resignActive -> software possible=\(s.controller?.isPictureInPicturePossible ?? false) auto=\(s.controller?.canStartPictureInPictureAutomaticallyFromInline ?? false) cat=\(AVAudioSession.sharedInstance().category.rawValue) layer=\(s.layer.status.rawValue) hostInWindow=\(s.host?.window != nil)")
         VideoOutputManager.shared?.setSoftware(true)
+        HGCrash.watchMain(seconds: 20)
       }
       nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
         guard let s = self, !s.pipActive else { return }
@@ -183,6 +209,7 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
 
   private func log(_ m: String) {
     NSLog("HGPip: \(m)")
+    HGCrash.trace("pip \(m)")
     DispatchQueue.main.async { self.onEvent?("log", "pip \(m)") }
   }
 

@@ -28,7 +28,8 @@ class IosDiag {
       final c = File('${Directory.systemTemp.path}/hazel-crash.txt');
       if (c.existsSync() && c.lengthSync() > 0) {
         final when = c.lastModifiedSync().toUtc().toIso8601String();
-        for (final l in c.readAsStringSync().split('\n').take(120)) {
+        final all = c.readAsStringSync().split('\n');
+        for (final l in all.skip(all.length > 160 ? all.length - 160 : 0)) {
           if (l.isNotEmpty) _lines.add('CRASH $when| $l');
         }
         c.writeAsStringSync('');
