@@ -11,6 +11,7 @@ import media_kit_video
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     HGCrash.install()
+    AVAudioSession.hzKeepActive()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -69,6 +70,26 @@ final class HGNative {
     if o == last { return }
     last = o
     channel?.invokeMethod("physical", arguments: o)
+  }
+}
+
+// 播放内核每关掉一个播放器（滑到下一部时上一部的、预先备着的）都会把整个应用的音频会话停用一次，
+// 正在放的那一部的声音输出跟着被系统停掉：声音卡在 0.5 秒处，画面等声音，于是“新片开头卡两秒”。
+// 会话什么时候停用由应用说了算：内核发来的“停用”一律不执行
+extension AVAudioSession {
+  @objc func hz_setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws {
+    if !active {
+      HGCrash.trace("audio setActive(false) ignored")
+      return
+    }
+    try hz_setActive(active, options: options)
+  }
+
+  static func hzKeepActive() {
+    guard let a = class_getInstanceMethod(AVAudioSession.self, #selector(AVAudioSession.setActive(_:options:))),
+      let b = class_getInstanceMethod(AVAudioSession.self, #selector(AVAudioSession.hz_setActive(_:options:)))
+    else { return }
+    method_exchangeImplementations(a, b)
   }
 }
 
