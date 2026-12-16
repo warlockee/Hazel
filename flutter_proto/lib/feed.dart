@@ -373,7 +373,8 @@ class FeedView extends StatefulWidget {
 }
 
 class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
-  late final PageController pages = PageController(initialPage: widget.initialIndex);
+  late PageController pages = PageController(initialPage: widget.initialIndex);
+  int _pagesGen = 0;
   late int index = widget.initialIndex;
   final slots = <int, Slot>{}; // 按片子 id
   Timer? _nextTimer;
@@ -595,10 +596,15 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   }
 
   void _exitFull() {
-    setState(() => fullscreen = false);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && pages.hasClients && pages.page?.round() != index) pages.jumpToPage(index);
+    // 全屏里换过片，藏着的那一列还停在原来那一格，隐藏状态下再叫它跳也不可靠（跳不到位就是黑屏）：
+    // 直接换一列新的，从当前这部开始
+    final old = pages;
+    setState(() {
+      fullscreen = false;
+      pages = PageController(initialPage: index);
+      _pagesGen++;
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
     fullscreenOn.value = false;
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     Native.orientation('portrait');
@@ -648,6 +654,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
           Offstage(
             offstage: fullscreen,
             child: PageView.builder(
+              key: ValueKey(_pagesGen),
               controller: pages,
               scrollDirection: Axis.vertical,
               physics: scrollLocked ? const NeverScrollableScrollPhysics() : const PageScrollPhysics(),
