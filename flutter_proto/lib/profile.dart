@@ -314,10 +314,10 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
             _section(L.secOther),
             ListTile(
-              title: Text(L.checkUpdates),
-              subtitle: Text(L.currentVersion(version)),
+              title: Text(storeBuild ? L.currentVersion(version) : L.checkUpdates),
+              subtitle: storeBuild ? null : Text(L.currentVersion(version)),
               trailing: checking ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : null,
-              onTap: checking
+              onTap: checking || storeBuild
                   ? null
                   : () async {
                       setState(() => checking = true);

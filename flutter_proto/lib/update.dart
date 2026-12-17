@@ -16,6 +16,10 @@ import 'lang.dart';
 
 const updateManifest = String.fromEnvironment('HAZEL_UPDATE', defaultValue: 'https://get.infer.ing/latest.json');
 
+/// 应用商店版（编译时 --dart-define=HAZEL_STORE=true）：商店不允许应用绕过商店自己更新，
+/// 所以不查清单、不下载安装包，设置页里只显示版本号。官网直装版不受影响
+const storeBuild = bool.fromEnvironment('HAZEL_STORE');
+
 enum UpdateResult { upToDate, shown, skipped, failed }
 
 class Release {
@@ -44,7 +48,7 @@ class Updater {
 
   /// 自动检查（manual=false）受冷却和「以后再说」限制；设置页的手动检查不受限制
   static Future<UpdateResult> check(BuildContext context, {bool manual = false}) async {
-    if (!Platform.isAndroid || _open) return UpdateResult.skipped;
+    if (storeBuild || !Platform.isAndroid || _open) return UpdateResult.skipped;
     final now = DateTime.now();
     if (!manual && _lastAuto != null && now.difference(_lastAuto!) < const Duration(hours: 6)) return UpdateResult.skipped;
     if (!manual) _lastAuto = now;

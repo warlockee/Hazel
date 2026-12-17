@@ -35,6 +35,7 @@ class DeskUpdater {
   }
 
   static Future<UpdateResult> check(BuildContext context, {bool manual = false}) async {
+    if (storeBuild) return UpdateResult.skipped;
     _timer ??= Timer.periodic(const Duration(hours: 6), (_) {
       if (context.mounted) check(context);
     });
