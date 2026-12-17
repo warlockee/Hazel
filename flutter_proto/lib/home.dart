@@ -159,6 +159,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           startTime = h.t;
         }
       }
+      if (benchFilm > 0) {
+        try {
+          final f = await widget.api.detail(benchFilm);
+          items.removeWhere((x) => x.id == benchFilm);
+          items.insert(0, f);
+        } catch (_) {}
+      }
       pages = p.pages;
       page = 1;
       // 队列里的片要是排在第一个：先播它（从队列里拿掉）

@@ -167,6 +167,38 @@ class MediaProxy {
     await start().catchError((_) {});
   }
 
+  /* ── 音画分开存放的文件 ──
+   * 有的 MP4 把同一时刻的声音和画面存在相隔几百 MB 的两处（实测一部 2.4GB 的片，最远隔 845MB）。
+   * 播放器读这种文件要在两处之间来回跳，每跳一次就是一个新请求：读 30 秒的内容要发 1449 个请求，
+   * 只读画面或只读声音各只要 4 个。表现是跳转之后要等 3～17 秒。
+   * 这里只负责认出来：同一部片的请求在相隔很远的两处之间来回交替。认出来以后由播放器那边
+   * 把声音另开一路读（mpv_backend：audio-add），两路各读各的，就不用来回跳了 */
+  static int served = 0; // 播放器一共发来过多少个取数据的请求（实测用）
+  static void Function(String key)? onSplit;
+  static final Set<String> _split = {};
+  final Map<String, List<(DateTime, int)>> _jumps = {};
+  static const _splitFar = 8 * 1024 * 1024;
+
+  /// 这个地址（wrap 给出的本机地址）是不是已经认出来是音画分开存放的
+  static bool isSplit(String localUrl) => _split.any((k) => localUrl.contains('/$k/'));
+
+  void _noteJump(String key, int start) {
+    if (_split.contains(key)) return;
+    final now = DateTime.now(), l = _jumps.putIfAbsent(key, () => []);
+    l.add((now, start));
+    l.removeWhere((e) => now.difference(e.$1) > const Duration(seconds: 2));
+    if (_jumps.length > 8) _jumps.remove(_jumps.keys.first);
+    // 2 秒内至少 4 次「跳到很远的地方，而且回到了上上次那一带」：A B A B A B
+    var n = 0;
+    for (var i = 2; i < l.length; i++) {
+      if ((l[i].$2 - l[i - 1].$2).abs() > _splitFar && (l[i].$2 - l[i - 2].$2).abs() < _splitFar) n++;
+    }
+    if (n < 4) return;
+    _split.add(key);
+    _jumps.remove(key);
+    onSplit?.call(key);
+  }
+
   bool _can(String url) => _srv != null && (url.startsWith('http://') || url.startsWith('https://')) && !url.contains('.m3u8');
 
   static String _ext(String url) => (RegExp(r'\.(\w{2,4})(?:\?|$)').firstMatch(url)?.group(1) ?? 'bin').toLowerCase();
@@ -449,7 +481,11 @@ class MediaProxy {
     final range = q.headers.value('range');
     final m = RegExp(r'^bytes=(\d+)-$').firstMatch(range ?? 'bytes=0-');
     // 播放器要的都是「从某处到结尾」；别的形式（HEAD、有头有尾的范围）原样转给服务端
-    if (q.method == 'GET' && m != null) return _serve(q, url, int.parse(m.group(1)!), range != null);
+    if (q.method == 'GET' && m != null) {
+      served++;
+      _noteJump(seg[1], int.parse(m.group(1)!));
+      return _serve(q, url, int.parse(m.group(1)!), range != null);
+    }
     await _pass(q, url, range);
   }
 

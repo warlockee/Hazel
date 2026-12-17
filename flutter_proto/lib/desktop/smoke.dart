@@ -16,6 +16,11 @@ final _server = _get('HAZEL_SMOKE_SERVER', const String.fromEnvironment('HAZEL_S
 final bool smoke = _server.isNotEmpty;
 /// 流畅度实测（desktop/bench.dart）要几部片：环境变量 HAZEL_BENCH，或者编译时的 --dart-define（iPhone / iPad 上只能这样给）
 final int benchFilms = int.tryParse(_env['HAZEL_BENCH'] ?? '') ?? const int.fromEnvironment('HAZEL_BENCH');
+/// 实测时指定第一部放哪部片（HAZEL_BENCH_FILM=<片的 id>）：查某一部片的毛病用
+final int benchFilm = int.tryParse(_env['HAZEL_BENCH_FILM'] ?? '') ?? const int.fromEnvironment('HAZEL_BENCH_FILM');
+
+/// 实测时关掉「音画分开存放的文件另开一路读声音」（HAZEL_BENCH_NOSPLIT=1）：量改之前是什么样
+final bool benchNoSplit = _env['HAZEL_BENCH_NOSPLIT'] == '1';
 final _out = _get('HAZEL_SMOKE_OUT', smoke || benchFilms > 0 ? '${Directory.systemTemp.path}/hazel-smoke.txt' : '');
 
 Future<void> smokeLogin() async {

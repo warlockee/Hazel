@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import '../feed.dart' show Slot;
+import '../netproxy.dart';
 import 'smoke.dart';
 
 bool _running = false;
@@ -106,6 +107,7 @@ Future<void> runBench({required Slot? Function() slot, required void Function() 
     final dur = cur.duration;
     if (dur > 30) {
       for (final f in const [0.5, 0.2, 0.8, 0.35, 0.65, 0.66]) {
+        final req0 = MediaProxy.served;
         final sw = Stopwatch()..start();
         final target = dur * f;
         await cur.seekTo(target);
@@ -120,7 +122,7 @@ Future<void> runBench({required Slot? Function() slot, required void Function() 
         final landed = await pos(cur);
         final move = await untilMoving(cur, sw, from: landed);
         final w = await watch(cur, 2000);
-        smokeReport('bench seek film=${cur.film.id} to=${(f * 100).round()}% done=${done}ms move=${move}ms $w');
+        smokeReport('bench seek film=${cur.film.id} to=${(f * 100).round()}% done=${done}ms move=${move}ms req=${MediaProxy.served - req0} $w');
       }
     }
     // 停够久，让下一部预先备好，再换

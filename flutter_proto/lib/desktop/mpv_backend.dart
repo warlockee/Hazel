@@ -171,6 +171,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
 
     _players.remove(textureId);
     _urls.remove(textureId);
+    _splitDone.remove(textureId);
     _videoControllers.remove(textureId);
     _streamControllers.remove(textureId);
     _streamSubscriptions.remove(textureId);
@@ -294,6 +295,14 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
 
     smokeReport('open $resource');
     _urls[textureId] = resource;
+    // 音画分开存放的文件：声音另开一路读（见 netproxy 的 onSplit）。放着放着才认出来的当场加；
+    // 已经认出来过的，这次一打开就加
+    MediaProxy.onSplit ??= (key) {
+      for (final e in _urls.entries) {
+        if (e.value.contains('/$key/')) _splitAudio(e.key);
+      }
+    };
+    if (MediaProxy.isSplit(resource)) unawaited(completer.future.then((_) => _splitAudio(textureId)).catchError((_) {}));
     if ((playStatsOn || Platform.isIOS) && np is NativePlayer) {
       final sw = Stopwatch()..start();
       final st = playStatFor(resource);
@@ -356,6 +365,15 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
   @override
   Future<void> pause(int textureId) async {
     return _players[textureId]?.pause();
+  }
+
+  final Set<int> _splitDone = {};
+
+  void _splitAudio(int textureId) {
+    final np = _players[textureId]?.platform, url = _urls[textureId];
+    if (benchNoSplit || np is! NativePlayer || url == null || !_splitDone.add(textureId)) return;
+    smokeReport('split audio');
+    unawaited(np.command(['audio-add', url, 'select']).catchError((_) {}));
   }
 
   /// Sets the volume to a range between 0.0 and 1.0.
