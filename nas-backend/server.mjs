@@ -129,27 +129,6 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "bas
 const stableId = (rel) => crypto.createHash("sha1").update(rel).digest().readUInt32BE(0) % 2_000_000_000 + 1;
 const FILE_STAT = new Map(); // file -> { size, mtimeMs }
 
-// 扩展名是视频、内容其实是压缩包的文件（开头是 7z / zip / rar / gzip / xz / bzip2 的标记）：不进片库。
-// 只认这几种确定不是视频的开头，别的一律放行。每个文件只读开头 8 个字节，按「路径 + 大小 + 修改时间」记住结果
-const NOT_VIDEO = new Map();
-const ARCHIVE_SIG = ["377abcaf271c", "504b0304", "526172211a07", "1f8b08", "fd377a585a00", "425a68"];
-async function notVideo(p, st) {
-  const key = `${p}|${st.size}|${st.mtimeMs}`;
-  if (NOT_VIDEO.has(key)) return NOT_VIDEO.get(key);
-  let bad = false;
-  try {
-    const fh = await fsp.open(p, "r");
-    try {
-      const { bytesRead, buffer } = await fh.read(Buffer.alloc(8), 0, 8, 0);
-      const hex = buffer.subarray(0, bytesRead).toString("hex");
-      bad = ARCHIVE_SIG.some((x) => hex.startsWith(x));
-    } finally { await fh.close(); }
-  } catch { return false; } // 读不了的这次先放行，不记结果
-  if (bad) console.warn("skip (压缩包，不是视频)", path.basename(p));
-  NOT_VIDEO.set(key, bad);
-  return bad;
-}
-
 async function walk(dir, rel, out) {
   let entries;
   try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch (e) { console.warn("skip", dir, e.message); return; }
@@ -162,7 +141,7 @@ async function walk(dir, rel, out) {
     else if (e.isFile() && VIDEO_EXT.has(path.extname(e.name).toLowerCase())) {
       jobs.push((async () => {
         const st = await fsp.stat(p).catch(() => null);
-        if (!st || await notVideo(p, st)) return;
+        if (!st) return;
         const stem = path.basename(e.name, path.extname(e.name));
         const side = IMAGE_EXT.map((x) => stem + x).find((n) => names.has(n));
         FILE_STAT.set(p, { size: st.size, mtimeMs: st.mtimeMs });
@@ -193,8 +172,9 @@ function scan() {
     const t0 = Date.now();
     try {
       await fsp.access(MEDIA_DIR); // 根目录读不到（共享没挂载）直接抛错，保留旧片库
-      const found = [];
-      await walk(MEDIA_DIR, [], found);
+      const all = [];
+      await walk(MEDIA_DIR, [], all);
+      const found = all.filter((v) => !cachedProbe(v.files[0])?.bad); // 查过、播不了的不进片库
       const prev = LIBRARY.list.length;
       if (prev > 0 && (found.length === 0 || found.length < prev * 0.5) && suspect < 1) {
         suspect++;
@@ -228,14 +208,33 @@ setInterval(() => { if (probeDirty) { probeDirty = false; fsp.writeFile(PROBE_FI
 const probeKey = (file) => { const s = FILE_STAT.get(file); return s ? `${file}|${s.size}|${Math.round(s.mtimeMs)}` : file; };
 const cachedProbe = (file) => PROBES[probeKey(file)];
 const probeJobs = new Map();
+/** 刚查出播不了的文件：马上从片库里拿掉（不等下次扫描） */
+function dropUnplayable(file, why) {
+  const list = LIBRARY.list.filter((v) => v.files[0] !== file);
+  if (list.length === LIBRARY.list.length) return;
+  console.warn(`[scan] 播不了，不进片库（${why}）：${path.basename(file)}`);
+  const cats = new Map();
+  for (const v of list) { const c = cats.get(v.category) || { name: v.category, count: 0, latest: 0 }; c.count++; c.latest = Math.max(c.latest, v.mtime); cats.set(v.category, c); }
+  LIBRARY = { ...LIBRARY, list, byId: new Map(list.map((v) => [v.id, v])), categories: [...cats.values()].sort((a, b) => b.latest - a.latest), version: libraryVersion(list) };
+}
 function probe(file) {
   const hit = cachedProbe(file);
-  if (hit) return Promise.resolve(hit);
+  if (hit) return hit.bad ? Promise.reject(new Error("播不了：" + hit.bad)) : Promise.resolve(hit);
   if (!probeJobs.has(file)) {
     probeJobs.set(file, probeSem.run(async () => {
-      const { stdout } = await execFileP("ffprobe", ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", file], { maxBuffer: 16e6 });
+      // 播不了的文件（不是视频、文件坏了、里面没有画面）记下来，不进片库（见 scan）。
+      // 只认 ffprobe 明确说内容不对的那几种；读盘出错、超时这类可能是网络盘一时的问题，不记，下次再试
+      const unplayable = (why) => { PROBES[probeKey(file)] = { bad: why }; probeDirty = true; dropUnplayable(file, why); return new Error("播不了：" + why); };
+      let stdout;
+      try {
+        ({ stdout } = await execFileP("ffprobe", ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", file], { maxBuffer: 16e6 }));
+      } catch (e) {
+        const m = /Invalid data found when processing input|moov atom not found/.exec(String(e.stderr || ""));
+        throw m ? unplayable(m[0]) : e;
+      }
       const j = JSON.parse(stdout);
-      const v = j.streams.find((s) => s.codec_type === "video");
+      const v = (j.streams || []).find((s) => s.codec_type === "video");
+      if (!v) throw unplayable("no video stream");
       const a = j.streams.find((s) => s.codec_type === "audio");
       const r = { duration: Math.round(Number(j.format.duration) || 0), dur: Number(j.format.duration) || 0, vcodec: v?.codec_name, acodec: a?.codec_name, pixfmt: v?.pix_fmt };
       PROBES[probeKey(file)] = r; probeDirty = true;

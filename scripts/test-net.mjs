@@ -13,7 +13,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hazel-net-"));
 execFileSync(go, ["build", "-o", dir, "./cmd/hazel-net", "./cmd/hazel-nettest"], { cwd: "net", stdio: "inherit", env: { ...process.env, CGO_ENABLED: "0" } });
 
 fs.mkdirSync(path.join(dir, "media", "分类"), { recursive: true });
-fs.writeFileSync(path.join(dir, "media", "分类", "a.mp4"), Buffer.alloc(300_000, 7));
+// 要是真的视频：服务端会把播不了的文件从片库里拿掉
+execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=1", "-pix_fmt", "yuv420p", path.join(dir, "media", "分类", "a.mp4")]);
 const DATA = path.join(dir, "data"); fs.mkdirSync(DATA);
 const rnd = () => 20000 + Math.floor(Math.random() * 20000);
 const PORT = rnd(), NETPORT = rnd(), TPORT = rnd(), T2PORT = rnd();

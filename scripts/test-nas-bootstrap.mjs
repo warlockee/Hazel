@@ -1,5 +1,5 @@
 // 零配置启动：只给 DATA_DIR——自动生成签名密钥、第一次启动自动建第一个管理员并打印连接码，重启后密钥与设备都不变。
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -7,7 +7,8 @@ import path from "node:path";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hazel-boot-"));
 fs.mkdirSync(path.join(dir, "media", "分类"), { recursive: true });
-fs.writeFileSync(path.join(dir, "media", "分类", "a.mp4"), Buffer.alloc(4096, 1));
+// 要是真的视频：服务端会把播不了的文件从片库里拿掉
+execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=1", "-pix_fmt", "yuv420p", path.join(dir, "media", "分类", "a.mp4")]);
 const DATA = path.join(dir, "data");
 const run = async () => {
   const PORT = 19000 + Math.floor(Math.random() * 900);

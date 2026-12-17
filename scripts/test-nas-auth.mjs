@@ -7,7 +7,8 @@ import path from "node:path";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hazel-auth-"));
 fs.mkdirSync(path.join(dir, "media", "分类"), { recursive: true });
-fs.writeFileSync(path.join(dir, "media", "分类", "a.mp4"), Buffer.alloc(4096, 1));
+// 要是真的视频：服务端会把播不了的文件从片库里拿掉
+execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=1", "-pix_fmt", "yuv420p", path.join(dir, "media", "分类", "a.mp4")]);
 const CODES = path.join(dir, "codes.json");
 const cli = (...a) => execFileSync("node", ["nas-backend/codes.mjs", ...a], { env: { ...process.env, HAZEL_CODES: CODES }, encoding: "utf8" });
 const out1 = cli("add", "手机"), out2 = cli("add", "平板"), outA = cli("add", "管理员", "--admin");
