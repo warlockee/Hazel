@@ -272,6 +272,7 @@ if (benchFilms > 0) smokeReport('bench open FAILED film=${film.id} active=$_acti
       }
       final stuck = pos >= dur - 2 && now.difference(_stuckSince).inSeconds >= 3 && _active;
       if (atEnd || stuck) {
+        IosDiag.add('ended film=${film.id} pos=${pos.toStringAsFixed(1)} dur=${dur.toStringAsFixed(1)} completed=${v.isCompleted} playing=${v.isPlaying} stuck=$stuck');
         ended = true;
         c.pause();
         _save(dur, dur);
@@ -799,6 +800,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
   void _onPage(int i) {
     if (i == index) return;
+    IosDiag.add('page $index -> $i ended=${slot?.ended} full=$fullscreen');
     setState(() {
       index = i;
       zoom = 1;
@@ -1870,6 +1872,9 @@ class _OverlayState extends State<_Overlay> {
                       ),
                     ),
                   ),
+                // 手指在进度条上稍微带一点上下方向，外面那一列（上下滑换片）会把手势抢走，片子就被换掉了：
+                // 进度条这一条上的竖向拖动自己收下，不往外传
+                Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onVerticalDragStart: (_) {}, onVerticalDragUpdate: (_) {}, onVerticalDragEnd: (_) {})),
                 Slider(
                 value: frac.clamp(0.0, 1.0),
                 secondaryTrackValue: buffered.clamp(0.0, 1.0),
