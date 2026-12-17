@@ -90,6 +90,7 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
 
   void goTab(int t) {
     pages.currentState?.popUntil((r) => r.isFirst);
+    leaveTyping(); // 搜索框的焦点不带到别的标签页去
     setState(() => tabN.value = t);
     if (t == 1) WidgetsBinding.instance.addPostFrameCallback((_) => searchFocus.requestFocus());
   }

@@ -488,6 +488,23 @@ if (benchFilms > 0) smokeReport('bench open FAILED film=${film.id} active=$_acti
     return msg;
   }
 
+  double _stepTo = 0;
+  DateTime _stepAt = DateTime(0);
+
+  /// 快进 / 快退 d 秒（方向键、双击）。返回跳到的位置。
+  /// 两个坑都实测到了：一是「当前位置」更新得慢，连着按的时候每次都从同一个旧位置算，等于原地踏步——
+  /// 所以连着按（1.2 秒内）从上一次的目标接着算；二是不要求精确时内核落在目标之前的关键帧上，
+  /// 关键帧隔得远的片子（十来秒一个）前进 5 秒会落回原处甚至更靠前，看起来就是在同一段来回跳——
+  /// 所以单次按下用精确跳转；按住不放连发的那些只求快，目标一直在往前累加，不会倒回去
+  double stepBy(double d, {bool repeat = false}) {
+    final now = DateTime.now(), dur = duration;
+    final base = now.difference(_stepAt) < const Duration(milliseconds: 1200) ? _stepTo : position;
+    _stepTo = (base + d).clamp(0.0, dur > 1 ? dur - 1 : double.infinity).toDouble();
+    _stepAt = now;
+    seekTo(_stepTo, exact: !repeat);
+    return _stepTo;
+  }
+
   Future<void> seekTo(double s, {bool exact = false}) async {
     if (_active) Native.pipBreak();
     final c = ctl;
@@ -1205,7 +1222,7 @@ class _OverlayState extends State<_Overlay> {
 
   void seekBy(double d) {
     if (!s.ready) return;
-    s.seekTo(s.position + d);
+    s.stepBy(d);
     show(d < 0 ? '« ${d.abs().toInt()}s' : '${d.toInt()}s »');
   }
 

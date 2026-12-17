@@ -75,6 +75,11 @@ bool get typing {
   return ctx.widget is EditableText || ctx.findAncestorWidgetOfExactType<EditableText>() != null;
 }
 
+/// 焦点还在输入框里就让出来（换了标签页、点了画面、换了片：这时不是在打字了）
+void leaveTyping() {
+  if (typing) FocusManager.instance.primaryFocus?.unfocus();
+}
+
 bool _dispatch(KeyEvent e) {
   if (e is KeyUpEvent) return false;
   for (final h in _handlers.reversed.toList()) {

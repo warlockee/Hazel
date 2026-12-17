@@ -105,6 +105,7 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
 
   void _jumpToIndex(int i, {bool animate = false}) {
     if (i < 0 || i >= widget.films.length) return;
+    leaveTyping(); // 从片库 / 搜索结果里点了一部片：接下来的按键是给播放器的
     if (i == index) {
       slot?.play();
       return;
@@ -203,11 +204,10 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     _flashTimer = Timer(const Duration(seconds: 1), () => flash.value = null);
   }
 
-  void seekBy(double d) {
+  void seekBy(double d, {bool repeat = false}) {
     final s = slot;
     if (s == null || !s.ready) return;
-    s.seekTo(s.position + d);
-    showFlash('${d < 0 ? '«' : '»'} ${fmtSec((s.position + d).clamp(0, s.duration))}');
+    showFlash('${d < 0 ? '«' : '»'} ${fmtSec(s.stepBy(d, repeat: repeat))}');
   }
 
   void volumeBy(double d) {
@@ -258,9 +258,9 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     if (k == LogicalKeyboardKey.space && !repeat) {
       togglePlay();
     } else if (k == LogicalKeyboardKey.arrowLeft) {
-      seekBy(shift ? -15 : -5);
+      seekBy(shift ? -15 : -5, repeat: repeat);
     } else if (k == LogicalKeyboardKey.arrowRight) {
-      seekBy(shift ? 15 : 5);
+      seekBy(shift ? 15 : 5, repeat: repeat);
     } else if (k == LogicalKeyboardKey.arrowUp) {
       volumeBy(shift ? 0.01 : 0.05);
     } else if (k == LogicalKeyboardKey.arrowDown) {
@@ -291,12 +291,17 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     final f = current;
     if (f == null) return const ColoredBox(color: Tok.video);
     final s = slots[f.id];
-    return ColoredBox(
+    // 点到画面上：焦点要是还留在某个输入框里（搜过片、筛过片库），就让出来——
+    // 不然方向键、空格这些快捷键一直被当成「正在打字」，快进快退和调音量都没反应
+    return Listener(
+      onPointerDown: (_) => leaveTyping(),
+      child: ColoredBox(
       color: Colors.black,
       child: Stack(fit: StackFit.expand, children: [
         if (s != null) _Stage(key: ValueKey('stage${f.id}'), feed: this, film: f, slot: s) else const Center(child: CircularProgressIndicator()),
         if (widget.header != null && !locked) widget.header!(context, index),
       ]),
+      ),
     );
   }
 }
