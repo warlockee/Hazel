@@ -129,6 +129,27 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "bas
 const stableId = (rel) => crypto.createHash("sha1").update(rel).digest().readUInt32BE(0) % 2_000_000_000 + 1;
 const FILE_STAT = new Map(); // file -> { size, mtimeMs }
 
+// 扩展名是视频、内容其实是压缩包的文件（开头是 7z / zip / rar / gzip / xz / bzip2 的标记）：不进片库。
+// 只认这几种确定不是视频的开头，别的一律放行。每个文件只读开头 8 个字节，按「路径 + 大小 + 修改时间」记住结果
+const NOT_VIDEO = new Map();
+const ARCHIVE_SIG = ["377abcaf271c", "504b0304", "526172211a07", "1f8b08", "fd377a585a00", "425a68"];
+async function notVideo(p, st) {
+  const key = `${p}|${st.size}|${st.mtimeMs}`;
+  if (NOT_VIDEO.has(key)) return NOT_VIDEO.get(key);
+  let bad = false;
+  try {
+    const fh = await fsp.open(p, "r");
+    try {
+      const { bytesRead, buffer } = await fh.read(Buffer.alloc(8), 0, 8, 0);
+      const hex = buffer.subarray(0, bytesRead).toString("hex");
+      bad = ARCHIVE_SIG.some((x) => hex.startsWith(x));
+    } finally { await fh.close(); }
+  } catch { return false; } // 读不了的这次先放行，不记结果
+  if (bad) console.warn("skip (压缩包，不是视频)", path.basename(p));
+  NOT_VIDEO.set(key, bad);
+  return bad;
+}
+
 async function walk(dir, rel, out) {
   let entries;
   try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch (e) { console.warn("skip", dir, e.message); return; }
@@ -141,7 +162,7 @@ async function walk(dir, rel, out) {
     else if (e.isFile() && VIDEO_EXT.has(path.extname(e.name).toLowerCase())) {
       jobs.push((async () => {
         const st = await fsp.stat(p).catch(() => null);
-        if (!st) return;
+        if (!st || await notVideo(p, st)) return;
         const stem = path.basename(e.name, path.extname(e.name));
         const side = IMAGE_EXT.map((x) => stem + x).find((n) => names.has(n));
         FILE_STAT.set(p, { size: st.size, mtimeMs: st.mtimeMs });
