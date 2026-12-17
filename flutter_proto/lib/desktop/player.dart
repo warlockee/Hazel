@@ -747,6 +747,17 @@ class _SeekBar extends StatefulWidget {
 class _SeekBarState extends State<_SeekBar> {
   bool hover = false;
   double? hoverX, dragFrac;
+  int _seq = 0;
+
+  /// 跳到 f（0～1）。跳转发出去以后、新位置的画面出来之前，进度条一直停在目标处：
+  /// 原来一松手就改回显示「当前位置」，而当前位置这时还是旧的，进度条会先弹回原处再跳过去，看着像卡了一下
+  Future<void> _go(double f, double dur) async {
+    final my = ++_seq;
+    setState(() => dragFrac = f);
+    await widget.slot.seekTo(f * dur);
+    await Future.delayed(const Duration(milliseconds: 250)); // 内核报上来的位置还可能晚一拍
+    if (mounted && my == _seq) setState(() => dragFrac = null);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -765,13 +776,15 @@ class _SeekBarState extends State<_SeekBar> {
         onHover: (e) => setState(() => hoverX = e.localPosition.dx),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapUp: (d) => widget.slot.seekTo(frac(d.localPosition.dx) * dur),
-          onHorizontalDragStart: (d) => setState(() => dragFrac = frac(d.localPosition.dx)),
+          onTapUp: (d) => _go(frac(d.localPosition.dx), dur),
+          onHorizontalDragStart: (d) => setState(() {
+            _seq++;
+            dragFrac = frac(d.localPosition.dx);
+          }),
           onHorizontalDragUpdate: (d) => setState(() => dragFrac = frac(d.localPosition.dx)),
           onHorizontalDragEnd: (_) {
             final f = dragFrac;
-            setState(() => dragFrac = null);
-            if (f != null) widget.slot.seekTo(f * dur);
+            if (f != null) _go(f, dur);
           },
           child: SizedBox(
             height: 18,
