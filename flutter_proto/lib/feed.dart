@@ -1697,8 +1697,9 @@ class _OverlayState extends State<_Overlay> {
           decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black54, Colors.transparent])),
           child: Padding(
             padding: EdgeInsets.fromLTRB(pad.left + 16, pad.top + 8, pad.right + 8, 24),
-            child: Row(children: [
-              Expanded(child: Text(widget.film.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _titleStyle)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Padding(padding: const EdgeInsets.only(top: 12), child: Text(widget.film.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _titleStyle))),
+              _VolumeButton(onTouch: _autoHide),
               IconButton(onPressed: feed._exitFull, icon: const Icon(Icons.fullscreen_exit_rounded, color: Colors.white), tooltip: L.backToPortrait),
             ]),
           ),
@@ -2137,7 +2138,10 @@ void Function(Film film)? playInHome;
 /// 系统音量调到最小一格还嫌响，可以在这里接着往下调。
 /// 点一下：静音时开声音并滑出音量条；有声音时滑出音量条；音量条开着时再点 = 静音。音量条 3 秒不碰自己收起。
 class _VolumeButton extends StatefulWidget {
-  const _VolumeButton();
+  const _VolumeButton({this.onTouch});
+
+  /// 每次点按钮、拖音量条时叫一声（横屏时用来让控制条别在调音量的时候自己藏起来）
+  final VoidCallback? onTouch;
   @override
   State<_VolumeButton> createState() => _VolumeButtonState();
 }
@@ -2147,6 +2151,7 @@ class _VolumeButtonState extends State<_VolumeButton> {
   Timer? _hide;
 
   void _keep() {
+    widget.onTouch?.call();
     _hide?.cancel();
     _hide = Timer(const Duration(seconds: 3), () {
       if (mounted) setState(() => open = false);
@@ -2182,6 +2187,7 @@ class _VolumeButtonState extends State<_VolumeButton> {
       _keep();
     } else {
       st.setMuted(true);
+      widget.onTouch?.call();
       _hide?.cancel();
       setState(() => open = false);
     }
