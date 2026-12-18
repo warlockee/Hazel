@@ -4,7 +4,7 @@ import 'package:hazel/invite.dart';
 void main() {
   test('分享链接：服务器和码都在 # 后面', () {
     final link = Invite.link('http://192.168.1.10:17680/', 'abcd-efgh-2345');
-    expect(link, 'https://get.infer.ing/join#s=http%3A%2F%2F192.168.1.10%3A17680&c=ABCDEFGH2345');
+    expect(link, 'https://get.hazel.direct/join#s=http%3A%2F%2F192.168.1.10%3A17680&c=ABCDEFGH2345');
     final i = Invite.parse(link)!;
     expect(i.server, 'http://192.168.1.10:17680');
     expect(i.code, 'ABCDEFGH2345');
@@ -21,8 +21,8 @@ void main() {
     expect(Invite.parse('https://example.com/page'), isNull);
   });
   test('只认 http/https 服务器', () {
-    expect(Invite.parse('https://get.infer.ing/join#s=javascript%3Aalert(1)&c=ABCDEFGH2345')!.server, isNull);
-    expect(Invite.parse('https://get.infer.ing/join#s=ftp%3A%2F%2Fx&c=ABCDEFGH2345')!.server, isNull);
+    expect(Invite.parse('https://get.hazel.direct/join#s=javascript%3Aalert(1)&c=ABCDEFGH2345')!.server, isNull);
+    expect(Invite.parse('https://get.hazel.direct/join#s=ftp%3A%2F%2Fx&c=ABCDEFGH2345')!.server, isNull);
   });
   test('手填地址补协议', () {
     expect(Invite.normServer('media.example.com'), 'https://media.example.com');

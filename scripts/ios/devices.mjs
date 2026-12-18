@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * iPhone 设备登记（Ad Hoc 测试版用，一年最多 100 台）：
- *   用户在 iPhone 的 Safari 打开 get.infer.ing →「登记这台 iPhone」→ 装描述文件 → 设备号进服务器的等待名单
+ *   用户在 iPhone 的 Safari 打开 get.hazel.direct →「登记这台 iPhone」→ 装描述文件 → 设备号进服务器的等待名单
  *   （nas-backend 的 /ios/enroll，存在容器里的 /data/ios-devices.json）。这里把名单和苹果那边已登记的对一下：
  *
  *   node scripts/ios/devices.mjs                 列出：等待登记的、已登记的

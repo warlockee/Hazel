@@ -11,7 +11,7 @@
   <Overview>Hazel 榛子：自带服务器的私人媒体库。把影片文件夹变成手机和电脑上随时能看的片库（安卓 / iPhone / Windows / macOS）。装好后打开 WebUI，用手机扫二维码即可连接。</Overview>
   <Category>MediaServer:Video</Category>
   <WebUI>http://[IP]:[PORT:8080]/setup</WebUI>
-  <Icon>https://get.infer.ing/apple-touch-icon.png</Icon>
+  <Icon>https://get.hazel.direct/apple-touch-icon.png</Icon>
   <Config Name="端口" Target="8080" Default="17680" Mode="tcp" Description="App 连接用的端口" Type="Port" Display="always" Required="true" Mask="false">17680</Config>
   <Config Name="远程访问端口 (UDP)" Target="17681" Default="17681" Mode="udp" Description="远程访问用：出门在外 App 直接连回这台服务器（容器内外必须是同一个端口号）" Type="Port" Display="always" Required="false" Mask="false">17681</Config>
   <Config Name="远程访问端口 (TCP)" Target="17681" Default="17681" Mode="tcp" Description="远程访问用（UDP 不通的网络走它）" Type="Port" Display="always" Required="false" Mask="false">17681</Config>

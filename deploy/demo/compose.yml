@@ -1,0 +1,22 @@
+# 榛子 Hazel 演示服务器（给应用商店审核用）：只放可自由分发的 Blender 开源短片，
+# 和正式片库完全分开（自己的数据目录、自己的访问码、不挂 NAS）。
+# 对外地址 https://demo.hazel.direct → 192.168.68.112:17685（只在内网网卡上，经 Cloudflare Tunnel 对外）
+name: hazel-demo
+services:
+  hazel-demo:
+    container_name: hazel-demo
+    image: hazel-server:latest
+    restart: unless-stopped
+    environment:
+      HAZEL_PUBLIC_URL: https://demo.hazel.direct
+      CACHE_MAX_GB: 10
+      HAZEL_REMOTE: "off"
+    volumes:
+      - ./media:/media:ro
+      - ./data:/data
+    ports:
+      - "192.168.68.112:17685:8080"
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

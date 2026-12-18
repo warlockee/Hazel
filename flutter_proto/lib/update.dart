@@ -1,4 +1,4 @@
-// 应用内更新：查 get.infer.ing/latest.json，有新版就下载、校验大小和 sha256、交给系统安装器。
+// 应用内更新：查 get.hazel.direct/latest.json，有新版就下载、校验大小和 sha256、交给系统安装器。
 //   {"android": {version, versionCode, url, sha256, size, notes, minVersionCode}}
 // 自动检查：启动后 6 秒一次，之后最多每 6 小时一次；「以后再说」对这个版本 24 小时内不再提示；
 // 低于 minVersionCode 时强制更新（没有「以后再说」）。发版脚本：scripts/android/release.mjs
@@ -14,7 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'native.dart';
 import 'lang.dart';
 
-const updateManifest = String.fromEnvironment('HAZEL_UPDATE', defaultValue: 'https://get.infer.ing/latest.json');
+const updateManifest = String.fromEnvironment('HAZEL_UPDATE', defaultValue: 'https://get.hazel.direct/latest.json');
 
 /// 应用商店版（编译时 --dart-define=HAZEL_STORE=true）：商店不允许应用绕过商店自己更新，
 /// 所以不查清单、不下载安装包，设置页里只显示版本号。官网直装版不受影响

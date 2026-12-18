@@ -1,5 +1,5 @@
 # 榛子 Hazel 下载站（独立 compose 项目，部署到 alien-hub 的 /data/hazel-web）。
-# 只监听内网 192.168.68.112:17690，外网由 Cloudflare Tunnel（get.infer.ing）回源到这里。
+# 只监听内网 192.168.68.112:17690，外网由 Cloudflare Tunnel（get.hazel.direct）回源到这里。
 name: hazel-web
 services:
   web:

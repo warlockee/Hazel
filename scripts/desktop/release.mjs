@@ -4,8 +4,8 @@
  * 改版本号并提交推送 → 构建：Windows 安装程序默认在自己的 Windows 机器（ssh 别名 win，跑 scripts/desktop/build-win.ps1），
  * 连不上就用 GitHub Actions「Desktop (Flutter)」（.github/workflows/desktop.yml）；
  * macOS zip / dmg 默认在自己的 Mac（ssh 别名 mbp，跑 scripts/desktop/build-mac.sh，约 1.5 分钟，真机测硬件渲染），两边同时跑；
- * Mac 连不上就自动改用 CI 构建 macOS → 下载产物、校验 → 传到 get.infer.ing → 原子更新 latest.json 的 windows / macos 键。
- * 已安装的桌面版查 https://get.infer.ing/latest.json，自己会提示更新。
+ * Mac 连不上就自动改用 CI 构建 macOS → 下载产物、校验 → 传到 get.hazel.direct → 原子更新 latest.json 的 windows / macos 键。
+ * 已安装的桌面版查 https://get.hazel.direct/latest.json，自己会提示更新。
  *
  *   node scripts/desktop/release.mjs --bump patch --notes "……"
  *   node scripts/desktop/release.mjs --dry-run              # 构建、下载、校验，不上传
@@ -25,7 +25,7 @@ import { bumpVersion, cmpVersion, desktopEntries, desktopPruneList, sha256File, 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const proj = join(root, "flutter_proto");
 const REL = "/data/hazel-web/releases";
-const PUBLIC_URL = "https://get.infer.ing";
+const PUBLIC_URL = "https://get.hazel.direct";
 const REPO = "warlockee/Hazel";
 
 const argv = process.argv.slice(2);

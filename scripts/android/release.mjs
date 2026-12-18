@@ -3,7 +3,7 @@
  * 一条命令发安卓新版（榛子 Hazel，工程在 flutter_proto/）：
  * 改版本号（flutter_proto/pubspec.yaml）→ flutter build apk --release（gradle 用 ~/.hazel 的正式密钥签名）
  * → 校验包名 / 版本 / 正式签名 → 先传 APK 再原子替换 latest.json → 线上核对。
- * 装好的应用查 https://get.infer.ing/latest.json 的 "android" 键，自己会提示更新。
+ * 装好的应用查 https://get.hazel.direct/latest.json 的 "android" 键，自己会提示更新。
  *
  *   node scripts/android/release.mjs --bump minor --notes "……"
  *   node scripts/android/release.mjs --dry-run          # 只构建、校验，不上传
@@ -19,7 +19,7 @@ import { buildManifest, bumpVersion, cmpVersion, parseBadging, pruneList, sha256
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const proj = join(root, "flutter_proto");
 const REL = "/data/hazel-web/releases";
-const PUBLIC_URL = "https://get.infer.ing";
+const PUBLIC_URL = "https://get.hazel.direct";
 
 const argv = process.argv.slice(2);
 const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };

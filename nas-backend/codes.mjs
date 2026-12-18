@@ -26,7 +26,7 @@ try {
   if (cmd === "add") {
     if (!arg) die('用法: codes.mjs add "设备名" [--admin]');
     const { code, entry } = addDevice(FILE, arg, { admin: flags.has("--admin") });
-    console.log(`设备「${entry.name}」${entry.admin ? "（管理员）" : ""}的连接码：\n\n    ${formatCode(code)}\n\n${SERVER ? `邀请链接（发给对方，或做成二维码）：\n    https://get.infer.ing/join#s=${encodeURIComponent(SERVER)}&c=${code}` : "客户端首屏填服务器地址和这个码。设了 HAZEL_PUBLIC_URL 这里会给出邀请链接。"}`);
+    console.log(`设备「${entry.name}」${entry.admin ? "（管理员）" : ""}的连接码：\n\n    ${formatCode(code)}\n\n${SERVER ? `邀请链接（发给对方，或做成二维码）：\n    https://get.hazel.direct/join#s=${encodeURIComponent(SERVER)}&c=${code}` : "客户端首屏填服务器地址和这个码。设了 HAZEL_PUBLIC_URL 这里会给出邀请链接。"}`);
   } else if (cmd === "list") {
     const list = listDevices(FILE);
     for (const e of list) console.log(`${e.revoked ? "✗ 已吊销" : "✓       "}  ${e.id}  ····-····-${e.last4}  ${e.admin ? "[管理员] " : ""}${e.name}  ${e.created.slice(0, 10)}`);

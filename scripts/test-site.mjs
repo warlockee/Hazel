@@ -1,12 +1,12 @@
 // 下载站响应头 / Range / 目录访问 / 哈希一致性检查，对真实运行的 nginx 发请求。
-//   node scripts/test-site.mjs                              # 默认 https://get.infer.ing
+//   node scripts/test-site.mjs                              # 默认 https://get.hazel.direct
 //   SITE_URL=http://192.168.68.112:17690 node scripts/test-site.mjs
 // 前提：站点上已经发布过至少一个版本（latest.json 存在）。
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 
-const base = (process.env.SITE_URL || "https://get.infer.ing").replace(/\/$/, "");
+const base = (process.env.SITE_URL || "https://get.hazel.direct").replace(/\/$/, "");
 const get = (path, headers = {}, method = "GET") => fetch(base + path, { method, headers, redirect: "manual" });
 
 test("首页：HTML、不缓存、安全头", async () => {

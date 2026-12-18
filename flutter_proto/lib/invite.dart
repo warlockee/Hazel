@@ -1,12 +1,12 @@
 // 邀请：服务器地址 + 设备连接码。三种写法都认：
-//   https://get.infer.ing/join#s=<服务器>&c=<码>   管理员分享出去的链接（二维码里也是它）
+//   https://get.hazel.direct/join#s=<服务器>&c=<码>   管理员分享出去的链接（二维码里也是它）
 //       还可以带 f=<服务器指纹>&h=<ip:port,…>：远程直连用（见 tunnel.dart），不认识的客户端忽略它们
 //   hazel://connect?s=<服务器>&c=<码>               邀请页「在 App 里打开」唤起的链接
 //   hazel://connect?c=<码>、XXXX-XXXX-XXXX          只有码：用当前服务器
 import 'tunnel.dart';
 import 'api.dart';
 
-const joinBase = 'https://get.infer.ing/join';
+const joinBase = 'https://get.hazel.direct/join';
 
 class Invite {
   const Invite(this.code, [this.server, this.fp, this.hints = const []]);

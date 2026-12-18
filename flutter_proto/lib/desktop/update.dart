@@ -1,4 +1,4 @@
-// 桌面版更新：和安卓同一个清单 https://get.infer.ing/latest.json，键分别是 "windows" / "macos"：
+// 桌面版更新：和安卓同一个清单 https://get.hazel.direct/latest.json，键分别是 "windows" / "macos"：
 //   {version, versionCode, url, sha256, size, notes, releasedAt, minVersionCode}
 // - Windows：url 是安装程序（Inno Setup）。下好、校验后静默运行（/SILENT），安装完它会把应用重新打开。
 // - macOS：url 是 .app 的 zip。下好、校验、解压后，等本应用退出，用新的替换掉当前的 .app，再打开。

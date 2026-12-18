@@ -855,14 +855,14 @@ async function iosEnroll(req, res) {
     fs.renameSync(IOS_DEV_FILE + ".tmp", IOS_DEV_FILE);
     console.log(`[ios] 新设备等待登记：${field("PRODUCT")} ${udid.slice(0, 8)}…`);
   }
-  res.writeHead(301, { Location: "https://get.infer.ing/ios-registered.html" }).end();
+  res.writeHead(301, { Location: "https://get.hazel.direct/ios-registered.html" }).end();
 }
 
 /* 首次设置页：新装的服务器第一次启动时自动建了第一个管理员设备（见文件末尾），把它的连接码做成二维码放在
  * http://<服务器>:<端口>/setup，用手机相机一扫就能连上，不用去翻容器日志。
  * 只在「第一个管理员还没登录过」时开放（DATA_DIR/setup-pending 记着它的编号，它一登录就删掉），
  * 且只对局域网 / 本机直连的请求开放：经过反向代理或 Cloudflare Tunnel 来的（带转发头）、公网地址来的一律看不到码。 */
-const JOIN_BASE = "https://get.infer.ing/join";
+const JOIN_BASE = "https://get.hazel.direct/join";
 const SETUP_FILE = DATA_DIR ? path.join(DATA_DIR, "setup-pending") : "";
 const setupPending = () => { try { return fs.readFileSync(SETUP_FILE, "utf8").trim(); } catch { return ""; } };
 const isPrivateIp = (ip) => {

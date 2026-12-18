@@ -31,7 +31,7 @@ try {
   // 首次设置页：局域网直连能看到码和二维码；经代理 / Tunnel 来的看不到；第一台设备登录后关闭
   const page = async (h = {}) => (await fetch(a.B + "/setup", { headers: h })).text();
   const p0 = await page();
-  assert.ok(p0.includes(m[1]) && p0.includes("<svg") && p0.includes("get.infer.ing/join#s=" + encodeURIComponent(a.B) + "&amp;c=" + m[1].replace(/-/g, "")), "设置页给出连接码和邀请二维码：\n" + p0.slice(0, 600));
+  assert.ok(p0.includes(m[1]) && p0.includes("<svg") && p0.includes("get.hazel.direct/join#s=" + encodeURIComponent(a.B) + "&amp;c=" + m[1].replace(/-/g, "")), "设置页给出连接码和邀请二维码：\n" + p0.slice(0, 600));
   assert.ok(p0.includes("localhost") === false || p0.includes("局域网 IP"), "用 127.0.0.1 打开时提醒换局域网地址");
   assert.ok(!(await page({ "x-forwarded-for": "1.2.3.4" })).includes(m[1]), "经过代理来的请求看不到连接码");
   assert.ok(!(await page({ "cf-connecting-ip": "1.2.3.4" })).includes(m[1]), "经 Cloudflare Tunnel 来的请求看不到连接码");

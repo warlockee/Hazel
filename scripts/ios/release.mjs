@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 发 iOS 测试版到 get.infer.ing（Ad Hoc：登记过的 iPhone 在下载页点一下就能装）：
+ * 发 iOS 测试版到 get.hazel.direct（Ad Hoc：登记过的 iPhone 在下载页点一下就能装）：
  *   在 Mac（ssh mbp）上：用全部已登记设备重新生成 Ad Hoc 描述文件（scripts/ios/asc.mjs adhoc）→
  *   scripts/ios/build-ipa.sh 构建并签名 → 拿回来校验 → 传 ipa 和安装清单（.plist）→ 改 latest.json 的 ios 键。
  * 一台设备都还没登记时出不了描述文件，退回未签名包（signed: false，页面显示「用 Sideloadly 装」）。
@@ -18,7 +18,7 @@ import { sha256File } from "../android/release-lib.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const REL = "/data/hazel-web/releases";
-const PUBLIC_URL = "https://get.infer.ing";
+const PUBLIC_URL = "https://get.hazel.direct";
 const BUNDLE_ID = "com.aimesh.player"; // 不带产品名：以后要改名（见 docs/HANDOFF.md 第 6 节）
 const argv = process.argv.slice(2);
 const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };

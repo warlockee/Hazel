@@ -1,7 +1,7 @@
 name: Desktop (Flutter)
 
 # 桌面版（Flutter，flutter_proto/）出包：Windows 安装程序 + macOS（.app 的 zip 和 dmg）。
-# 只手动触发，由 scripts/desktop/release.mjs 调用（它负责改版本号、提交、等这里跑完、下载产物、传到 get.infer.ing）。
+# 只手动触发，由 scripts/desktop/release.mjs 调用（它负责改版本号、提交、等这里跑完、下载产物、传到 get.hazel.direct）。
 # 不发 GitHub Release，产物只作为 artifact 留 7 天。
 on:
   workflow_dispatch:
