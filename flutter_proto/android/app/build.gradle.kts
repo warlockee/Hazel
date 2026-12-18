@@ -60,6 +60,11 @@ android {
             signingConfig = signingConfigs.findByName("hg") ?: signingConfigs.getByName("debug")
         }
     }
+
+    // 应用商店版：-PhazelStore=true（或环境变量 ORG_GRADLE_PROJECT_hazelStore=true），配合 --dart-define=HAZEL_STORE=true
+    if ((project.findProperty("hazelStore") as String?) == "true") {
+        sourceSets.getByName("release").manifest.srcFile("src/store/AndroidManifest.xml")
+    }
 }
 
 // 播放内核 libmpv 用我们自己编的（FFmpeg 7.1 + mpv 0.40，scripts/libmpv/android/build.sh），盖掉 media_kit 自带的 2023 年旧版（FFmpeg 6.0）。

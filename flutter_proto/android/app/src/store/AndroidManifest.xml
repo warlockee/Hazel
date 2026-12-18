@@ -1,0 +1,4 @@
+<!-- 应用商店版（gradle 属性 hazelStore=true 时叠加）：更新由商店负责，不要「安装未知应用」权限，也不要给安装包用的文件出口 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>
+</manifest>
