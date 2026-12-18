@@ -1590,12 +1590,8 @@ class _OverlayState extends State<_Overlay> {
       Positioned(
         top: pad.top + 6,
         right: 6,
-        child: Row(children: [
-          IconButton(
-            onPressed: () => st.setMuted(!st.muted),
-            icon: Icon(st.muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, shadows: _shadowIcon),
-            tooltip: st.muted ? L.unmute : L.mute,
-          ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const _VolumeButton(),
           IconButton(
             onPressed: () => feed.setState(() => feed.locked = true),
             icon: const Icon(Icons.lock_outline_rounded, color: Colors.white, shadows: _shadowIcon),
@@ -2136,3 +2132,96 @@ class _PlayerPageState extends State<PlayerPage> {
 
 /// 外壳注册：清空页面栈、切到首页、把这部插到最前面播（「立即播放」「接着播队列」都用它）
 void Function(Film film)? playInHome;
+
+/// 手机 / 平板右上角的声音按钮。App 有自己的音量，和系统音量是相乘的关系：
+/// 系统音量调到最小一格还嫌响，可以在这里接着往下调。
+/// 点一下：静音时开声音并滑出音量条；有声音时滑出音量条；音量条开着时再点 = 静音。音量条 3 秒不碰自己收起。
+class _VolumeButton extends StatefulWidget {
+  const _VolumeButton();
+  @override
+  State<_VolumeButton> createState() => _VolumeButtonState();
+}
+
+class _VolumeButtonState extends State<_VolumeButton> {
+  bool open = false;
+  Timer? _hide;
+
+  void _keep() {
+    _hide?.cancel();
+    _hide = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => open = false);
+    });
+  }
+
+  void _onStore() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    Store.i.addListener(_onStore);
+  }
+
+  @override
+  void dispose() {
+    Store.i.removeListener(_onStore);
+    _hide?.cancel();
+    super.dispose();
+  }
+
+  void _tap() {
+    final st = Store.i;
+    if (st.muted) {
+      if (st.volume <= 0.001) st.volume = 0.3; // 上次是拖到 0 静音的：开声音时给个听得见的音量
+      st.setMuted(false);
+      setState(() => open = true);
+      _keep();
+    } else if (!open) {
+      setState(() => open = true);
+      _keep();
+    } else {
+      st.setMuted(true);
+      _hide?.cancel();
+      setState(() => open = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = Store.i;
+    final v = st.muted ? 0.0 : st.volume;
+    // 音量条放在按钮下面、向左展开：不挡左上角的服务器名
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+      IconButton(
+        onPressed: _tap,
+        icon: Icon(v == 0 ? Icons.volume_off_rounded : (v < 0.5 ? Icons.volume_down_rounded : Icons.volume_up_rounded), color: Colors.white, shadows: _shadowIcon),
+        tooltip: st.muted ? L.unmute : L.mute,
+      ),
+      if (open)
+        Container(
+          width: 190,
+          height: 40,
+          padding: const EdgeInsets.only(left: 12, right: 10),
+          decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
+          child: Row(children: [
+            SizedBox(width: 38, child: Text('${(v * 100).round()}%', style: const TextStyle(color: Colors.white, fontSize: 13))),
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(trackHeight: 3, overlayShape: SliderComponentShape.noOverlay, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7)),
+                child: Slider(
+                  value: v,
+                  activeColor: Colors.white,
+                  inactiveColor: Colors.white30,
+                  onChanged: (x) {
+                    st.setVolume(x);
+                    _keep();
+                  },
+                ),
+              ),
+            ),
+          ]),
+        ),
+    ]);
+  }
+}

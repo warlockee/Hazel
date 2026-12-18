@@ -50,6 +50,9 @@ class LocalHist {
 /// 字幕显示：关 / 中文 / 原文 / 双语
 enum SubMode { off, zh, orig, both }
 
+/// 桌面版（音量默认 70%，存在 volume 里）；手机 / 平板存在 appVolume 里（老版本那里的 volume 没人用过，不能当真）
+final _desk = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+
 class Store extends ChangeNotifier {
   Store._();
   static final Store i = Store._();
@@ -80,8 +83,8 @@ class Store extends ChangeNotifier {
 
   // 设置
   bool muted = true;
-  /// 音量（桌面版有音量条；安卓一直是 1）
-  double volume = 0.7;
+  /// App 自己的音量（和系统音量相乘；各端都有音量条）。手机上默认满格：平时用系统音量键，嫌最小一格还响再往下调
+  double volume = _desk ? 0.7 : 1.0;
   bool muteOnStartup = true;
   /// 播放页上显示起播 / 跳转耗时和解码方式（排查「慢」用）
   bool showStats = false;
@@ -94,7 +97,7 @@ class Store extends ChangeNotifier {
   Api? get api => token == null ? null : Api(server, token);
 
   /// 播放器实际音量
-  double get playVolume => muted ? 0 : (Platform.isAndroid ? 1 : volume);
+  double get playVolume => muted ? 0 : volume;
 
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
@@ -137,7 +140,7 @@ class Store extends ChangeNotifier {
     ];
     locals = [for (final l in (j['locals'] as List? ?? const [])) if (l is Map && l['u'] is String) LocalHist('${l['u']}', '${l['n'] ?? ''}', (l['t'] as num?)?.toDouble() ?? 0, (l['d'] as num?)?.toDouble() ?? 0)];
     muted = j['muted'] != false;
-    volume = ((j['volume'] as num?)?.toDouble() ?? 0.7).clamp(0.0, 1.0);
+    volume = ((j[_desk ? 'volume' : 'appVolume'] as num?)?.toDouble() ?? volume).clamp(0.0, 1.0);
     muteOnStartup = j['muteOnStartup'] != false;
     showStats = j['showStats'] == true;
     gestureHintSeen = j['gestureHintSeen'] == true;
@@ -205,7 +208,7 @@ class Store extends ChangeNotifier {
         'queue': [for (final q in queue) q.toJson()],
         'locals': [for (final l in locals) {'u': l.uri, 'n': l.title, 't': l.t, 'd': l.dur}],
         'muted': muted,
-        'volume': volume,
+        (_desk ? 'volume' : 'appVolume'): volume,
         'muteOnStartup': muteOnStartup,
         'showStats': showStats,
         'gestureHintSeen': gestureHintSeen,
