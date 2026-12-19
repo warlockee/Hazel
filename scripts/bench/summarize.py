@@ -2,9 +2,10 @@
 """把 run.py 的 results.json 汇总成中位数表。用法：summarize.py <results.json> [--json]"""
 import json, statistics, sys
 d = json.load(open(sys.argv[1]))
-MODES = ["vlc-file", "vlc-fast-file", "hazel-file", "app-file", "app-file-ff6", "hazel-file-precise", "old-first", "new-first", "new-ready", "new-ready-precise", "app", "app-pre"]
+MODES = ["vlc-file", "vlc-fast-file", "mpv-file", "hazel-file", "app-file", "app-file-ff6", "hazel-file-precise", "jf-direct", "jf-hls", "old-first", "new-first", "new-ready", "new-ready-precise", "app", "app-pre", "tun-file", "app-tun", "app-pre-tun"]
 out = {}
 for key, runs in d.items():
+    if key.startswith("_"): continue   # _tunnel、_versions：附带的记录，不是测量格子
     net, f, mode = key.split("|")
     ok = [r for r in runs if "first" in r and not r.get("error") and len(r.get("seeks", [])) == 3]
     cell = {"n": len(ok), "fail": len(runs) - len(ok), "errors": sorted({r.get("error", "跳转没量全") for r in runs if r not in ok})}

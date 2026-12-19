@@ -69,14 +69,16 @@ void main() {
     MediaProxy.i.prefetch(u2);
     MediaProxy.i.prefetch(u2);
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    // 片头分 4 路同时取
-    expect(ranges, ['bytes=0-131071', 'bytes=131072-262143', 'bytes=262144-524287', 'bytes=524288-1048575']);
+    // 片头分 4 路同时取（同时发的，谁先到服务端不一定）
+    expect(ranges, unorderedEquals(['bytes=0-131071', 'bytes=131072-262143', 'bytes=262144-524287', 'bytes=524288-1048575']));
     final (code, body, hdr) = await get(MediaProxy.i.wrap(u2), 'bytes=0-');
     expect(code, 206);
     expect(hdr.contentLength, size);
     expect(hdr.value('content-range'), 'bytes 0-${size - 1}/$size');
     expect(body, data);
-    expect(ranges, ['bytes=0-131071', 'bytes=131072-262143', 'bytes=262144-524287', 'bytes=524288-1048575', 'bytes=${MediaProxy.headBytes}-']);
+    expect(ranges.length, 5);
+    expect(ranges.sublist(0, 4), unorderedEquals(['bytes=0-131071', 'bytes=131072-262143', 'bytes=262144-524287', 'bytes=524288-1048575']));
+    expect(ranges.last, 'bytes=${MediaProxy.headBytes}-');
     // 下过的留着：从片头中间开始、不带 Range、跳到后面，都不用再问服务端
     ranges.clear();
     expect((await get(MediaProxy.i.wrap(u2), 'bytes=500000-')).$2, Uint8List.sublistView(data, 500000));

@@ -63,12 +63,28 @@ for key, src in items:
         for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
     tmp = os.path.join(rel, ".upload-" + name)
     shutil.copyfile(src, tmp); os.chmod(tmp, 0o644); os.replace(tmp, os.path.join(rel, name))
-    files[key] = {"url": f"releases/{name}", "sha256": h.hexdigest(), "size": os.path.getsize(src), "version": v}
+    # 地址里带上内容的指纹：同一个版本号重发时文件名不变，CDN 和浏览器却把 /releases/ 下的东西当成永远不变的缓存着——
+    # 不带的话外面拿到的还是旧包，和清单里的校验值对不上（install.sh 会拒装）
+    files[key] = {"url": f"releases/{name}?h={h.hexdigest()[:12]}", "sha256": h.hexdigest(), "size": os.path.getsize(src), "version": v}
 json.dump({"files": files}, open(mf + ".tmp", "w"), indent=2); os.chmod(mf + ".tmp", 0o644); os.replace(mf + ".tmp", mf)
-keep = {os.path.basename(x["url"]) for x in files.values()}
+base = lambda x: os.path.basename(x["url"].split("?")[0])
+keep = {base(x) for x in files.values()}
 for n in os.listdir(rel):
     if (n.startswith("hazel-server-") or n.startswith("HazelServer-")) and n not in keep: os.remove(os.path.join(rel, n)); print("清理旧包：", n)
-for k, x in sorted(files.items()): print(f"  {k:12s} {x['version']}  {x['size'] // 1000000} MB  {os.path.basename(x['url'])}")
+for k, x in sorted(files.items()): print(f"  {k:12s} {x['version']}  {x['size'] // 1000000} MB  {base(x)}")
+PY
+# 从外面把每个包真的下一遍，和清单里的校验值对上才算发完（防的就是 CDN 给旧文件）
+echo "== 核对公网下载"
+python3 - "$REL/server.json" <<'PY'
+import hashlib, json, sys, urllib.request
+bad = 0
+for k, x in sorted(json.load(open(sys.argv[1]))["files"].items()):
+    h = hashlib.sha256()
+    with urllib.request.urlopen(urllib.request.Request("https://get.hazel.direct/" + x["url"], headers={"User-Agent": "hazel-release-check"}), timeout=600) as r:
+        for b in iter(lambda: r.read(1 << 20), b""): h.update(b)
+    ok = h.hexdigest() == x["sha256"]; bad += not ok
+    print(f"  {k:12s} {'一致' if ok else '不一致！公网给的不是刚发的这个文件'}")
+sys.exit(1 if bad else 0)
 PY
 rm -f "$OUT"/hazel-server-* "$OUT"/HazelServer-*
 echo "已发布：https://get.hazel.direct/server"

@@ -50,6 +50,7 @@ Future<void> main() async {
   await smokeLogin();
   // 播放器和服务端之间的本机代理：连接常热、提前取片头（见 netproxy.dart）。起不来就算了，播放照旧直连
   MediaProxy.i.base = () => Store.i.api?.keyed;
+  MediaProxy.i.foreground = () => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
   unawaited(MediaProxy.i.start().then((_) { final s = Store.i.api?.base; if (s != null) MediaProxy.i.warm(s); }, onError: (_) {}));
   Api.onAuthLost = () => Store.i.signOut(notice: L.errCodeExpired);
   if (!isDesktop) Native.orientation('portrait');

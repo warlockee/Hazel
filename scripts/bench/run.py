@@ -16,6 +16,13 @@
   app         同 new-ready，但和 App 里一样，播放器前面有本机代理（和服务端的连接常热）
   app-pre     同 app，并且点播前已经把片头取回来了（App 里手指 / 鼠标落到片子上就开始取）
   hazel-file-precise / new-ready-precise  同 hazel-file / new-ready，但跳转精确到帧（mpv 的 hr-seek；默认那两组是跳到关键帧）
+  mpv-file    原版 mpv（不带任何设置，--no-config）直接播原文件 —— 发烧友眼里的标杆；它默认按绝对位置跳转是精确到帧的
+  tun-file / app-tun / app-pre-tun  同 new-ready / app / app-pre，但走「远程直连」的隧道（和 App 里同一段代码：QUIC，打洞直连后的那条路；
+              --nettest 给 hazel-nettest）：服务器那一半跑在代理容器里（延迟 / 限速加在它的网卡上），设备那一半跑在播放器容器里。
+              这是新用户默认的出门在外的路径（没配域名时）；原来那几种是「自己配了域名 / 反向代理」走 HTTP 的路径。
+  jf-direct   原版 mpv 播 Jellyfin 服务器给的原文件（它的桌面客户端就是 mpv 内核；客户端能直接放时走这条）
+  jf-hls      原版 mpv 播 Jellyfin 现场转成的 HLS（它的网页 / 电视客户端放不了原文件时走这条；H.264 的片子它只换封装不重编码。
+              量到的主要是服务器那头的耗时，浏览器里的播放器另有自己的缓冲策略）
 网络：lan = 不限；wan = 往返延迟 60ms、下行 20Mbit、瓶颈处排队约 120ms（tc netem，加在容器网卡上）。
 每次播放：打开 → 首帧 → 跳到 6:03 → 跳到 6:37 → 跳回 1:01（都是按绝对位置跳，和 App 一样；故意不落在 6 秒分段的边界上），量每一步「下命令到新画面出来」。"""
 import argparse, json, os, shutil, signal, subprocess, sys, time, urllib.request
@@ -27,14 +34,21 @@ ap.add_argument("--proxy-cli", default="", help="App 的本机代理编出来的
 ap.add_argument("--nets", default="lan,wan"); ap.add_argument("--modes", default="vlc-file,vlc-fast-file,hazel-file,old-first,new-first,new-ready")
 ap.add_argument("--seeks", default="363,397,61"); ap.add_argument("--out", default="results.json")
 ap.add_argument("--tag", default="", help="容器 / 网络名字的后缀：几份测速同时跑（各用各的工作目录）时互不相干")
+ap.add_argument("--nettest", default="", help="hazel-nettest 可执行文件（linux，静态链接；net/cmd/hazel-nettest）：测隧道那几种方式要")
+ap.add_argument("--jellyfin", default="jellyfin/jellyfin:latest", help="测 jf-* 用的 Jellyfin 镜像")
+ap.add_argument("--wrap", type=int, default=0, help="样片是把一段 N 秒的片子接了好多遍接出来的长片：画面上的时间码每 N 秒重来一次（VLC 那边靠时间码认跳转到了没有）")
 ap.add_argument("--hold", action="store_true", help="搭好环境（第一种网络）就停住，手工调试用；Ctrl-C 收摊")
 A = ap.parse_args()
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WORK = os.path.abspath(A.work); LIB = os.path.join(WORK, "lib"); OUT = os.path.join(WORK, A.out)
 PORTS = {"new-ready": 18112, "new-ready-precise": 18112, "app": 18112, "app-pre": 18112, "old-first": 18113, "new-first": 18114}
+TUN_MODES = ("tun-file", "app-tun", "app-pre-tun"); JF_MODES = ("jf-direct", "jf-hls")
+READY_MODES = ("new-ready", "new-ready-precise", "app", "app-pre", *TUN_MODES)   # 都播「备好片的新版服务端」
+TUN = "http://127.0.0.1:18080"   # 播放器容器里隧道的本机入口
 SEEKS = A.seeks
 T = ("-" + A.tag) if A.tag else ""
 NET, BACK, PROXY, PLAYER = "hazel-bench" + T, "hazel-bench-back" + T, "hazel-bench-proxy" + T, "hazel-bench-player" + T
+JF = "hazel-bench-jf" + T
 
 def sh(*a, check=True, **k): return subprocess.run(a, check=check, capture_output=True, text=True, **k)
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
@@ -88,6 +102,74 @@ def ids(mode):
         time.sleep(1)
     raise SystemExit(f"{mode} 没扫出全部样片: {m}")
 
+NT = ["-v", f"{os.path.abspath(A.nettest)}:/usr/local/bin/hazel-nettest:ro"] if A.nettest else []
+
+# ── 隧道（远程直连）：和 App 用的是同一段代码 ──
+def tunnel_up(net):
+    """服务器那一半在代理容器里（上游 = 备好片的服务端），设备那一半在播放器容器里开本机入口。每换一种网络重连一次，记下建立连接用了多久"""
+    for c in (PROXY, PLAYER): sh("docker", "exec", c, "pkill", "-f", "hazel-nettest", check=False)
+    time.sleep(0.5)
+    fp = sh("docker", "exec", PROXY, "hazel-nettest", "id", "--dir", "/tmp/hz-serve").stdout.strip()
+    sh("docker", "exec", "-d", PROXY, "sh", "-c", f"exec hazel-nettest serve --dir /tmp/hz-serve --listen :17681 --tcp :17681 --upstream http://{srv_name('new-ready')}:8080 --allow any > /tmp/hz-serve.log 2>&1")
+    ip = sh("docker", "inspect", "-f", f'{{{{(index .NetworkSettings.Networks "{NET}").IPAddress}}}}', PROXY).stdout.strip()
+    time.sleep(1)
+    sh("docker", "exec", "-d", PLAYER, "sh", "-c", f"rm -rf /tmp/hz-dev; exec hazel-nettest tunnel --dir /tmp/hz-dev --fp {fp} --hint {ip}:17681 --listen 127.0.0.1:18080 > /tmp/hz-tun.log 2>&1")
+    for _ in range(100):
+        if sh("docker", "exec", PLAYER, "curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-m", "3", TUN + "/health", check=False).stdout.strip() == "200": break
+        time.sleep(0.3)
+    else: raise SystemExit("隧道没通：" + sh("docker", "exec", PLAYER, "cat", "/tmp/hz-tun.log", check=False).stdout[-400:])
+    line = sh("docker", "exec", PLAYER, "sh", "-c", "grep 通道 /tmp/hz-tun.log | tail -1", check=False).stdout.strip()
+    log("隧道", net, line[line.find("通道"):])
+    results.setdefault("_tunnel", {})[net] = line[line.find("通道"):]; save()
+
+# ── Jellyfin（对手）：全新装一个，建库、等扫完，拿到每部片的 id ──
+jf = {}
+def jf_api(path, method="GET", body=None):
+    h = {"content-type": "application/json", "Authorization": 'MediaBrowser Client="bench", Device="bench", DeviceId="bench1", Version="1.0"' + (f', Token="{jf["token"]}"' if jf.get("token") else "")}
+    data = json.dumps(body).encode() if body is not None else (b"" if method != "GET" else None)
+    with urllib.request.urlopen(urllib.request.Request(f"http://{jf['ip']}:8096{path}", data, h, method=method), timeout=120) as r:
+        d = r.read()
+    return json.loads(d) if d else None
+def start_jellyfin():
+    sh("docker", "rm", "-f", JF, check=False)
+    for d in ("jf-config", "jf-cache"): shutil.rmtree(os.path.join(WORK, d), ignore_errors=True); os.makedirs(os.path.join(WORK, d))
+    sh("docker", "run", "-d", "--name", JF, "--network", BACK, "--user", f"{os.getuid()}:{os.getgid()}",
+       "-v", f"{LIB}:/media:ro", "-v", f"{WORK}/jf-config:/config", "-v", f"{WORK}/jf-cache:/cache", A.jellyfin)
+    jf["ip"] = sh("docker", "inspect", "-f", f'{{{{(index .NetworkSettings.Networks "{BACK}").IPAddress}}}}', JF).stdout.strip()
+    for _ in range(300):
+        try:
+            jf_api("/Startup/Configuration"); break
+        except Exception: time.sleep(0.5)
+    else: raise SystemExit(f"Jellyfin 起不来：docker logs {JF}")
+    jf_api("/Startup/Configuration", "POST", {"UICulture": "en-US", "MetadataCountryCode": "US", "PreferredMetadataLanguage": "en"})
+    jf_api("/Startup/User")
+    jf_api("/Startup/User", "POST", {"Name": "bench", "Password": "benchbench"})
+    jf_api("/Startup/Complete", "POST")
+    a = jf_api("/Users/AuthenticateByName", "POST", {"Username": "bench", "Pw": "benchbench"})
+    jf["token"], jf["user"] = a["AccessToken"], a["User"]["Id"]
+    jf["version"] = jf_api("/System/Info")["Version"]
+    # 不抓资料、不抽章节图 / 进度条缩略图：这些后台活和点播抢 CPU，真实使用里它们早就做完了
+    opts = {"PathInfos": [{"Path": "/media/bench"}], "Enabled": True, "EnableRealtimeMonitor": False, "EnableChapterImageExtraction": False, "ExtractChapterImagesDuringLibraryScan": False,
+            "EnableTrickplayImageExtraction": False, "ExtractTrickplayImagesDuringLibraryScan": False, "SaveLocalMetadata": False, "EnableInternetProviders": False, "MetadataSavers": [], "TypeOptions": []}
+    jf_api("/Library/VirtualFolders?name=Bench&collectionType=homevideos&refreshLibrary=true", "POST", {"LibraryOptions": opts})
+    for _ in range(600):
+        items = jf_api(f"/Items?userId={jf['user']}&Recursive=true&IncludeItemTypes=Video,Movie&Fields=Path,MediaSources").get("Items", [])
+        m = {os.path.basename(i.get("Path", "")): i["Id"] for i in items if i.get("MediaSources")}
+        busy = [t["Name"] for t in jf_api("/ScheduledTasks") if t.get("State") != "Idle"]
+        if all(f in m for f in files) and not busy: break
+        time.sleep(1)
+    else: raise SystemExit(f"Jellyfin 没扫出全部样片：{sorted(m)}，在跑的任务 {busy}")
+    jf["ids"] = m
+    json.dump(jf, open(os.path.join(WORK, "jf.json"), "w"))   # 手工调试用（--hold）：这个测试实例的地址和口令
+    log("Jellyfin", jf["version"], "就绪，", len(m), "部片")
+    results.setdefault("_versions", {})["jellyfin"] = jf["version"]; save()
+def jf_url(mode, f, session):
+    i = jf["ids"][f]
+    if mode == "jf-direct": return f"http://{PROXY}:8196/Videos/{i}/stream{os.path.splitext(f)[1]}?static=true&mediaSourceId={i}&ApiKey={jf["token"]}"
+    return (f"http://{PROXY}:8196/Videos/{i}/master.m3u8?ApiKey={jf["token"]}&MediaSourceId={i}&DeviceId=bench1&PlaySessionId={session}"
+            "&VideoCodec=h264&AudioCodec=aac&VideoBitrate=12000000&AudioBitrate=192000&MaxWidth=1920&TranscodingMaxAudioChannels=2"
+            "&SegmentContainer=ts&MinSegments=1&BreakOnNonKeyFrames=true")
+
 # ── 容器和网络 ──
 def docker_up():
     docker_down()
@@ -99,15 +181,16 @@ def docker_up():
 events {{ worker_connections 256; }}
 http {{ access_log off; sendfile on; default_type application/octet-stream; resolver 127.0.0.11 valid=1s;
   server {{ listen 8101; root /srv/media; }}{ups}
+  server {{ listen 8196; location / {{ set $up {JF}; proxy_pass http://$up:8096; proxy_set_header Host $http_host; proxy_http_version 1.1; proxy_set_header Connection ""; proxy_buffering off; proxy_read_timeout 300; }} }}
 }}
 """)
     # 代理有两块网卡：前面那块对着播放器（限速 / 延迟只加在这块上），后面那块对着服务端
     sh("docker", "run", "-d", "--name", PROXY, "--network", NET, "--cap-add", "NET_ADMIN",
-       "-v", f"{LIB}:/srv/media:ro", "-v", f"{conf}:/etc/nginx/nginx.conf:ro", "hazel-bench", "nginx", "-g", "daemon off;")
+       "-v", f"{LIB}:/srv/media:ro", "-v", f"{conf}:/etc/nginx/nginx.conf:ro", *NT, "hazel-bench", "nginx", "-g", "daemon off;")
     sh("docker", "network", "connect", BACK, PROXY)
-    sh("docker", "run", "-d", "--name", PLAYER, "--network", NET, "--cap-add", "NET_ADMIN", "-v", f"{os.path.dirname(os.path.abspath(__file__))}:/bench:ro", *(["-v", f"{A.proxy_cli}:/usr/local/bin/proxy_cli:ro"] if A.proxy_cli else []), "hazel-bench", "sleep", "infinity")
+    sh("docker", "run", "-d", "--name", PLAYER, "--network", NET, "--cap-add", "NET_ADMIN", "-v", f"{os.path.dirname(os.path.abspath(__file__))}:/bench:ro", *NT, *(["-v", f"{A.proxy_cli}:/usr/local/bin/proxy_cli:ro"] if A.proxy_cli else []), "hazel-bench", "sleep", "infinity")
 def docker_down():
-    for c in (PROXY, PLAYER, *("hazel-bench-srv-%d%s" % (p, T) for p in set(PORTS.values()))): sh("docker", "rm", "-f", c, check=False)
+    for c in (PROXY, PLAYER, JF, *("hazel-bench-srv-%d%s" % (p, T) for p in set(PORTS.values()))): sh("docker", "rm", "-f", c, check=False)
     for n in (NET, BACK): sh("docker", "network", "rm", n, check=False)
 def iface(container):
     """容器里接在测速网络上的那块网卡"""
@@ -149,12 +232,16 @@ def main():
     docker_up()
     try:
         idmap = {}
-        if any(m in modes for m in ("new-ready", "new-ready-precise", "app", "app-pre")):
-            start_server("new-ready", clean=False); ids("new-ready"); wait_pregen(); idmap["new-ready"] = idmap["new-ready-precise"] = idmap["app"] = idmap["app-pre"] = ids("new-ready")   # 备完再取一次：备好的片子列表里才带播放地址
+        if any(m in modes for m in READY_MODES):
+            start_server("new-ready", clean=False); ids("new-ready"); wait_pregen(); r = ids("new-ready")   # 备完再取一次：备好的片子列表里才带播放地址
+            for m in READY_MODES: idmap[m] = r
+        if any(m in modes for m in TUN_MODES) and not A.nettest: raise SystemExit("测隧道要给 --nettest <hazel-nettest>")
+        if any(m in modes for m in JF_MODES): start_jellyfin()
         for m in ("old-first", "new-first"):
             if m in modes: start_server(m, clean=True); idmap[m] = ids(m); stop_server(m)
         for net in A.nets.split(","):
             set_net(net)
+            if any(m in modes for m in TUN_MODES): tunnel_up(net)
             if A.hold:
                 log("hold", net, idmap); signal.pause()
             for f in files:
@@ -167,6 +254,15 @@ def main():
                         if mode == "vlc-file": job = {"player": "vlc", "url": f"http://{PROXY}:8101/bench/{f}"}
                         elif mode == "vlc-fast-file": job = {"player": "vlc-fast", "url": f"http://{PROXY}:8101/bench/{f}"}
                         elif mode in ("hazel-file", "hazel-file-precise"): job = {"player": "mpv", "url": f"http://{PROXY}:8101/bench/{f}"}
+                        elif mode == "mpv-file": job = {"player": "mpv-stock", "url": f"http://{PROXY}:8101/bench/{f}"}
+                        elif mode in JF_MODES:
+                            session = "b%d" % int(time.time() * 1000)
+                            job = {"player": "mpv-stock", "url": jf_url(mode, f, session)}   # Jellyfin 自己的桌面客户端也是 mpv 内核，没有我们的那些设置
+                        elif mode in TUN_MODES:
+                            direct = PATHS.get(("new-ready", f))
+                            if not direct: runs.append({"error": "这部片还没备好"}); continue
+                            job = {"player": "mpv", "url": TUN + direct}
+                            if mode != "tun-file": job["proxy"] = "prefetch" if mode == "app-pre-tun" else "warm"
                         elif mode == "app-file": job = {"player": "mpv", "url": f"http://{PROXY}:8101/bench/{f}", "proxy": "cold"}
                         elif mode == "app-file-ff6": job = {"player": "mpv", "url": f"http://{PROXY}:8101/bench/{f}", "proxy": "cold", "ff6": True}
                         else:
@@ -181,12 +277,17 @@ def main():
                             if direct: job = {"player": "mpv", "url": f"http://{PROXY}:{PORTS[mode]}{direct}"}
                             else: job = {"player": "mpv", "api": {"endpoint": f"http://{PROXY}:{PORTS[mode]}", "path": f"/api/videos/{idmap[mode][f]}/play?ep=1&page_texts=0{raw}"}}
                         job["seeks"] = SEEKS
+                        if A.wrap: job["wrap"] = A.wrap
                         # App 里播放器前面还有一层本机代理（连接常热；app-pre：手指落下时已经把片头取回来了）
                         if mode in ("app", "app-pre"):
                             if "url" not in job: runs.append({"error": "这部片还没备好"}); continue
                             job["proxy"] = "prefetch" if mode == "app-pre" else "warm"
                         if mode.endswith("-precise"): job["precise"] = True
                         r = one(job); runs.append(r); save()
+                        # Jellyfin：这次播放起的转码停掉，下一次从头来
+                        if mode in JF_MODES:
+                            try: jf_api("/Videos/ActiveEncodings?deviceId=bench1", "DELETE")
+                            except Exception: pass
                         log(key, r)
     finally:
         docker_down()

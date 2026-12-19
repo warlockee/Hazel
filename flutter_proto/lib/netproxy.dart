@@ -11,7 +11,22 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:flutter/widgets.dart' show AppLifecycleState, ValueNotifier, WidgetsBinding;
+// 这个文件只用 Dart 自己的库（不引 Flutter）：测速工具（tool/proxy_cli.dart）要把它单独编成命令行程序
+/// 「重开过了」的通知（一个只会往上加的计数）
+class Generation {
+  int _v = 0;
+  final List<void Function()> _l = [];
+  int get value => _v;
+  void bump() {
+    _v++;
+    for (final f in _l.toList()) {
+      f();
+    }
+  }
+
+  void addListener(void Function() f) => _l.add(f);
+  void removeListener(void Function() f) => _l.remove(f);
+}
 
 /// 文件里从 start 开始的一段连续字节（最多留 cap 字节）
 class _Seg {
@@ -115,6 +130,9 @@ class MediaProxy {
   /// 当前登录的服务端的媒体地址前缀（…/k/<会话>）；没登录是 null
   String? Function() base = () => null;
 
+  /// App 现在在不在前台（由 main.dart 接上；测速工具里没有前后台，一直算在）
+  bool Function() foreground = () => true;
+
   /// 用户的手指 / 鼠标落到了这部片上：列表里带了播放地址的，先把片头取回来
   void intent(String? playPath) {
     final b = base();
@@ -129,7 +147,7 @@ class MediaProxy {
     s.listen((q) => _handle(q).catchError((_) {}), onError: (_) {});
     _warmTimer ??= Timer.periodic(const Duration(seconds: 25), (_) {
       // 最近十分钟用过才续：人走了就让连接自己断。App 不在前台也不续，免得在后台每 25 秒叫醒一次网络
-      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed && DateTime.now().difference(_lastUse) < const Duration(minutes: 10)) {
+      if (foreground() && DateTime.now().difference(_lastUse) < const Duration(minutes: 10)) {
         for (final o in _warmed.keys.toList()) {
           warm(o, force: true);
         }
@@ -138,7 +156,7 @@ class MediaProxy {
   }
 
   /// 每重开一次加一：用着旧地址、还没放起来的片子据此重新打开
-  final ValueNotifier<int> generation = ValueNotifier(0);
+  final Generation generation = Generation();
 
   /// 从后台回来时查一下本机监听还在不在。iPhone / iPad 上应用被挂起后系统会把它收走，
   /// 而且连上去不是立刻失败，是一直没回应（片子就一直转圈）——不在了就重开
@@ -155,7 +173,7 @@ class MediaProxy {
       c.destroy();
     } catch (_) {
       await restart();
-      if (notify) generation.value++;
+      if (notify) generation.bump();
     }
   }
 

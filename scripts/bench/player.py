@@ -19,9 +19,11 @@ def play_api(api):
 # FFmpeg 7 起才有的开关（算时长只读末尾 50KB）；App 里按播放器的 FFmpeg 版本决定开不开，这里用 ff6 模拟老版本
 FF7 = ["--demuxer-lavf-o=duration_probesize=50000"]
 
-def run_mpv(url, seeks, precise=False, ff6=False):
+def run_mpv(url, seeks, precise=False, ff6=False, stock=False):
+    # stock：原版 mpv，什么设置都不带（只是不出画面和声音，和别的方式一样）
+    tuned = [] if stock else [*HAZEL_MPV, *([] if ff6 else FF7), *(["--hr-seek=yes"] if precise else [])]
     p = subprocess.run(["mpv", "--no-config", "--idle=yes", "--vo=null", "--ao=null", "--no-terminal", "--msg-level=all=no,bench=info", "--terminal=yes",
-                        *HAZEL_MPV, *([] if ff6 else FF7), *(["--hr-seek=yes"] if precise else []), "--script=/bench/bench.lua", f"--script-opts=bench-url={url},bench-seeks={seeks.replace(",", "/")}"],
+                        *tuned, "--script=/bench/bench.lua", f"--script-opts=bench-url={url},bench-seeks={seeks.replace(",", "/")}"],
                        capture_output=True, text=True, timeout=180)
     line = next((l for l in p.stdout.splitlines() if "BENCH " in l), None)
     if line is None: raise RuntimeError("mpv 没有输出结果: " + (p.stdout + p.stderr)[-300:])
@@ -30,7 +32,7 @@ def run_mpv(url, seeks, precise=False, ff6=False):
     vals = [float(x) for x in parts if x]
     return vals, err
 
-def run_vlc(url, seeks, fast=False):
+def run_vlc(url, seeks, fast=False, wrap=0):
     import vlc
     W, H = 320, 180
     buf = ctypes.create_string_buffer(W * H * 4)
@@ -75,6 +77,7 @@ def run_vlc(url, seeks, fast=False):
             time.sleep(1.5)
             target = shown[-1][1] + float(s[1:]) if s.startswith("+") else float(s)
             t0 = time.time(); mp.set_time(int(target * 1000))
+            if wrap: target %= wrap   # 接出来的长片：画面上的时间码每 wrap 秒重来一次（目标别选在离整圈 20 秒以内的地方）
             # 新位置的第一帧：跳转命令之后送显、时间码落在目标附近的第一帧（VLC 默认跳到目标之前最近的关键帧，所以允许早一些）
             hit = lambda: next((t for t, sec in shown if t > t0 and target - 20 <= sec <= target + 5), None)
             err = wait(lambda: hit() is not None)
@@ -97,7 +100,7 @@ def main():
             px = subprocess.Popen(["proxy_cli", url, *({"prefetch": ["--prefetch"], "cold": ["--cold"]}.get(job["proxy"], [])), *([] if job.get("ff6") else ["--ffmpeg7"])], stdout=subprocess.PIPE, text=True)
             url = px.stdout.readline().split("URL ", 1)[1].strip()
             if "READY" not in px.stdout.readline(): raise RuntimeError("本机代理没起来")
-        vals, err = run_mpv(url, seeks, precise=bool(job.get("precise")), ff6=bool(job.get("ff6"))) if job["player"] == "mpv" else run_vlc(url, seeks, fast=job["player"] == "vlc-fast")
+        vals, err = run_mpv(url, seeks, precise=bool(job.get("precise")), ff6=bool(job.get("ff6")), stock=job["player"] == "mpv-stock") if job["player"].startswith("mpv") else run_vlc(url, seeks, fast=job["player"] == "vlc-fast", wrap=int(job.get("wrap", 0)))
         if px: px.kill()
         if vals: out["first"] = round(vals[0] + out["api"], 3); out["seeks"] = [round(v, 3) for v in vals[1:]]
         if err: out["error"] = err
