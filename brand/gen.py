@@ -82,4 +82,12 @@ for px in [16, 32, 64, 128, 256, 512, 1024]:
 big = png(rounded, 256)
 big.save(os.path.join(APP, "windows/runner/resources/app_icon.ico"), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
+# —— Windows 应用商店（MSIX）：磁贴 / 任务栏 / 商店图标，按缩放比例各一份；任务栏用不带底板的（altform-unplated） ——
+msix = os.path.join(APP, "windows/msix/Assets")
+for base, px in [("Square44x44Logo", 44), ("Square150x150Logo", 150), ("StoreLogo", 50)]:
+    for sc in [100, 200, 400]:
+        save(png(rounded, px * sc // 100), f"{msix}/{base}.scale-{sc}.png")
+for px in [16, 24, 32, 48, 256]:
+    save(png(rounded, px), f"{msix}/Square44x44Logo.targetsize-{px}_altform-unplated.png")
+
 print("ok")
