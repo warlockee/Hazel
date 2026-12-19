@@ -248,6 +248,7 @@
   "removedFromQueueLong": "Removed from Up Next",
   "addedToQueue": "Added to Up Next",
   "landscape": "Landscape",
+  "more": "More",
   "abLoop": "A-B loop",
   "abSetB": "Set B",
   "abClear": "Stop loop",

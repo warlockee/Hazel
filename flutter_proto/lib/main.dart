@@ -7,6 +7,7 @@ import 'tunnel.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'brand.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -601,8 +602,10 @@ class _TabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final bg = overVideo ? Colors.black.withValues(alpha: 0.35) : cs.surfaceContainer;
-    final fg = overVideo ? Colors.white : cs.onSurface;
+    final bg = overVideo ? Brand.night.withValues(alpha: 0.55) : cs.surfaceContainer;
+    final fg = overVideo ? Brand.paper : cs.onSurface;
+    // 当前标签用品牌色（深色里是「仁」，浅色里是深壳）
+    final onColor = overVideo ? Brand.kernel : cs.brightness == Brightness.dark ? Brand.kernel : cs.primary;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -622,13 +625,13 @@ class _TabBar extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(tab == i ? on : off, color: tab == i ? fg : fg.withValues(alpha: 0.6)),
+                        Icon(tab == i ? on : off, color: tab == i ? onColor : fg.withValues(alpha: 0.6)),
                         const SizedBox(height: 2),
                         Text(
                           label,
                           style: TextStyle(
                             fontSize: 11,
-                            color: tab == i ? fg : fg.withValues(alpha: 0.6),
+                            color: tab == i ? onColor : fg.withValues(alpha: 0.6),
                             fontWeight: tab == i ? FontWeight.w600 : FontWeight.normal,
                           ),
                         ),

@@ -991,7 +991,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
         }
       },
       child: ColoredBox(
-        color: Colors.black,
+        color: fullscreen ? Colors.black : Brand.night,
         child: Stack(fit: StackFit.expand, children: [
           Offstage(
             offstage: fullscreen,
@@ -1064,16 +1064,20 @@ class _Page extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = slot;
+    final amb = _Ambient(film.cover);
     return Stack(fit: StackFit.expand, children: [
+      amb,
       Center(child: AspectRatio(aspectRatio: 16 / 9, child: Cover(film.cover, width: 420, fit: BoxFit.contain))),
-      if (s != null) _Video(slot: s, zoom: zoom, pan: pan, fit: BoxFit.contain),
+      if (s != null) _Video(slot: s, zoom: zoom, pan: pan, fit: BoxFit.contain, backdrop: amb),
       overlay,
     ]);
   }
 }
 
 class _Video extends StatelessWidget {
-  const _Video({required this.slot, required this.zoom, required this.pan, required this.fit});
+  const _Video({required this.slot, required this.zoom, required this.pan, required this.fit, this.backdrop});
+  /// 画面没占到的地方垫什么：竖屏播放页是环境光，全屏 / 画中画是纯黑
+  final Widget? backdrop;
   final Slot slot;
   final double zoom;
   final Offset pan;
@@ -1088,9 +1092,29 @@ class _Video extends StatelessWidget {
           if (zoom != 1 || pan != Offset.zero) {
             v = Transform(transform: Matrix4.identity()..translateByDouble(pan.dx, pan.dy, 0, 1)..scaleByDouble(zoom, zoom, 1, 1), alignment: Alignment.center, child: v);
           }
-          return ColoredBox(color: Colors.black, child: ClipRect(child: v));
+          return Stack(fit: StackFit.expand, children: [backdrop ?? const ColoredBox(color: Colors.black), ClipRect(child: v)]);
         },
       );
+}
+
+/// 竖屏播放页的底：「夜」色，上面淡淡一层封面的颜色（环境光）。
+/// 封面按 24 像素宽解码再放大，自然就是糊的——不用实时模糊，不占播放时的绘制时间。
+class _Ambient extends StatelessWidget {
+  const _Ambient(this.cover);
+  final String cover;
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        const ColoredBox(color: Brand.night),
+        if (cover.isNotEmpty)
+          Opacity(
+            opacity: 0.4,
+            child: Image.network(cover, fit: BoxFit.cover, cacheWidth: 24, filterQuality: FilterQuality.high, gaplessPlayback: true, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox()),
+          ),
+        // 下半截收回到「夜」色，标题和按钮压在上面看得清
+        const DecoratedBox(
+          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment(0, 0.1), end: Alignment(0, 0.75), colors: [Color(0x0016110D), Brand.night])),
+        ),
+      ]);
 }
 
 /// 非当前屏：只有标题
@@ -1526,14 +1550,14 @@ class _OverlayState extends State<_Overlay> {
             Positioned(
               left: 0,
               right: 0,
-              bottom: fs ? math.max(MediaQuery.sizeOf(context).height * 0.12, show ? 96.0 : 24.0) : bottom + 150,
+              bottom: fs ? math.max(MediaQuery.sizeOf(context).height * 0.12, show ? 96.0 : 24.0) : bottom + 196,
               child: _SubtitleLine(slot: s, subs: subs!, big: fs),
             )
           else if (s.subTracks.isNotEmpty)
             Positioned(
               left: 0,
               right: 0,
-              bottom: fs ? math.max(MediaQuery.sizeOf(context).height * 0.12, show ? 96.0 : 24.0) : bottom + 150,
+              bottom: fs ? math.max(MediaQuery.sizeOf(context).height * 0.12, show ? 96.0 : 24.0) : bottom + 196,
               child: EmbeddedSubLine(slot: s, big: fs),
             ),
           if (flash != null) IgnorePointer(child: Center(child: _bubble(flash!, 20))),
@@ -1565,19 +1589,6 @@ class _OverlayState extends State<_Overlay> {
         child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: Text(text, style: TextStyle(color: Colors.white, fontSize: size))),
       );
 
-  Widget _railBtn(IconData icon, String label, VoidCallback onTap, {Color? color}) => GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
-          child: Column(children: [
-            Icon(icon, size: 30, color: color ?? Colors.white, shadows: _shadowIcon),
-            const SizedBox(height: 2),
-            Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, shadows: _shadowIcon)),
-          ]),
-        ),
-      );
-
   List<Widget> _portraitChrome(double bottom, EdgeInsets pad) {
     final st = Store.i;
     final f = widget.film;
@@ -1586,46 +1597,14 @@ class _OverlayState extends State<_Overlay> {
     final c = s.ctl;
     final wide = c != null && s.ready && c.value.aspectRatio > 1.2;
     return [
-      // 右上：静音、锁定、搜索
+      // 右上：音量、搜索（锁定在「更多」里）
       Positioned(
         top: pad.top + 6,
         right: 6,
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const _VolumeButton(),
-          IconButton(
-            onPressed: () => feed.setState(() => feed.locked = true),
-            icon: const Icon(Icons.lock_outline_rounded, color: Colors.white, shadows: _shadowIcon),
-            tooltip: L.lockControls,
-          ),
           if (feed.widget.onSearch != null)
             IconButton(onPressed: feed.widget.onSearch, icon: const Icon(Icons.search_rounded, color: Colors.white, shadows: _shadowIcon), tooltip: L.search),
-        ]),
-      ),
-      // 右侧竖排按钮
-      Positioned(
-        right: 8,
-        bottom: bottom + 70,
-        child: Column(children: [
-          if (!f.local) ...[
-          _railBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, () {
-            st.toggleFav(f.id);
-            toast(st.isFav(f.id) ? L.favorited : L.unfavorited);
-          }, color: fav ? Brand.kernel : null),
-          _railBtn(Icons.playlist_add_rounded, st.inQueue(f.id) ? L.inQueueShort : L.upNext, () {
-            if (st.inQueue(f.id)) {
-              st.dequeue(f.id);
-              toast(L.removedFromQueueLong);
-            } else {
-              st.enqueue(f);
-              toast(L.addedToQueue);
-            }
-          }),
-          ],
-          if (subs?.caps != null)
-            _railBtn(Icons.subtitles_rounded, L.subtitles, () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
-          if (s.showTracks) _railBtn(Icons.multitrack_audio_rounded, L.tracks, () => showTrackMenu(context, s)),
-          _railBtn(Icons.repeat_rounded, _abLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
-          _railBtn(Icons.screen_rotation_rounded, L.landscape, () => feed._enterFull()),
         ]),
       ),
       if (st.showStats && s.stat != null)
@@ -1644,13 +1623,25 @@ class _OverlayState extends State<_Overlay> {
             ),
           ),
         ),
-      // 横向视频：画面上方给个「横屏观看」（下方留给字幕）
+      // 横向视频：画面右下角一个「横屏」小按钮
       if (wide && feed.zoom <= 1.01)
-        Align(
-          alignment: Alignment(0, -(1 / c.value.aspectRatio * MediaQuery.sizeOf(context).width / MediaQuery.sizeOf(context).height + 0.12)),
+        Positioned(
+          right: 10,
+          top: MediaQuery.sizeOf(context).height / 2 + MediaQuery.sizeOf(context).width / c.value.aspectRatio / 2 - 42,
           child: GestureDetector(
             onTap: () => feed._enterFull(),
-            child: _bubble(L.watchLandscape, 13),
+            behavior: HitTestBehavior.opaque,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: Brand.night.withValues(alpha: 0.66), borderRadius: BorderRadius.circular(16)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.screen_rotation_rounded, size: 16, color: Brand.paper),
+                  const SizedBox(width: 6),
+                  Text(L.landscape, style: const TextStyle(color: Brand.paper, fontSize: 12)),
+                ]),
+              ),
+            ),
           ),
         ),
       if (feed.zoom > 1.01)
@@ -1669,7 +1660,7 @@ class _OverlayState extends State<_Overlay> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             // 本地文件的名字已经在左上角了
-            if (!f.local) Padding(padding: const EdgeInsets.only(right: 64), child: Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _titleStyle)),
+            if (!f.local) Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _titleStyle.copyWith(fontSize: 22, fontWeight: FontWeight.w700)),
             if (!f.local) GestureDetector(
               onTap: () => showDetails(context, widget.api, f),
               child: Padding(
@@ -1678,10 +1669,84 @@ class _OverlayState extends State<_Overlay> {
               ),
             ),
             _bar(),
+            const SizedBox(height: 6),
+            // 一排操作，放在画面外面：收藏、待播、字幕、音轨、更多
+            Row(children: [
+              if (!f.local) ...[
+                _actBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, () {
+                  st.toggleFav(f.id);
+                  toast(st.isFav(f.id) ? L.favorited : L.unfavorited);
+                }, color: fav ? Brand.kernel : null),
+                _actBtn(Icons.playlist_add_rounded, st.inQueue(f.id) ? L.inQueueShort : L.upNext, () {
+                  if (st.inQueue(f.id)) {
+                    st.dequeue(f.id);
+                    toast(L.removedFromQueueLong);
+                  } else {
+                    st.enqueue(f);
+                    toast(L.addedToQueue);
+                  }
+                }, color: st.inQueue(f.id) ? Brand.kernel : null),
+              ],
+              if (subs?.caps != null) _actBtn(Icons.subtitles_outlined, L.subtitles, () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
+              if (s.showTracks) _actBtn(Icons.graphic_eq_rounded, L.tracks, () => showTrackMenu(context, s)),
+              _actBtn(Icons.more_horiz_rounded, L.more, _moreMenu, color: s.loopA != null ? Brand.kernel : null),
+            ]),
           ]),
         ),
       ),
     ];
+  }
+
+  Widget _actBtn(IconData icon, String label, VoidCallback onTap, {Color? color}) => Expanded(
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 26, color: color ?? Brand.paper, shadows: _shadowIcon),
+              const SizedBox(height: 4),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color ?? Brand.paper, fontSize: 11, shadows: _shadowIcon)),
+            ]),
+          ),
+        ),
+      );
+
+  /// 「更多」：不常用的几样——AB 循环、锁定操作、横屏
+  void _moreMenu() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: Icon(Icons.repeat_rounded, color: s.loopA != null ? Brand.kernel : null),
+            title: Text(_abLabel),
+            onTap: () {
+              Navigator.pop(sheet);
+              toast(s.cycleLoop());
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.lock_outline_rounded),
+            title: Text(L.lockControls),
+            onTap: () {
+              Navigator.pop(sheet);
+              feed.setState(() => feed.locked = true);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.screen_rotation_rounded),
+            title: Text(L.landscape),
+            onTap: () {
+              Navigator.pop(sheet);
+              feed._enterFull();
+            },
+          ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
   }
 
   List<Widget> _fullscreenChrome(EdgeInsets pad) {
@@ -1848,7 +1913,7 @@ class _OverlayState extends State<_Overlay> {
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
                 activeTrackColor: Brand.kernel,
-                thumbColor: Colors.white,
+                thumbColor: Brand.kernel,
                 inactiveTrackColor: Colors.white24,
                 secondaryActiveTrackColor: Colors.white54,
               ),

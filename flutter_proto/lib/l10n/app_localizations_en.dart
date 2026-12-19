@@ -749,6 +749,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get landscape => 'Landscape';
 
   @override
+  String get more => 'More';
+
+  @override
   String get abLoop => 'A-B loop';
 
   @override

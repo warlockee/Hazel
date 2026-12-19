@@ -248,6 +248,7 @@
   "removedFromQueueLong": "已移出待播队列",
   "addedToQueue": "已加入待播队列",
   "landscape": "横屏",
+  "more": "更多",
   "abLoop": "AB 循环",
   "abSetB": "设 B 点",
   "abClear": "取消循环",

@@ -1499,6 +1499,12 @@ abstract class AppLocalizations {
   /// **'横屏'**
   String get landscape;
 
+  /// No description provided for @more.
+  ///
+  /// In zh, this message translates to:
+  /// **'更多'**
+  String get more;
+
   /// No description provided for @abLoop.
   ///
   /// In zh, this message translates to:

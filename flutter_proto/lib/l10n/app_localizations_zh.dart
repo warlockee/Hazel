@@ -719,6 +719,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get landscape => '横屏';
 
   @override
+  String get more => '更多';
+
+  @override
   String get abLoop => 'AB 循环';
 
   @override

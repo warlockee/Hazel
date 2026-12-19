@@ -263,15 +263,23 @@ function canDirectPlay(file, info) {
 /* ───────────── 封面 ───────────── */
 
 const coverJobs = new Map();
+/* 封面取片子 20% 处的一帧（开头常常是黑场、片头字幕）；取不到再退到第 8 秒、第 0 秒。
+ * 文件名带 .v2：老的（第 8 秒那版）不再用，启动时删掉。 */
+const coverFile = (id) => path.join(CACHE_DIR, "covers", `${id}.v2.jpg`);
+try { for (const n of fs.readdirSync(path.join(CACHE_DIR, "covers"))) if (/^\d+\.jpg$/.test(n)) fs.rmSync(path.join(CACHE_DIR, "covers", n), { force: true }); } catch {}
 function coverPath(video) {
   if (video.coverFile) return Promise.resolve(video.coverFile);
-  const out = path.join(CACHE_DIR, "covers", `${video.id}.jpg`);
+  const out = coverFile(video.id);
   if (fs.existsSync(out)) return Promise.resolve(out);
   if (!coverJobs.has(video.id)) {
     coverJobs.set(video.id, coverSem.run(async () => {
-      const grab = (ss) => execFileP("ffmpeg", ["-y", "-v", "error", "-ss", String(ss), "-i", video.files[0], "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "5", out + ".tmp.jpg"]);
-      try { await grab(8); } catch {}
-      if (!fs.existsSync(out + ".tmp.jpg")) await grab(0); // 视频短于 8 秒
+      const grab = (ss) => execFileP("ffmpeg", ["-y", "-v", "error", "-ss", String(ss), "-i", video.files[0], "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "5", out + ".tmp.jpg"]);
+      const dur = await probe(video.files[0]).then((i) => i.dur || 0, () => 0);
+      for (const ss of [dur > 40 ? Math.round(dur * 0.2) : null, 8, 0]) {
+        if (ss == null) continue;
+        try { await grab(ss); } catch {}
+        if (fs.existsSync(out + ".tmp.jpg")) break;
+      }
       await fsp.rename(out + ".tmp.jpg", out);
       return out;
     }).finally(() => coverJobs.delete(video.id)));
@@ -625,7 +633,7 @@ async function prewarm() {
       const f = v.files[0];
       try {
         if (!cachedProbe(f)) { await probe(f); did = true; await sleep(100); }
-        if (!v.coverFile && !fs.existsSync(path.join(CACHE_DIR, "covers", `${v.id}.jpg`))) { await coverPath(v); did = true; await sleep(100); }
+        if (!v.coverFile && !fs.existsSync(coverFile(v.id))) { await coverPath(v); did = true; await sleep(100); }
       } catch (e) { /* 坏文件跳过 */ }
     }
     await sleep(did ? 5_000 : 60_000);
