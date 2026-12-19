@@ -15,6 +15,6 @@ sed "s|src=\"app.js\"|src=\"app.js?v=$V\"|" site/index.html > "$T/index.html"
 grep -q "app.js?v=$V" "$T/index.html" || { echo "index.html 里没找到 app.js 的引用"; exit 1; }
 sed "s|src=\"join.js\"|src=\"join.js?v=$J\"|" site/join.html > "$T/join.html"
 grep -q "join.js?v=$J" "$T/join.html" || { echo "join.html 里没找到 join.js 的引用"; exit 1; }
-scp -q "$T/index.html" "$T/join.html" site/app.js site/qr.js site/lang.js site/join.js site/ios-registered.html site/privacy.html site/support.html "$HOST:$DIR/site/"
+scp -q "$T/index.html" "$T/join.html" site/app.js site/qr.js site/lang.js site/join.js site/ios-registered.html site/privacy.html site/support.html site/install.sh "$HOST:$DIR/site/"
 scp -q site/ios/enroll.mobileconfig "$HOST:$DIR/site/ios/"
 ssh "$HOST" "cd $DIR && docker compose up -d --force-recreate 2>&1 | tail -3 && docker compose ps --format '{{.Name}} {{.Status}} {{.Ports}}'"

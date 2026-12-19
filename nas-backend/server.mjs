@@ -16,6 +16,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 import { createSubtitles } from "./subtitles.mjs";
 import { qrSvg } from "./qr.mjs";
 import { faststartPlan, sendParts } from "./faststart.mjs";
@@ -27,13 +28,16 @@ import { startNet, pairProof, validFp } from "./net.mjs";
 const execFileP = promisify(execFile);
 // 环境变量都以 HAZEL_ 开头
 const envOf = (k) => process.env[`HAZEL_${k}`];
+// 暂停 / 恢复一个 ffmpeg（让路给正在看的片子）。Windows 没有这两个信号：那里就不暂停，任务照跑。
+const sigStop = (p) => { if (process.platform !== "win32") p.kill("SIGSTOP"); };
+const sigCont = (p) => { if (process.platform !== "win32") p.kill("SIGCONT"); };
 const argv = process.argv.slice(2);
 const opt = (name, def) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : def; };
 const MEDIA_DIR = path.resolve(argv.find((a, i) => !a.startsWith("--") && !(argv[i - 1] || "").startsWith("--")) || process.env.MEDIA_DIR || "./media");
 const PORT = Number(opt("port", process.env.PORT || 8080));
 // DATA_DIR（Docker 里是 /data）：缓存、连接码清单、会话签名密钥都放这一个目录，部署时只需要挂载它
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : "";
-const CACHE_DIR = path.resolve(opt("cache", process.env.CACHE_DIR || (DATA_DIR ? path.join(DATA_DIR, "cache") : path.join(path.dirname(new URL(import.meta.url).pathname), "cache"))));
+const CACHE_DIR = path.resolve(opt("cache", process.env.CACHE_DIR || (DATA_DIR ? path.join(DATA_DIR, "cache") : path.join(path.dirname(fileURLToPath(import.meta.url)), "cache"))));
 // 字幕组件（whisper 模型 / 翻译模型 / Python 环境）所在目录，由 setup-subtitles.sh 安装
 const MODELS_DIR = path.resolve(opt("models-dir", process.env.MODELS_DIR || path.join(CACHE_DIR, "models")));
 const CACHE_MAX_BYTES = Number(opt("cache-max-gb", process.env.CACHE_MAX_GB || 20)) * 1024 ** 3;
@@ -303,8 +307,8 @@ function rebalance() {
     if (!j.proc) return;
     const run = fg ? j === fg : i < ACTIVE;
     try {
-      if (run && j.paused) { j.proc.kill("SIGCONT"); j.paused = false; }
-      else if (!run && !j.paused) { j.proc.kill("SIGSTOP"); j.paused = true; j.pausedAt = Date.now(); }
+      if (run && j.paused) { sigCont(j.proc); j.paused = false; }
+      else if (!run && !j.paused) { sigStop(j.proc); j.paused = true; j.pausedAt = Date.now(); }
     } catch {}
   });
 }
@@ -361,7 +365,7 @@ function odStop(key) {
   const j = odJobs.get(key);
   if (!j) return;
   j.killed = true;
-  try { j.proc.kill("SIGCONT"); j.proc.kill("SIGKILL"); } catch {}
+  try { sigCont(j.proc); j.proc.kill("SIGKILL"); } catch {}
   odJobs.delete(key);
 }
 
@@ -401,8 +405,8 @@ setInterval(() => {
     if (Date.now() - j.lastReq > OD_IDLE_MS) { odStop(j.key); continue; }
     const ahead = j.pos - j.want;
     try {
-      if (!j.paused && ahead > OD_AHEAD_PAUSE) { j.proc.kill("SIGSTOP"); j.paused = true; }
-      else if (j.paused && ahead < OD_AHEAD_RESUME) { j.proc.kill("SIGCONT"); j.paused = false; }
+      if (!j.paused && ahead > OD_AHEAD_PAUSE) { sigStop(j.proc); j.paused = true; }
+      else if (j.paused && ahead < OD_AHEAD_RESUME) { sigCont(j.proc); j.paused = false; }
     } catch {}
   }
 }, 500).unref();
@@ -587,8 +591,8 @@ async function pregen(video) {
       // 有人在看片就暂停（不丢进度），看完再接着做
       const tick = setInterval(() => {
         try {
-          if (userBusy() && !job.paused) { p.kill("SIGSTOP"); job.paused = true; }
-          else if (!userBusy() && job.paused) { p.kill("SIGCONT"); job.paused = false; }
+          if (userBusy() && !job.paused) { sigStop(p); job.paused = true; }
+          else if (!userBusy() && job.paused) { sigCont(p); job.paused = false; }
         } catch {}
       }, 1000);
       p.on("error", () => { clearInterval(tick); res(-1); });

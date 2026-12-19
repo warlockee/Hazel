@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { normCode } from "./codes-lib.mjs";
 
 const FP_RE = /^[a-z2-7]{52}$/;
@@ -24,8 +25,8 @@ const isLanV4 = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9
  */
 export function startNet({ dataDir, codesFile, upstream, env = process.env, log = console.log }) {
   const off = { status: () => null, hints: () => [], noteLan() {}, stop() {} };
-  const here = path.dirname(new URL(import.meta.url).pathname);
-  const bin = env.HAZEL_NET_BIN || path.join(here, "hazel-net");
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const bin = env.HAZEL_NET_BIN || path.join(here, process.platform === "win32" ? "hazel-net.exe" : "hazel-net");
   if (/^(off|0|false|no)$/i.test(env.HAZEL_REMOTE || "") || !dataDir || !codesFile || !fs.existsSync(bin)) return off;
   const port = Number(env.HAZEL_NET_PORT) || 17681;
   const dir = path.join(dataDir, "net");
