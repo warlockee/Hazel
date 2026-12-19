@@ -11,7 +11,7 @@
  * 发完把 flutter_proto/pubspec.yaml 提交，提交信息写 "release: vX.Y.Z"。
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, copyFileSync, mkdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, copyFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildManifest, bumpVersion, cmpVersion, parseBadging, pruneList, sha256File, versionCodeOf } from "./release-lib.mjs";
@@ -120,6 +120,7 @@ try {
 const names = ssh(`ls -1 ${REL}`).stdout.split("\n").filter(Boolean);
 const old = pruneList(names, version, 5);
 if (old.length) { ssh(`cd ${REL} && rm -f ${old.map((n) => `'${n}'`).join(" ")}`); log(`清理旧版本：${old.join(", ")}`); }
+for (const n of readdirSync(outDir)) if (/^Hazel-.*\.apk$/.test(n) && n !== name) rmSync(join(outDir, n));   // 本机只留刚发的这一个
 
 /* ——— 6. 线上核对 ——— */
 const live = await (await fetch(`${PUBLIC_URL}/latest.json?_=${Date.now()}`, { cache: "no-store" })).json().catch(() => null);

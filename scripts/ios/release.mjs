@@ -10,7 +10,7 @@
  *   node scripts/ios/release.mjs [--notes "……"] [--notes-en "…"] [--unsigned] [--mac-host mbp] [--host alien-hub] [--dry-run]
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, statSync, writeFileSync, openSync, readSync, closeSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, statSync, writeFileSync, openSync, readSync, closeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,6 +56,7 @@ const name = signed ? `Hazel-${version}-ios.ipa` : `Hazel-${version}-ios-unsigne
 log(`在 ${mac} 上构建 ${version}（${sha.slice(0, 7)}，${signed ? "签名" : "未签名"}）`);
 ssh(mac, [...prep, `scripts/ios/build-ipa.sh ${version} ~/hazel-out/${version}${signed ? " ~/.appstoreconnect/hazel-adhoc.mobileprovision" : ""}`].join("; "));
 const dl = mkdtempSync(join(tmpdir(), "hazel-ios-"));
+process.on("exit", () => { if (!argv.includes("--dry-run")) rmSync(dl, { recursive: true, force: true }); });   // 拉回来的包传完就删；--dry-run 留着给人看
 const ipa = join(dl, name);
 run("scp", ["-q", `${mac}:hazel-out/${version}/${name}`, ipa]);
 

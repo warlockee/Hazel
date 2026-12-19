@@ -43,7 +43,7 @@ node scripts/test-site.mjs                  # 线上下载站
 source ~/.hazel-env && node scripts/android/release.mjs --bump patch --notes "更新说明"
 # 发完提交 flutter_proto/pubspec.yaml："release(android): Hazel x.y.z"
 
-# 桌面发版（Windows 在 CI，macOS 在 mbp，两边同时跑；共用版本号，不 --bump 就用当前版本）
+# 桌面发版（Windows 在自己的 Windows 机器 win，macOS 在 mbp，两边同时跑；共用版本号，不 --bump 就用当前版本）
 node scripts/desktop/release.mjs --notes "……"
 
 # iPhone 测试版（Ad Hoc，见第 5 节）
@@ -93,7 +93,7 @@ ssh alien-hub 'cd /data/hazel/deploy && docker compose exec -T hazel ls -t /data
 ### 桌面（Windows + macOS）
 - Windows 安装到 `%LOCALAPPDATA%\Programs\Hazel`（不要管理员）；没有代码签名证书，SmartScreen 第一次会提示「更多信息 → 仍要运行」。
 - macOS：不开沙盒（应用内更新要自己替换 .app），bundle id `com.aimesh.player`，最低 macOS 12，通用二进制；Developer ID 签名 + hardened runtime + 公证并钉票据（app 和 dmg），见 `scripts/desktop/build-mac.sh`。
-- 发版：`scripts/desktop/release.mjs`。Windows 在 `.github/workflows/desktop.yml` 构建（约 5 分钟，带冒烟测试）；macOS 在 mbp 的单独克隆 `~/hazel-build` 里跑 `build-mac.sh`，产物在 `~/hazel-out/<版本>`（冒烟测试用 bundle id `com.aimesh.player.smoke` 的副本，测试时 Mac 屏幕上会弹窗半分钟）。mbp 连不上自动改用 CI；`--mac-ci` 强制 CI，`--dry-run` 不上传，`--run-id` 复用某次 CI。
+- 发版：`scripts/desktop/release.mjs`。Windows 默认在自己的 Windows 机器（ssh 别名 `win`，检出 `D:\dev\hazel-build`，产物 `D:\dev\hazel-out\<版本>`，约 3 分钟，带冒烟测试），连不上或加 `--win-ci` 时用 `.github/workflows/desktop.yml`；macOS 在 mbp 的单独克隆 `~/hazel-build` 里跑 `build-mac.sh`，产物在 `~/hazel-out/<版本>`（冒烟测试用 bundle id `com.aimesh.player.smoke` 的副本，测试时 Mac 屏幕上会弹窗半分钟）。mbp 连不上自动改用 CI；`--mac-ci` 强制 CI，`--dry-run` 不上传，`--run-id` 复用某次 CI。
 - 播放器踩过的坑：没显卡时 mpv 报「Failed to allocate AVHWDeviceContext」会自己换软件解码，`mpv_backend.dart` 的 `_benign` 过滤掉；macOS 虚拟机给不出 OpenGL 像素格式时 media_kit 会崩，有 `hwaccel_trying / ok / off` 标记自动退回软件渲染。
 - 冒烟模式（`lib/desktop/smoke.dart`，只在设置 `HAZEL_SMOKE_*` 环境变量时生效）：自动登录测试服务器，放起来后写报告。
 - 本机 Linux 构建（界面和 Win/mac 一样）：`source ~/.hazel-desk-env`，显示用自己起的 Xvfb `:55`，截图 `ffmpeg -f x11grab`，操作 `xdotool`。
@@ -101,13 +101,14 @@ ssh alien-hub 'cd /data/hazel/deploy && docker compose exec -T hazel ls -t /data
 ### TODO
 - [ ] 真机（Windows、Mac、iPhone）上过一遍：播放、快捷键、滚轮、全屏、应用内更新。
 - [ ] 竖滑偶尔弹回（模拟器上 18 次里有 1 次），等真机确认。
-- [ ] 界面目前只有中文（应用名已中英文）。
 
 ## 4. 服务端（alien-hub）
 
 - 目录 `/data/hazel`：`deploy/compose.yml`（服务 `hazel`，镜像 `hazel-server`，NAS 用 cifs 卷挂载）、`deploy/.env`、`nas-backend/`（`deploy-server.sh` 同步过去的代码）、`old/`（以前的备份）。数据卷 `hazel_data`：设备清单 `codes.json`、会话签名密钥、崩溃报告 `diag/`、iPhone 登记名单、转码缓存（上限 20GB，按最近使用淘汰）。
 - 只监听 `192.168.68.112:17680`；`media.infer.ing` 由 Cloudflare Tunnel 回源到这个地址。
 - 下载站 `/data/hazel-web`（compose 项目 `hazel-web`，nginx，`192.168.68.112:17690`，`get.hazel.direct`）。`releases/` 由发版脚本维护，`deploy/web/deploy.sh` 不碰。
+- 演示服务器 `/data/hazel-demo`（compose 项目 `hazel-demo`，`deploy/demo/compose.yml`，`192.168.68.112:17685`，`demo.hazel.direct`）：给应用商店审核用，片库是 Blender 的 4 部开放短片，和正式片库完全分开。镜像和正式服务端共用，`deploy-server.sh` 之后要 `docker compose up -d` 一下才换到新镜像。
+- 应用商店版：`--dart-define=HAZEL_STORE=true`（不查更新）、`--dart-define=HAZEL_SERVER=`（不带内置服务器地址）；安卓再加 gradle 属性 `hazelStore=true`（去掉「安装未知应用」权限）。
 - 给别人部署用：公开镜像 `ghcr.io/warlockee/hazel-server`（`.github/workflows/server-image.yml`，`nas-backend/` 有改动推到 main 就自动发 `latest` 和版本号标签，amd64 + arm64），`deploy/compose.yml`、Unraid 模板 `deploy/unraid/hazel.xml`，安装说明 `docs/install.md`。线上自己这台仍由 `deploy-server.sh` 在服务器上本地构建，不走公开镜像。
 
 ## 5. iOS（`flutter_proto/`）

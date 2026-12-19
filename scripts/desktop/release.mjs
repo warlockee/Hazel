@@ -16,7 +16,7 @@
  * 需要：gh（已登录，有 warlockee/Hazel 的权限）、ssh 到 alien-hub。
  */
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync, openSync, readSync, closeSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, readdirSync, readFileSync, statSync, writeFileSync, openSync, readSync, closeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -167,6 +167,7 @@ async function waitCi(id) {
 
 /* ——— 3. 下载产物、校验 ——— */
 const dl = mkdtempSync(join(tmpdir(), "hazel-desk-"));
+process.on("exit", () => { if (!dryRun) rmSync(dl, { recursive: true, force: true }); });   // 下载的产物传完就删；--dry-run 留着给人看
 // 两个平台都是 CI 出的：整包下载（里面是 windows/、macos/ 两个目录）；只有一个：单独下那一个
 const ciGot = runId ? (ciPlatforms ?? (macHost ? "windows" : "both")) : null;
 if (ciGot) run("gh", ["run", "download", String(runId), "-R", REPO, "-D", ciGot === "both" ? dl : join(dl, ciGot), ...(ciGot === "both" ? [] : ["-n", ciGot])]);
