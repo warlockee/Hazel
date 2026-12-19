@@ -180,6 +180,6 @@ grep -Eq '^core ffmpeg n?7\.' "$PLAY" || { echo "失败：播放内核不是 FFm
 [ "$ALIVE" = yes ] || { echo "失败：放起来以后应用退出了"; exit 1; }
 [ -f "$DATA/hwaccel_ok" ] || { echo "失败：硬件渲染没确认（hwaccel_ok 没写）"; exit 1; }
 [ ! -f "$DATA/hwaccel_off" ] || { echo "失败：退回了软件渲染"; exit 1; }
-[ -z "$STORE" ] || { codesign -d --entitlements :- "$SAPP" 2>/dev/null | grep -q app-sandbox && [ -d "$BOX" ] || { echo "失败：没在沙盒里跑"; exit 1; }; echo "沙盒：开着（容器 $BOX）"; }
+[ -z "$STORE" ] || { codesign -d --entitlements :- "$SAPP" 2>/dev/null | grep -q app-sandbox && [ -d "$BOX" ] || { echo "失败：没在沙盒里跑"; exit 1; }; echo "沙盒：开着（容器 ${BOX}）"; }
 echo "冒烟测试通过：放起来了，硬件渲染正常"
 ls -la "$OUT"
