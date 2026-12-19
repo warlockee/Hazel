@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Mac App Store 版：必须开沙盒。build-mac.sh 签名时再加上 application-identifier 和团队号 -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- 连服务器 -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- 本机代理（播放器从 127.0.0.1 读）和远程直连（打洞要收对方发来的包） -->
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<!-- 「打开方式」/ 拖进来 / 选文件：只读用户自己选的视频 -->
+	<key>com.apple.security.files.user-selected.read-only</key>
+	<true/>
+</dict>
+</plist>
