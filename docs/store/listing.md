@@ -36,8 +36,8 @@ Hazel is a player for the media library you host yourself. Run the free Hazel se
 • Your library, your server — Hazel has no catalog of its own and provides no content. It only plays what is on a server you (or someone you trust) run.
 • Starts fast, seeks fast — playback is tuned for large files and slow links; most formats play directly without conversion.
 • Works away from home — devices connect straight to your server; your video never passes through our servers.
-• Picks up where you left off — watch history and progress stay on your server and follow you across devices.
-• Subtitles and multiple audio tracks, playback speed, picture-in-picture, and a volume control of its own.
+• Picks up where you left off — the app remembers your position in each video.
+• Subtitles and multiple audio tracks, playback speed, a volume control of its own, and picture-in-picture on phones and tablets.
 • Private by design — no account with us, no ads, no analytics, no tracking.
 
 Hazel needs a Hazel server to connect to. Setup instructions: https://get.hazel.direct/
@@ -49,8 +49,8 @@ Hazel needs a Hazel server to connect to. Setup instructions: https://get.hazel.
 • 片库是你自己的——Hazel 不提供任何内容，也没有自己的片库，只播放你（或你信任的人）的服务器上的文件。
 • 开得快、拖得快——为大文件和慢网络调过；大多数格式直接播放，不用转码。
 • 出门也能看——设备直接连你的服务器，视频不经过我们的服务器。
-• 接着上次看——观看记录和进度存在你的服务器上，换设备也能接上。
-• 字幕、多音轨、倍速、画中画，还有 App 自己的音量。
+• 接着上次看——每部片看到哪儿，App 都记着。
+• 字幕、多音轨、倍速、App 自己的音量；手机和平板上还有画中画。
 • 私密——不用注册我们的账号，没有广告、没有统计、不跟踪。
 
 使用前需要先有一台 Hazel 服务器，安装说明：https://get.hazel.direct/
