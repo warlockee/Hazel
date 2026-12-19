@@ -1,8 +1,46 @@
 # 安装 Hazel 服务器
 
-服务器是一个 Docker 镜像：`ghcr.io/warlockee/hazel-server`（x86 和 ARM 都有）。给它一个放影片的文件夹，就能用。
+给它一个放影片的文件夹（电脑硬盘、移动硬盘、NAS 上的共享目录都行），它就是你的私人片库。装好以后用手机扫码连上；
+连上的设备出门在外也能直接连回来，不用设置路由器、不用域名，影片不经过任何中转。
 
-## 一条命令
+下载页：<https://get.hazel.direct/server>
+
+## Windows / Mac：安装程序
+
+- **Windows 10 / 11（64 位）**：下载 `HazelServer-x.y.z-setup.exe`，双击安装，选好影片文件夹。装完自动启动并打开设置页，以后开机（登录后）自动运行。
+  安装程序会给 Windows 防火墙加放行规则。还没有微软认可的签名，第一次运行提示「Windows 已保护你的电脑」时点「更多信息 → 仍要运行」。
+- **Mac（macOS 11 及以上，Apple 芯片和 Intel 都行）**：下载 `HazelServer-x.y.z.dmg`，把 Hazel Server 拖进「应用程序」再打开，选好影片文件夹。
+  以后登录时自动运行。第一次读移动硬盘 / 网络盘、第一次让路由器开端口时，系统会各问一次是否允许，点允许。
+
+两边都一样：**再打开一次 Hazel Server**（开始菜单 / 应用程序）会出一个小菜单——打开设置页、换影片文件夹、停止服务器、停止并取消开机启动。
+设置和数据在 `%LOCALAPPDATA%\HazelServer`（Windows）/ `~/Library/Application Support/HazelServer`（Mac），里面的 `server.log` 是日志。
+移动硬盘或网络盘开机时挂得慢没关系，服务器会等文件夹出现再启动。
+
+## Linux：一条命令（不用 Docker）
+
+    curl -fsSL https://get.hazel.direct/install.sh | sh -s -- /放影片的文件夹
+
+x64 和 arm64（树莓派 4 / 5 等）的 glibc 系统。自带运行环境（Node、ffmpeg），装成一个 systemd 服务，开机自启：
+
+- 用 root / sudo 跑：装到 `/opt/hazel-server`，数据在 `/var/lib/hazel-server`；
+- 普通用户跑：装到 `~/.local/share/hazel-server`（用户级服务，并打开「不登录也运行」）。
+
+再跑一次就是升级（设置保留）；换影片文件夹就把新路径写在最后再跑一次；`… | sh -s -- --uninstall` 卸载；`--port 8080` 换端口。
+日志：`journalctl -u hazel-server`（普通用户装的加 `--user`）。Alpine 这类 musl 系统请用下面的 Docker。
+
+## 装好以后（三种装法都一样）
+
+1. 设置页 `http://<这台机器的局域网 IP>:17680/setup` 上有一个二维码（Windows / Mac 会自动打开这一页）。
+2. 用手机相机扫它，按提示装 App，装好就连上了。第一台设备是管理员，连上后这一页关闭。
+3. 以后在 App「我的 → 设备管理」里邀请其它设备（二维码或邀请链接）。
+4. 设置页底部和 App 的「设备管理」里会写着远程访问的状态。绝大多数家庭网络开箱即用；提示「路由器每次连接都换端口」时，
+   把服务器接到主路由器下、在路由器上打开 UPnP，或者把端口 17681（UDP 和 TCP）转发给这台机器。
+
+## Docker
+
+服务器也有 Docker 镜像：`ghcr.io/warlockee/hazel-server`（x86 和 ARM 都有），NAS 上一般用它。
+
+### 一条命令
 
 把 `/path/to/media` 换成放影片的文件夹：
 
@@ -20,11 +58,11 @@
 
 影片按文件夹自动分类：顶层文件夹名是分类，文件名是标题。
 
-## Docker Compose
+### Docker Compose
 
 下载 [`deploy/compose.yml`](../deploy/compose.yml)，把里面的 `/path/to/media` 改成影片文件夹，然后 `docker compose up -d`。
 
-## 群晖（DSM 7.2 及以上，Container Manager）
+### 群晖（DSM 7.2 及以上，Container Manager）
 
 1. File Station 里建一个文件夹 `docker/hazel`，把 [`deploy/compose.yml`](../deploy/compose.yml) 传进去。
 2. Container Manager →「项目」→「新增」：路径选 `docker/hazel`，来源选「使用现有的 docker-compose.yml」。
@@ -32,14 +70,14 @@
 4. 一路「下一步」→「完成」，等它拉取镜像并启动。
 5. 浏览器打开 `http://<群晖 IP>:17680/setup`。
 
-## 飞牛（fnOS）
+### 飞牛（fnOS）
 
 1. 「Docker」→「Compose」→「新增项目」，项目名填 `hazel`，路径随意（比如 `/vol1/1000/docker/hazel`）。
 2. 选「创建 docker-compose.yml」，把 [`deploy/compose.yml`](../deploy/compose.yml) 的内容贴进去，`/path/to/media` 改成影片的实际路径，比如 `/vol1/1000/video`。
 3. 勾选「创建后立即启动」，确定。
 4. 浏览器打开 `http://<飞牛 IP>:17680/setup`。
 
-## Unraid
+### Unraid
 
 1. 把模板下载到 U 盘的模板目录：
 

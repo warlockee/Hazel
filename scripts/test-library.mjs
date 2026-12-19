@@ -1,7 +1,7 @@
 // 片库定期刷新的后端测试：增删后版本号变化；网络盘暂时不可用 / 结果骤降时保留旧片库，连续两次确认才接受。
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { mkdtemp, mkdir, writeFile, rm, rename } from "node:fs/promises";
+import { spawn, execFileSync } from "node:child_process";
+import { mkdtemp, mkdir, copyFile, rm, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +11,10 @@ const tmp = await mkdtemp(path.join(tmpdir(), "hazel-lib-"));
 const media = path.join(tmp, "media");
 await mkdir(path.join(media, "A"), { recursive: true });
 await mkdir(path.join(media, "B"), { recursive: true });
-const add = (cat, n) => writeFile(path.join(media, cat, `v${n}.mp4`), "x");
+// 要是真能播的视频：片库一有变化服务器就会去探测，不是视频的文件会被剔出片库
+const seed = path.join(tmp, "seed.mp4");
+execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=d=1:s=64x64:r=5", "-pix_fmt", "yuv420p", seed]);
+const add = (cat, n) => copyFile(seed, path.join(media, cat, `v${n}.mp4`));
 for (let i = 1; i <= 6; i++) await add(i <= 3 ? "A" : "B", i);
 
 const port = 20000 + Math.floor(Math.random() * 20000);

@@ -2,10 +2,12 @@
 # 把 Hazel 服务器打成不依赖 Docker 的包：自带 Node、ffmpeg / ffprobe、远程直连组件（hazel-net）。
 #   scripts/server/package.sh [目标…]      目标：linux-x64 linux-arm64 win-x64 macos-arm64 macos-x64（默认前三个）
 # 产物：release-out/server/hazel-server-<版本>-<目标>.tar.gz（Windows 是 .zip），解开是一个 hazel-server/ 目录：
-#   node[.exe]  ffmpeg[.exe]  ffprobe[.exe]  hazel-net[.exe]  app/*.mjs  VERSION  LICENSES.txt
+#   node[.exe]  ffmpeg[.exe]  ffprobe[.exe]  app/（*.mjs、hazel-net[.exe]）  VERSION  LICENSES.txt
+# Windows / macOS 的包里，hazel-server/ 旁边还有启动器 HazelServer[.exe]（net/cmd/hazel-launcher）。
 # Linux 的一键安装脚本（deploy/web/site/install.sh）、Windows 安装程序、Mac 的 App 都从这个目录来。
 # Node 取 nodejs.org 的官方包（核对 SHASUMS256）；ffmpeg 取 BtbN/FFmpeg-Builds 的静态 GPL 版（要 libx264）。
-# macOS 没有现成可信的静态 ffmpeg：用 FFMPEG_DIR=<放着 ffmpeg 和 ffprobe 的目录> 指给它（在 Mac 上自己编）。
+# macOS 没有现成可信的静态 ffmpeg：在 Mac 上自己编（scripts/server/ffmpeg-mac.sh），用 FFMPEG_DIR=<放着 ffmpeg 和 ffprobe 的目录> 指给它。
+# 一般不直接跑这个脚本，由 scripts/server/release.sh 调用（它还负责出 Windows 安装程序、Mac 的 dmg 并发布）。
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 V=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' "$ROOT/flutter_proto/pubspec.yaml")
@@ -45,6 +47,13 @@ for T in "$@"; do
   docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e CGO_ENABLED=0 -e GOOS=$goos -e GOARCH=$goarch -e GOFLAGS=-buildvcs=false \
     -v "$ROOT/net:/src:ro" -v "$CACHE/go:/tmp/go" -e GOPATH=/tmp/go -e GOCACHE=/tmp/go/cache -v "$D:/out" -w /src golang:1.27-alpine \
     go build -trimpath -ldflags="-s -w" -o "/out/hazel-net$exe" ./cmd/hazel-net
+  # Windows / macOS：启动器（选文件夹、不带黑窗口地跑服务器、打开设置页），放在 hazel-server 目录旁边
+  if [ "$os" != linux ]; then
+    gui=""; [ "$os" = win ] && gui="-H windowsgui"
+    docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e CGO_ENABLED=0 -e GOOS=$goos -e GOARCH=$goarch -e GOFLAGS=-buildvcs=false \
+      -v "$ROOT/net:/src:ro" -v "$CACHE/go:/tmp/go" -e GOPATH=/tmp/go -e GOCACHE=/tmp/go/cache -v "$W:/out" -w /src golang:1.27-alpine \
+      go build -trimpath -ldflags="-s -w $gui" -o "/out/HazelServer$exe" ./cmd/hazel-launcher
+  fi
   # 服务端本身（和 Dockerfile 里拷的是同一批文件）
   ( cd "$ROOT/nas-backend" && cp server.mjs faststart.mjs vmkv.mjs qr.mjs subtitles.mjs codes.mjs codes-lib.mjs i18n.mjs net.mjs translate-llm.mjs translate.py "$D/app/" )
   mv "$D/hazel-net$exe" "$D/app/"
@@ -52,13 +61,19 @@ for T in "$@"; do
   { echo "Hazel server $V — https://github.com/warlockee/Hazel"; echo
     echo "This package bundles:"
     echo " - Node.js $NODE_V (https://nodejs.org) — license below"
-    echo " - FFmpeg (ffmpeg, ffprobe), a GPL build — https://ffmpeg.org, source: https://github.com/FFmpeg/FFmpeg ; build scripts: https://github.com/BtbN/FFmpeg-Builds"
+    if [ "$os" = macos ]; then
+      echo " - FFmpeg (ffmpeg, ffprobe), a GPL build with x264 and dav1d — https://ffmpeg.org ; built from source by scripts/server/ffmpeg-mac.sh in the Hazel repository:"
+      sed 's/^/     /' "$FFMPEG_DIR/VERSION.txt" 2>/dev/null || true
+      echo "     sources: https://github.com/FFmpeg/FFmpeg  https://code.videolan.org/videolan/x264  https://code.videolan.org/videolan/dav1d"
+    else
+      echo " - FFmpeg (ffmpeg, ffprobe), a GPL build — https://ffmpeg.org, source: https://github.com/FFmpeg/FFmpeg ; build scripts: https://github.com/BtbN/FFmpeg-Builds"
+    fi
     echo "   FFmpeg is licensed under the GNU General Public License version 3 or later: https://www.gnu.org/licenses/gpl-3.0.html"
     echo "   It is a separate program that Hazel server runs as a child process."
     echo; echo "──────── Node.js license ────────"; cat "$W/node-license.txt"; } > "$D/LICENSES.txt"
   [ "$os" = win ] || chmod 755 "$D/node" "$D/ffmpeg" "$D/ffprobe" "$D/app/hazel-net"
-  if [ "$os" = win ]; then a="$OUT/hazel-server-$V-$T.zip"; rm -f "$a"; (cd "$W" && python3 -c "import shutil,sys;shutil.make_archive(sys.argv[1][:-4],'zip','.','hazel-server')" "$a")
-  else a="$OUT/hazel-server-$V-$T.tar.gz"; tar -czf "$a" -C "$W" hazel-server; fi
+  if [ "$os" = win ]; then a="$OUT/hazel-server-$V-$T.zip"; rm -f "$a"; (cd "$W" && rm -rf n f node-license.txt && python3 -c "import shutil,sys;shutil.make_archive(sys.argv[1][:-4],'zip','.')" "$a")
+  else a="$OUT/hazel-server-$V-$T.tar.gz"; tar -czf "$a" -C "$W" hazel-server $([ "$os" = macos ] && echo HazelServer); fi
   rm -rf "$W"
   echo "  $(basename "$a")  $(( $(stat -c %s "$a") / 1000000 )) MB  sha256 $(sha256sum "$a" | cut -c1-16)…"
 done

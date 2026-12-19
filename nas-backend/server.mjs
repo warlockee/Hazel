@@ -194,6 +194,7 @@ function scan() {
       const before = LIBRARY.version;
       LIBRARY = { list: found, byId: new Map(found.map((v) => [v.id, v])), categories: [...cats.values()].sort((a, b) => b.latest - a.latest), version: libraryVersion(found), scannedAt: Date.now() };
       console.log(`[scan] ${found.length} 个视频 / ${cats.size} 个分类 @ ${MEDIA_DIR} (${Date.now() - t0}ms)${before && before !== LIBRARY.version ? "，片库有变化" : ""}`);
+      if (before !== LIBRARY.version) wakeBackground();   // 片库有增删：后台的探测 / 封面 / 备片马上开工，不等下一轮
     } catch (e) {
       console.warn(`[scan] 失败，保留旧片库：${e.message || e}`);
     } finally { scanning = null; }
@@ -221,6 +222,10 @@ function dropUnplayable(file, why) {
   for (const v of list) { const c = cats.get(v.category) || { name: v.category, count: 0, latest: 0 }; c.count++; c.latest = Math.max(c.latest, v.mtime); cats.set(v.category, c); }
   LIBRARY = { ...LIBRARY, list, byId: new Map(list.map((v) => [v.id, v])), categories: [...cats.values()].sort((a, b) => b.latest - a.latest), version: libraryVersion(list) };
 }
+/** 能被叫醒的睡眠，给后台循环（prewarm、pregenLoop）用 */
+const naps = new Set();
+const nap = (ms) => new Promise((r) => { const done = () => { clearTimeout(t); naps.delete(done); r(); }; const t = setTimeout(done, ms); naps.add(done); });
+const wakeBackground = () => { for (const f of [...naps]) f(); };
 function probe(file) {
   const hit = cachedProbe(file);
   if (hit) return hit.bad ? Promise.reject(new Error("播不了：" + hit.bad)) : Promise.resolve(hit);
@@ -624,7 +629,7 @@ async function pregenLoop() {
       if (hlsBytes > CACHE_MAX_BYTES * 0.9) break;
       try { if (await pregen(v)) { did = true; await evict().catch(() => {}); } } catch (e) { console.error(`[pregen] ${v.id}: ${e.message}`); }
     }
-    await sleep(did ? 5_000 : 10 * 60_000);
+    await nap(did ? 5_000 : 10 * 60_000);
   }
 }
 
@@ -640,7 +645,7 @@ async function prewarm() {
         if (!v.coverFile && !fs.existsSync(coverFile(v.id))) { await coverPath(v); did = true; await sleep(100); }
       } catch (e) { /* 坏文件跳过 */ }
     }
-    await sleep(did ? 5_000 : 60_000);
+    await nap(did ? 5_000 : 60_000);
   }
 }
 
@@ -889,6 +894,21 @@ const joinLink = (server, code) => {
   const st = NET.status(), hints = NET.hints();
   return `${JOIN_BASE}#s=${encodeURIComponent(server)}&c=${normCode(code)}` + (st ? `&f=${st.fp}` + (hints.length ? `&h=${hints.join(",")}` : "") : "");
 };
+/** 设置页上的一句话：出门在外能不能连回这台服务器（判断和说法同 App 里「设备管理」那张卡片） */
+function remoteNote(T) {
+  const st = NET.status();
+  if (!st) return T("远程访问没有开启：只能在同一局域网里用。", "Remote access is off: this server only works on the same local network.");
+  // 刚启动的头几秒还在探测网络：先别报「连不上」
+  if (!st.online && process.uptime() < 25) return T("正在检查远程访问…（过几秒刷新这一页看结果）", "Checking remote access… (refresh this page in a few seconds)");
+  if (!st.online) return T("⚠ 远程访问：暂时连不上牵线服务，出门在外的设备现在连不回来；同一局域网里不受影响。会自动重试。",
+    "⚠ Remote access: can't reach the matchmaking service right now, so devices away from home can't connect back. Devices on the same network are unaffected. It retries by itself.");
+  if (st.map_udp || st.map_tcp || (st.nat !== "hard" && st.nat !== "blocked")) return T("✓ 远程访问已就绪：连上的设备出门在外也能直接连回这台服务器，不用设置路由器，也不经过任何中转。",
+    "✓ Remote access is ready: once connected, your devices reach this server from anywhere — no router setup, no relay in between.");
+  if (st.nat === "blocked") return T("⚠ 远程访问已开启，但这台服务器发不出 UDP：只能走较慢的 TCP 直连，部分网络下连不上。检查防火墙是否拦了 UDP。",
+    "⚠ Remote access is on, but this server can't send UDP, so only the slower TCP path works and some networks won't connect. Check whether a firewall blocks UDP.");
+  return T("⚠ 远程访问已开启，但这台服务器所在的路由器每次连接都换端口：大多数网络下能连，少数网络（对方也这样时）连不上。把服务器接到主路由器下，或在路由器上打开 UPnP，通常能解决。",
+    "⚠ Remote access is on, but this server's router uses a new port for every connection. Most networks will connect; a few (where the other side does the same) won't. Plugging the server into your main router, or turning on UPnP there, usually fixes it.");
+}
 function setupPage(req, res, origin) {
   const zh = langOf(req) === "zh";   // 浏览器的语言：中文给中文页，其它给英文页
   const T = (z, e) => (zh ? z : e);
@@ -899,8 +919,9 @@ function setupPage(req, res, origin) {
   // 服务器地址 = 浏览器打开这一页用的地址：用户在 App 里要填的就是它
   const addr = `<p>${T("服务器地址（在 App 里添加服务器时填这个）：", "Server address (enter this when adding a server in the app):")}<br><code style="font-size:16px">${esc(origin)}</code></p>` +
     (/^(localhost|127\.|\[::1\])/.test(String(req.headers.host || "")) ? `<p class="note">${T("你是用 localhost 打开的，这个地址只有这台机器自己能用。别的设备要填这台机器的局域网 IP，比如 http://192.168.1.10:端口。", "You opened this page via localhost, which only works on this machine. Other devices need this machine's LAN IP, e.g. http://192.168.1.10:port.")}</p>` : "");
+  const remote = `<p class="note">${esc(remoteNote(T))}</p>`;
   if (!id) return page(T(`<h1>服务器已在运行</h1>${addr}<p>设置已完成。添加新设备：在已连接的 App 里打开「我的 → 设置 → 设备管理」，生成邀请。</p>`,
-    `<h1>The server is running</h1>${addr}<p>Setup is complete. To add a device, open Me → Settings → Devices in an app that's already connected and create an invite.</p>`));
+    `<h1>The server is running</h1>${addr}<p>Setup is complete. To add a device, open Me → Settings → Devices in an app that's already connected and create an invite.</p>`) + remote);
   if (!directLan(req)) return page(T(`<h1>请在局域网里打开</h1><p>为了安全，管理员连接码只给同一局域网里直接访问的浏览器看。请用和服务器同一网络的电脑或手机打开 <b>http://&lt;服务器的局域网 IP&gt;:&lt;端口&gt;/setup</b>。</p>`,
     `<h1>Open this page on your local network</h1><p>For security, the admin access code is shown only to browsers that reach the server directly on the same local network. On a computer or phone on the server's network, open <b>http://&lt;server LAN IP&gt;:&lt;port&gt;/setup</b>.</p>`));
   let code;
@@ -918,7 +939,7 @@ function setupPage(req, res, origin) {
     `<div class="qr">${qrSvg(link)}</div>` +
     `<p>${T("电脑上：装好 App 后在首屏粘贴这个链接：", "On a computer: install the app, then paste this link on its first screen:")}<br><a href="${esc(link)}">${esc(link)}</a></p>` +
     `<p>${T("或者在 App 里手动填写：", "Or enter these in the app manually:")}<br>${T("服务器地址", "Server address")} <code style="font-size:15px">${esc(origin)}</code><br>${T("连接码", "Access code")} <code>${esc(code)}</code></p>` +
-    `<p class="note">${T("第一台设备连上后这一页就关闭。之后在 App 的「设备管理」里给家人和其它设备生成邀请。", "This page closes once the first device connects. After that, create invites for family and other devices under Devices in the app.")}</p>`);
+    `<p class="note">${T("第一台设备连上后这一页就关闭。之后在 App 的「设备管理」里给家人和其它设备生成邀请。", "This page closes once the first device connects. After that, create invites for family and other devices under Devices in the app.")}</p>` + remote);
 }
 
 const server = http.createServer(async (req, res) => {

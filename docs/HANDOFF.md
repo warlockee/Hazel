@@ -49,6 +49,12 @@ node scripts/desktop/release.mjs --notes "……"
 # iPhone 测试版（Ad Hoc，见第 5 节）
 node scripts/ios/release.mjs --notes "……"
 
+# 服务器的免 Docker 版（Linux 包 + install.sh、Windows 安装程序、Mac 的 dmg）：先把提交推到 origin/main，再
+scripts/server/release.sh                   # 或只发一种：release.sh linux | windows | macos
+# 它在 win / mbp 上各检出同一个提交，出安装程序并跑自检（scripts/server/selftest.mjs：配对 → 片库 → 封面 → 直接播 → 转码 → 远程访问），
+# 过了才传到下载站并更新 server.json（https://get.hazel.direct/server 和 install.sh 都看它）。
+# Mac 版带的 ffmpeg 是自己编的（scripts/server/ffmpeg-mac.sh，结果留在 mbp 的 ~/hazel-out/server-ffmpeg，换版本时删掉重编）。
+
 # 服务端部署（只用这个脚本：备份 → 构建 → 健康检查 → 失败自动回滚）
 scripts/deploy-server.sh
 # 下载站部署

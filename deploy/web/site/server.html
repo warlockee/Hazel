@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN" data-title-en="Hazel · Set up a server">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#16110D">
+<meta name="robots" content="noindex">
+<title>Hazel 榛子 · 搭服务器</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%23D08A3C'/%3E%3Cg transform='translate%2818 14.4%29 scale%28.82%29'%3E%3Cpath d='M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z' fill='%2316110D'/%3E%3Cpath d='M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z' fill='%23F3E9DC'/%3E%3Cpath d='M100 34l5-18' stroke='%23F3E9DC' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M88 102l36 21-36 21z' fill='%23D08A3C'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root{--bg:#16110D;--card:#221A14;--line:#3A2E24;--text:#F3E9DC;--mut:#B9A792;--pri:#D08A3C;--pri2:#B5732C;--ok:#34d399;--warn:#F0B56A}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;padding:0 16px env(safe-area-inset-bottom)}
+main{max-width:560px;margin:0 auto;padding:28px 0 40px}
+h1{font-size:26px;margin:0;letter-spacing:.5px}
+h2{font-size:17px;margin:0 0 12px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.logo{width:44px;height:60px;flex:none}
+.word{display:flex;flex-direction:column;line-height:1.05}
+.word small{font-size:15px;font-weight:600;letter-spacing:4px;color:#F0B56A;margin-top:4px}
+.sub{color:var(--mut);margin:0 0 22px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+.btn{display:block;width:100%;text-align:center;background:var(--pri);color:#1E1208;text-decoration:none;font-size:19px;font-weight:700;padding:17px 12px;border-radius:14px;border:0;cursor:pointer}
+.btn:active{background:var(--pri2)}
+.btn[aria-disabled=true]{background:#2B211A;color:var(--mut);pointer-events:none}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--mut);font-size:14px;margin:12px 0 0;justify-content:center}
+.meta b{color:var(--text);font-weight:600}
+.notes{white-space:pre-wrap;color:#E2D3C0;font-size:14.5px;margin:0}
+.hash{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;color:var(--mut);background:#1B1410;border-radius:10px;padding:10px;margin:8px 0 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.link{background:none;border:0;color:var(--pri);font-size:14px;padding:4px 0;cursor:pointer}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 14px 42px}
+ol.steps li:last-child{padding-bottom:0}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:#2B211A;color:var(--pri);font-weight:700;display:grid;place-items:center}
+ol.steps b{display:block}
+ol.steps span{color:var(--mut);font-size:14px}
+details{border-top:1px solid var(--line);padding:10px 0}
+details:first-of-type{border-top:0}
+summary{cursor:pointer;font-weight:600;font-size:15px}
+details p{margin:8px 0 0;color:var(--mut);font-size:14px}
+.notice{border-color:#5a4220;background:#2a1d10;color:#f3dcb4;font-size:14.5px}
+.notice b{color:var(--warn)}
+.qrbox{display:none;text-align:center}
+.qrbox .qr{width:196px;height:196px;margin:12px auto 8px;border-radius:12px;overflow:hidden;background:#fff}
+.qrbox .qr svg{display:block;width:100%;height:100%}
+.show-desktop .qrbox{display:block}
+.mobile-only{display:none}
+.show-android .mobile-only{display:block}
+.show-ios .android-only{display:none!important}
+.btn[aria-disabled=true]{background:#2B211A;color:var(--mut);pointer-events:none}
+.err{color:#fca5a5}
+.btn2{display:block;width:100%;text-align:center;background:#2B211A;color:var(--text);text-decoration:none;font-size:16px;font-weight:600;padding:13px 12px;border-radius:14px;margin-top:10px}
+.btn2:hover{background:#342920}
+#desk .meta{margin-top:8px}
+footer{color:#8E7D6B;font-size:12.5px;text-align:center;margin-top:24px}
+[hidden]{display:none!important}
+@media (min-width:640px){.btn{font-size:17px;padding:14px}}
+</style>
+</head>
+<body>
+<main id="app">
+  <div class="brand">
+    <svg class="logo" viewBox="38 10 124 170" aria-hidden="true"><path d="M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z" fill="#D08A3C"/><path d="M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z" fill="#F0B56A"/><path d="M100 34l5-18" stroke="#F0B56A" stroke-width="7" stroke-linecap="round"/><path d="M88 102l36 21-36 21z" fill="#16110D"/></svg>
+    <h1 class="word"><span style="font-size:34px;letter-spacing:-.5px">Hazel</span><small data-en="">榛子</small></h1>
+  </div>
+  <p class="sub" data-en="Turn a folder of videos into your own private media library · Windows / Mac / Linux">把放影片的文件夹变成自己的私人片库 · Windows / Mac / Linux</p>
+
+  <section class="card">
+    <h2 data-en="Three steps">三步</h2>
+    <ol class="steps">
+      <li><b data-en="Install the server">装上服务器</b><span data-en="Pick your system below. It asks one thing: which folder holds your videos — an internal drive, an external drive or a NAS share all work.">在下面选你的系统。只问一件事：影片放在哪个文件夹——电脑硬盘、移动硬盘、NAS 上的共享目录都行。</span></li>
+      <li><b data-en="Scan to connect">扫码连上</b><span data-en="When it finishes, the setup page opens. Scan its QR code with your phone camera and follow the prompts; the app connects by itself.">装完会打开设置页。用手机相机扫上面的二维码，按提示装好 App 就连上了。</span></li>
+      <li><b data-en="Watch away from home">出门在外也能看</b><span data-en="No router setup and no domain needed. Connected devices reach the server at your home directly; your videos never pass through a relay.">不用设置路由器，不用域名。连上的设备在外面直接连回你家里的服务器，影片不经过任何中转。</span></li>
+    </ol>
+  </section>
+
+  <section class="card" id="win">
+    <h2>Windows</h2>
+    <a id="win-btn" class="btn" href="#" aria-disabled="true" data-en="Download for Windows">下载 Windows 版服务器</a>
+    <div id="win-meta" class="meta"></div>
+    <p style="margin:12px 0 0;color:var(--mut);font-size:14px" data-en="Windows 10 / 11 (64-bit). Run the installer and pick your media folder; it then starts with Windows. To change the folder or stop it, open Hazel Server from the Start menu again.">Windows 10 / 11（64 位）。双击安装，选好影片文件夹；以后开机自动运行。想换文件夹或停止：在开始菜单里再点一次 Hazel Server。</p>
+    <details style="margin-top:10px"><summary data-en="“Windows protected your PC”">提示「Windows 已保护你的电脑」</summary><p data-en="The installer isn&amp;#x27;t signed with a Microsoft-recognised certificate yet, so Windows shows this the first time: click “More info”, then “Run anyway”.">安装程序还没有微软认可的签名，第一次运行会有这个提示：点「更多信息」，再点「仍要运行」。</p></details>
+  </section>
+
+  <section class="card" id="mac">
+    <h2>Mac</h2>
+    <a id="mac-btn" class="btn" href="#" aria-disabled="true" data-en="Download for Mac">下载 Mac 版服务器</a>
+    <div id="mac-meta" class="meta"></div>
+    <p style="margin:12px 0 0;color:var(--mut);font-size:14px" data-en="macOS 11 or later, Apple silicon and Intel. Open the download, drag Hazel Server into Applications, open it and pick your media folder; it then starts when you log in. To change the folder or stop it, open Hazel Server again.">macOS 11 及以上，Apple 芯片和 Intel 都能用。打开下载的文件，把 Hazel Server 拖进「应用程序」再打开它，选好影片文件夹；以后登录时自动运行。想换文件夹或停止：再打开一次 Hazel Server。</p>
+  </section>
+
+  <section class="card" id="linux">
+    <h2>Linux</h2>
+    <p style="margin:0;font-size:14.5px" data-en="Run this in a terminal (replace the path at the end with your media folder):">在终端里运行这一行（把最后的路径换成你放影片的文件夹）：</p>
+    <div class="hash" id="cmd" style="font-size:13px;color:var(--text)" data-en="curl -fsSL https://get.hazel.direct/install.sh | sh -s -- /path/to/your/videos">curl -fsSL https://get.hazel.direct/install.sh | sh -s -- /放影片的文件夹</div>
+    <div class="row" style="margin-top:6px"><div id="linux-meta" class="meta" style="margin:0;justify-content:flex-start"></div><button class="link" id="copy" type="button" data-en="Copy">复制</button></div>
+    <p style="margin:12px 0 0;color:var(--mut);font-size:14px" data-en="x64 and arm64 (Raspberry Pi 4 / 5 and similar). Self-contained, no Docker needed; on systems with systemd it starts at boot. Run it again to upgrade, or end it with --uninstall to remove it.">x64 和 arm64（树莓派 4 / 5 等）。自带运行环境，不需要 Docker；有 systemd 的系统会登记成开机自启。再运行一次就是升级，末尾换成 --uninstall 是卸载。</p>
+    <details style="margin-top:10px"><summary data-en="Docker (Synology, Unraid and other NAS systems)">用 Docker（群晖、飞牛、Unraid 等 NAS）</summary>
+      <div class="hash" style="font-size:12.5px;color:var(--text)">docker run -d --name hazel --restart unless-stopped -p 17680:8080 -p 17681:17681/udp -p 17681:17681 -v /path/to/videos:/media:ro -v hazel-data:/data ghcr.io/warlockee/hazel-server</div>
+      <p data-en="Then open http://&amp;lt;this machine&amp;#x27;s IP&amp;gt;:17680/setup in a browser on the same network. See the &lt;a href=&quot;https://github.com/warlockee/Hazel/blob/main/docs/install.md&quot; style=&quot;color:var(--pri)&quot;&gt;install guide&lt;/a&gt; for NAS-specific steps.">然后在同一网络的浏览器里打开 http://这台机器的IP:17680/setup 。各家 NAS 的图形界面怎么填见<a href="https://github.com/warlockee/Hazel/blob/main/docs/install.md" style="color:var(--pri)">安装说明</a>。</p>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2 data-en="Questions">常见问题</h2>
+    <details><summary data-en="Are my videos uploaded anywhere?">我的影片会被上传吗？</summary><p data-en="No. Your videos stay on your own machine and are sent only to your own devices while they play. Our service just helps the two ends find each other (it exchanges addresses); no video data ever passes through it.">不会。影片一直在你自己的机器上，只在你的设备播放时直接传给那台设备。我们的服务只帮两端互相找到对方（交换地址），不经手任何视频数据。</p></details>
+    <details><summary data-en="It doesn&amp;#x27;t connect away from home">出门在外连不上怎么办？</summary><p data-en="The setup page and the app (Me → Devices) show the remote-access status and the reason. Most home networks work out of the box. In a few cases (both the server&amp;#x27;s and the phone&amp;#x27;s network change ports on every connection) it can&amp;#x27;t get through: plug the server into your main router, turn on UPnP there, or forward port 17681 (UDP and TCP) to this machine.">设置页和 App 里的「我的 → 设备管理」会显示远程访问的状态和原因。绝大多数家庭网络开箱即用；少数情况（服务器和手机两边的网络都“每次连接换端口”）打不通：把服务器接到主路由器下、在路由器上打开 UPnP，或者把端口 17681（UDP 和 TCP）转发给这台机器。</p></details>
+    <details><summary data-en="Does the computer have to stay on?">这台电脑要一直开着吗？</summary><p data-en="Yes. Nothing plays while it is off or asleep, so turn off automatic sleep in your system settings.">要。它关机或睡眠时就看不了，建议在系统设置里关掉自动睡眠。</p></details>
+    <details><summary data-en="How do I add my family?">怎么给家人用？</summary><p data-en="In an app that is already connected, open Me → Devices → Invite a device and send them the QR code or link. You can revoke any device in the same place at any time.">在已经连上的 App 里打开「我的 → 设备管理 → 邀请新设备」，把生成的二维码或链接发给对方。随时可以在同一个地方撤销某台设备。</p></details>
+  </section>
+
+  <a class="btn2" href="/" data-en="← Download the player app">← 下载播放器 App</a>
+  <footer data-en="Hazel · server &lt;span id=&quot;foot-ver&quot;&gt;&lt;/span&gt;">榛子 Hazel · 服务器 <span id="foot-ver"></span></footer>
+</main>
+<script type="module" src="server.js"></script>
+</body>
+</html>

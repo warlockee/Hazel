@@ -69,8 +69,7 @@ command -v sha256sum >/dev/null 2>&1 || die "需要 sha256sum"
 say "→ 查最新版本 / checking the latest version"
 MF=$(fetchq "$BASE/server.json") || die "连不上 $BASE"
 field() { printf '%s' "$MF" | tr -d '\n' | sed -n "s/.*\"linux-$ARCH\"[^}]*\"$1\": *\"\{0,1\}\([^\",}]*\).*/\1/p"; }
-VER=$(printf '%s' "$MF" | tr -d '\n' | sed -n 's/.*"version": *"\([^"]*\)".*/\1/p')
-URL=$(field url); SUM=$(field sha256)
+VER=$(field version); URL=$(field url); SUM=$(field sha256)
 [ -n "$VER" ] && [ -n "$URL" ] && [ -n "$SUM" ] || die "版本清单看不懂 (bad manifest)"
 case "$URL" in http*) ;; *) URL="$BASE/$URL" ;; esac
 
