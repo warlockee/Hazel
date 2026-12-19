@@ -3,6 +3,7 @@
 #   scripts/ios/build-ipa.sh <版本号> [输出目录] [Ad Hoc 描述文件]
 # 给了描述文件：用签名钥匙串里的 Apple Distribution 证书签名 → Hazel-<版本>-ios.ipa，登记过的 iPhone 点链接就能装。
 # 没给：未签名的 Hazel-<版本>-ios-unsigned.ipa，要用 Sideloadly / AltStore 用自己的 Apple ID 重签后装。
+# 给的是上架用的描述文件（里面没有设备清单，asc.mjs store 生成的）：出应用商店版 Hazel-<版本>-appstore.ipa——不查更新、不带内置服务器地址。
 set -euo pipefail
 V="${1:?用法：build-ipa.sh <版本号> [输出目录]}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -12,6 +13,13 @@ export PATH="$HOME/.local/opt/flutter/bin:/opt/homebrew/bin:/usr/local/bin:$PATH
 cd "$ROOT/flutter_proto"
 P=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
 [ "$P" = "$V" ] || { echo "pubspec 版本 $P 和要构建的 $V 不一致"; exit 1; }
+STORE=""
+if [ -n "$PROFILE" ]; then
+  security cms -D -i "$PROFILE" > /tmp/hazel-profile.$$.plist
+  /usr/libexec/PlistBuddy -c "Print :ProvisionedDevices" /tmp/hazel-profile.$$.plist >/dev/null 2>&1 || STORE=1
+  rm -f /tmp/hazel-profile.$$.plist
+fi
+[ -z "$STORE" ] || HAZEL_FLUTTER_ARGS="${HAZEL_FLUTTER_ARGS:-} --dart-define=HAZEL_STORE=true --dart-define=HAZEL_SERVER="
 flutter pub get >/dev/null
 # HAZEL_FLUTTER_ARGS：测试包用的额外参数（比如 --dart-define=HAZEL_BENCH=8 开流畅度实测）
 flutter build ios --release --no-codesign ${HAZEL_FLUTTER_ARGS:-} 2>&1 | grep -E "error:|✓|Warning: Building for device with codesigning disabled" || true
@@ -22,6 +30,7 @@ lipo -info "$APP/Runner"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir "$T/Payload" && ditto "$APP" "$T/Payload/Runner.app"
+cp "$ROOT/flutter_proto/ios/Runner/PrivacyInfo.xcprivacy" "$T/Payload/Runner.app/"   # 隐私清单（App Store 要；工程里没挂，这里直接放进去）
 echo "== 网络核心（远程直连）"
 "$ROOT/scripts/net/build-apple.sh" ios "$T/Payload/Runner.app/Frameworks"
 NAME="Hazel-$V-ios-unsigned.ipa"
@@ -40,8 +49,13 @@ if [ -n "$PROFILE" ]; then
     xargs -0 -I{} codesign --force --sign "$ID" --keychain "$KC" --timestamp=none {}
   codesign --force --sign "$ID" --keychain "$KC" --timestamp=none --entitlements "$T/ent.plist" "$T/Payload/Runner.app"
   codesign --verify --deep --strict "$T/Payload/Runner.app"
-  echo "已签名：$(/usr/libexec/PlistBuddy -c 'Print :Name' "$T/profile.plist")，$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$T/profile.plist" | grep -c '^ ') 台设备"
-  NAME="Hazel-$V-ios.ipa"
+  if [ -n "$STORE" ]; then
+    echo "已签名（应用商店版）：$(/usr/libexec/PlistBuddy -c 'Print :Name' "$T/profile.plist")"
+    NAME="Hazel-$V-appstore.ipa"
+  else
+    echo "已签名：$(/usr/libexec/PlistBuddy -c 'Print :Name' "$T/profile.plist")，$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$T/profile.plist" | grep -c '^ ') 台设备"
+    NAME="Hazel-$V-ios.ipa"
+  fi
 fi
 rm -f "$OUT/$NAME"
 (cd "$T" && zip -qry "$OUT/$NAME" Payload)

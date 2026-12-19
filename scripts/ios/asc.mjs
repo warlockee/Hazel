@@ -10,6 +10,7 @@
  *   asc.mjs device <名字> <UDID>                          登记 iPhone（已有就跳过）
  *   asc.mjs devices                                       列出已登记的设备
  *   asc.mjs adhoc <com.x.y> <输出.mobileprovision>        用全部已登记设备 + DISTRIBUTION 证书生成 Ad Hoc 描述文件（旧的同名的先删）
+ *   asc.mjs store <com.x.y> <输出> [IOS_APP_STORE|MAC_APP_STORE]  上架用的描述文件（默认 iOS；旧的同名的先删）
  *
  * 签名钥匙串：~/Library/Keychains/hazel-signing.keychain-db，密码在 ~/.appstoreconnect/hazel-keychain.pass（600）。
  * 不打印私钥和密码。
@@ -128,6 +129,27 @@ if (cmd === "get") {
   });
   writeFileSync(out, Buffer.from(r.data.attributes.profileContent, "base64"));
   console.log(JSON.stringify({ profile: r.data.attributes.uuid, devices: devices.length, expires: r.data.attributes.expirationDate }));
+} else if (cmd === "store") {
+  const [ident, out, type = "IOS_APP_STORE"] = a;
+  const mac = type === "MAC_APP_STORE";
+  const bundles = await api("GET", `/v1/bundleIds?filter[identifier]=${encodeURIComponent(ident)}`);
+  const bundle = bundles.data.find((d) => d.attributes.identifier === ident) || (() => { throw new Error(`没注册 ${ident}`); })();
+  // Apple Distribution（DISTRIBUTION）两个平台通用；老式的 Mac 专用证书也认
+  const certs = (await api("GET", "/v1/certificates?limit=200")).data.filter((c) => ["DISTRIBUTION", mac ? "MAC_APP_DISTRIBUTION" : "IOS_DISTRIBUTION"].includes(c.attributes.certificateType));
+  if (!certs.length) throw new Error("没有 Apple Distribution 证书");
+  const name = mac ? "Hazel Mac App Store" : "Hazel App Store";
+  for (const p of (await api("GET", `/v1/profiles?filter[name]=${encodeURIComponent(name)}`)).data) await api("DELETE", `/v1/profiles/${p.id}`);
+  const r = await api("POST", "/v1/profiles", {
+    data: {
+      type: "profiles", attributes: { name, profileType: type },
+      relationships: {
+        bundleId: { data: { type: "bundleIds", id: bundle.id } },
+        certificates: { data: certs.map((c) => ({ type: "certificates", id: c.id })) },
+      },
+    },
+  });
+  writeFileSync(out, Buffer.from(r.data.attributes.profileContent, "base64"));
+  console.log(JSON.stringify({ profile: r.data.attributes.uuid, type, expires: r.data.attributes.expirationDate }));
 } else {
   console.error("用法见文件开头"); process.exit(2);
 }
