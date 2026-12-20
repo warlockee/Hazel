@@ -1,0 +1,229 @@
+name: Desktop (Flutter)
+
+# 桌面版（Flutter，flutter_proto/）出包：Windows 安装程序 + macOS（.app 的 zip 和 dmg）。
+# 只手动触发，由 scripts/desktop/release.mjs 调用（它负责改版本号、提交、等这里跑完、下载产物、传到 get.hazel.direct）。
+# 不发 GitHub Release，产物只作为 artifact 留 7 天。
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本号（必须和 flutter_proto/pubspec.yaml 里的一致，如 1.5.0）"
+        type: string
+        required: true
+      platforms:
+        description: "构建哪些平台"
+        type: choice
+        default: both
+        options: [both, windows, macos]
+
+concurrency:
+  group: desktop-${{ github.ref }}-${{ inputs.platforms }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.50.3"
+
+jobs:
+  windows:
+    if: ${{ inputs.platforms != 'macos' }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: flutter_proto
+    steps:
+      - uses: actions/checkout@v7
+      - name: 核对版本号
+        run: |
+          V=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          echo "pubspec: $V  输入: ${{ inputs.version }}"
+          test "$V" = "${{ inputs.version }}"
+      # flutter-action 的安装脚本要 unzip，windows-latest 镜像里现在没有
+      - name: unzip
+        run: command -v unzip || choco install unzip -y --no-progress
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release
+      # 网络核心（远程直连）：编成 dll 放在 exe 旁边；静态链接 C 运行库，不依赖别的 dll
+      - uses: actions/setup-go@v5
+        with: { go-version-file: net/go.mod, cache-dependency-path: net/go.sum }
+      - name: 网络核心（hazelnet.dll）
+        run: |
+          OUT="$PWD/build/windows/x64/runner/Release"
+          (cd ../net && CGO_ENABLED=1 go build -buildmode=c-shared -trimpath -ldflags '-s -w -extldflags "-static"' -o "$OUT/hazelnet.dll" ./mobile)
+          rm -f "$OUT/hazelnet.h"
+          ls -la "$OUT/hazelnet.dll"
+          objdump -p "$OUT/hazelnet.dll" | grep "DLL Name" | sort -u
+      - name: Inno Setup（6.5 以上，中文语言文件要求）
+        run: choco upgrade innosetup -y --no-progress
+      - name: 打安装包
+        run: |
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -Q "-DAppVersion=${{ inputs.version }}" "-DSrcDir=$(cygpath -w "$PWD/build/windows/x64/runner/Release")" "-O$(cygpath -w "$PWD/dist")" windows/installer.iss
+          ls -la dist
+      # 冒烟测试：静默安装（和应用内更新同样的参数）→ 安装程序装完会自己把应用打开 → 20 秒后还在运行 → 截图
+      - name: 冒烟测试
+        shell: pwsh
+        run: |
+          $setup = "$PWD\dist\Hazel-${{ inputs.version }}-setup.exe"
+          # 不能用 -Wait：它连子进程一起等，而安装程序装完会把应用打开
+          New-Item -ItemType Directory -Force smoke | Out-Null
+          $p = Start-Process $setup -ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART',"/LOG=$PWD\smoke\install.log" -PassThru
+          if (!$p.WaitForExit(300000)) { throw "安装程序 5 分钟没结束" }
+          "安装程序退出码 $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "安装失败" }
+          $exe = "$env:LOCALAPPDATA\Programs\Hazel\Hazel.exe"
+          if (!(Test-Path $exe)) { throw "没装上：$exe" }
+          Start-Sleep 20
+          if (!(Get-Process Hazel -ErrorAction SilentlyContinue)) { throw "应用没在运行（启动后退出了？）" }
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\smoke\windows.png")
+          Get-ChildItem "$env:LOCALAPPDATA\Programs\Hazel" | Select-Object -First 20 | Format-Table Name, Length
+      # 冒烟测试 2：起合成测试服务器（scripts/android/test-server.mjs），应用自动登录、放视频，过 3 秒写 play.txt
+      - name: 冒烟测试：放视频
+        shell: pwsh
+        run: |
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
+          $info = "$PWD\smoke\server.json"
+          Start-Process node -ArgumentList "..\scripts\android\test-server.mjs","--port","18080","--quick","--info",$info -RedirectStandardOutput smoke\server.log -RedirectStandardError smoke\server.err
+          for ($i = 0; $i -lt 180 -and !(Test-Path $info); $i++) { Start-Sleep 1 }
+          if (!(Test-Path $info)) { Get-Content smoke\server.log, smoke\server.err; throw "测试服务器没起来" }
+          $code = (Get-Content $info | ConvertFrom-Json).userCode
+          Stop-Process -Name Hazel -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          $env:HAZEL_SMOKE_SERVER = "http://127.0.0.1:18080"
+          $env:HAZEL_SMOKE_CODE = $code
+          $env:HAZEL_SMOKE_OUT = "$PWD\smoke\play.txt"
+          Start-Process "$env:LOCALAPPDATA\Programs\Hazel\Hazel.exe"
+          for ($i = 0; $i -lt 90 -and !((Test-Path smoke\play.txt) -and (Select-String -Path smoke\play.txt -Pattern '^playing' -Quiet)); $i++) { Start-Sleep 1 }
+          Start-Sleep 2
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\smoke\windows-play.png")
+          if (Test-Path smoke\play.txt) { Get-Content smoke\play.txt }
+          if (!(Select-String -Path smoke\play.txt -Pattern '^playing' -Quiet)) { throw "视频没放起来" }
+          if (!(Select-String -Path smoke\play.txt -Pattern '^net ok 52' -Quiet)) { throw "网络核心（hazelnet.dll）没加载" }
+          if (!(Select-String -Path smoke\play.txt -Pattern '^core ffmpeg n?7\.' -Quiet)) { throw "播放内核不是 FFmpeg 7（libmpv-2.dll 没换成自己编的？）" }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-windows
+          path: flutter_proto/smoke/
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: flutter_proto/dist/Hazel-${{ inputs.version }}-setup.exe
+          retention-days: 7
+          if-no-files-found: error
+
+  macos:
+    if: ${{ inputs.platforms != 'windows' }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: flutter_proto
+    steps:
+      - uses: actions/checkout@v7
+      - name: 核对版本号
+        run: |
+          V=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          echo "pubspec: $V  输入: ${{ inputs.version }}"
+          test "$V" = "${{ inputs.version }}"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build macos --release
+      - uses: actions/setup-go@v5
+        with: { go-version-file: net/go.mod, cache-dependency-path: net/go.sum }
+      - name: 网络核心（libhazelnet.dylib）
+        run: ../scripts/net/build-apple.sh macos build/macos/Build/Products/Release/Hazel.app/Contents/Frameworks/libhazelnet.dylib
+      - name: 签名（临时签名，没有开发者证书）+ 打包 zip 和 dmg
+        run: |
+          set -euo pipefail
+          V="${{ inputs.version }}"
+          APP=build/macos/Build/Products/Release/Hazel.app
+          lipo -info "$APP/Contents/MacOS/Hazel"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          mkdir -p dist
+          # zip：应用内更新用（ditto 保留符号链接和扩展属性）
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "dist/Hazel-$V-macos.zip"
+          # dmg：第一次安装用（拖到「应用程序」）
+          rm -rf dmgroot && mkdir dmgroot && ditto "$APP" dmgroot/Hazel.app && ln -s /Applications dmgroot/Applications
+          hdiutil create -volname "榛子 Hazel $V" -srcfolder dmgroot -ov -format UDZO "dist/Hazel-$V.dmg"
+          ls -la dist
+      # 冒烟测试：从更新用的 zip 解到「应用程序」→ 打开 → 20 秒后还在运行 → 截图
+      - name: 冒烟测试
+        run: |
+          set -euo pipefail
+          ditto -x -k "dist/Hazel-${{ inputs.version }}-macos.zip" /Applications
+          open /Applications/Hazel.app
+          sleep 20
+          pgrep -x Hazel || { echo "应用没在运行（启动后退出了？）"; exit 1; }
+          mkdir -p smoke && screencapture -x smoke/macos.png || true
+      - name: 冒烟测试：放视频
+        run: |
+          set -euo pipefail
+          command -v ffmpeg >/dev/null || brew install ffmpeg >/dev/null
+          node ../scripts/android/test-server.mjs --port 18080 --quick --info "$PWD/smoke/server.json" > smoke/server.log 2>&1 &
+          for i in $(seq 180); do [ -f smoke/server.json ] && break; sleep 1; done
+          [ -f smoke/server.json ] || { cat smoke/server.log; echo "测试服务器没起来"; exit 1; }
+          CODE=$(python3 -c 'import json;print(json.load(open("smoke/server.json"))["userCode"])')
+          pkill -x Hazel || true
+          sleep 2
+          launch() {
+            HAZEL_SMOKE_SERVER=http://127.0.0.1:18080 HAZEL_SMOKE_CODE="$CODE" HAZEL_SMOKE_OUT="$PWD/smoke/play.txt" \
+              /Applications/Hazel.app/Contents/MacOS/Hazel >> smoke/app.log 2>&1 &
+          }
+          launch
+          for i in $(seq 90); do grep -q '^playing' smoke/play.txt 2>/dev/null && break; pgrep -x Hazel >/dev/null || break; sleep 1; done
+          # 崩了（比如这台虚拟机给不出硬件渲染）：应用下次启动应该自动换软件渲染，再开一次
+          if ! grep -q '^playing' smoke/play.txt 2>/dev/null && ! pgrep -x Hazel >/dev/null; then
+            echo "应用退出了，重开一次（应该自动换软件渲染）"
+            echo "--- relaunch" >> smoke/play.txt
+            launch
+            for i in $(seq 90); do grep -q '^playing' smoke/play.txt 2>/dev/null && break; sleep 1; done
+          fi
+          sleep 2
+          screencapture -x smoke/macos-play.png || true
+          cat smoke/play.txt
+          grep -q '^playing' smoke/play.txt
+          grep -q '^net ok 52' smoke/play.txt || { echo "网络核心（libhazelnet.dylib）没加载"; exit 1; }
+          grep -Eq '^core ffmpeg n?7\.' smoke/play.txt || { echo "播放内核不是 FFmpeg 7"; exit 1; }
+      - name: 收集崩溃报告
+        if: always()
+        run: |
+          mkdir -p smoke
+          cp ~/Library/Logs/DiagnosticReports/Hazel* smoke/ 2>/dev/null || true
+          ls smoke
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-macos
+          path: flutter_proto/smoke/
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: |
+            flutter_proto/dist/Hazel-${{ inputs.version }}-macos.zip
+            flutter_proto/dist/Hazel-${{ inputs.version }}.dmg
+          retention-days: 7
+          if-no-files-found: error

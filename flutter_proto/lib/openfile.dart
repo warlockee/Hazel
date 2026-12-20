@@ -1,0 +1,143 @@
+// 直接播一个文件或网址，不经服务端（没连服务器也能用）：
+// - 系统的「打开方式」/ 默认播放器：安卓由 intent 送来 content:// 或 file://；Windows 由安装程序登记的文件关联
+//   以 `Hazel.exe "file:<路径>"` 启动（已经开着时 app_links 把这个参数转给那个窗口）。两者都从 links.dart 进到这里
+// - App 里的「打开文件或网址」：安卓用系统的文件选择器（原生通道），其它平台用 file_selector
+// 播放页就是平常那个（手势、全屏、倍速都一样），只是没有收藏 / 待播 / 详情 / 服务端字幕；看到哪了记在本机。
+import 'dart:io';
+
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart' as fs;
+import 'package:flutter/material.dart';
+
+import 'api.dart';
+import 'desktop/shell.dart';
+import 'desktop/theme.dart';
+import 'feed.dart';
+import 'native.dart';
+import 'store.dart';
+import 'ui.dart';
+import 'lang.dart';
+
+const videoExts = ['mkv', 'mp4', 'm4v', 'mov', 'avi', 'wmv', 'flv', 'webm', 'ts', 'm2ts', 'mts', 'mpg', 'mpeg', 'vob', '3gp', 'rmvb', 'rm', 'asf', 'ogv'];
+
+class OpenFile {
+  static final _page = GlobalKey<_LocalPageState>();
+
+  static bool _is(String link, String schemes) => RegExp('^($schemes):', caseSensitive: false).hasMatch(link);
+  static bool isFile(String link) => _is(link, 'content|file');
+  static bool isUrl(String link) => _is(link, 'https?');
+
+  /// Windows 命令行来的 file:C:\目录\片.mkv（不是合法的 URI）→ file:///C:/目录/片.mkv；其它原样
+  static String normalize(String link, {bool? windows}) {
+    final uri = link.trim();
+    if (!_is(uri, 'file') || uri.startsWith('file://')) return uri;
+    return Uri.file(uri.substring(5), windows: windows ?? Platform.isWindows).toString();
+  }
+
+  /// link：content://…、file://…、http(s)://…，或 Windows 命令行来的 file:C:\目录\片.mkv
+  /// next：本机视频列表点进来的——给出已经排进播放页的那几部（地址），返回接下来的一部备选（没有就 null）。
+  /// 播放页每放到一部才问一次下一部，不用把整个列表带进来
+  static Future<void> open(String link, {Film? Function(List<String> shown)? next}) async {
+    final uri = normalize(link);
+    final film = Film.local(uri, await _title(uri));
+    // 首页的信息流默认静音；自己点开的文件当然要有声音
+    if (Store.i.muted) Store.i.setMuted(false);
+    // 冷启动时链接可能比第一帧界面先到
+    for (var i = 0; i < 100 && navKey.currentState == null; i++) {
+      await Future.delayed(const Duration(milliseconds: 50));
+    }
+    final cur = _page.currentState;
+    if (cur != null) return cur.show(film, next);
+    final page = _LocalPage(key: _page, film: film, next: next);
+    // 桌面版没连服务器时没有外壳，播放页自己带标题栏（不然窗口拖不动、关不掉）
+    await pushPage(isDesktop && pageNavKey == null ? Scaffold(body: Column(children: [const DeskTitleBar(), Expanded(child: page)])) : page);
+  }
+
+  static Future<String> _title(String uri) async {
+    if (Platform.isAndroid && uri.startsWith('content:')) {
+      final n = await Native.displayName(uri);
+      if (n != null && n.isNotEmpty) return n;
+    }
+    final u = Uri.tryParse(uri);
+    final last = u == null ? '' : u.pathSegments.where((s) => s.isNotEmpty).lastOrNull ?? '';
+    return last.isNotEmpty ? last : (u?.host.isNotEmpty == true ? u!.host : L.video);
+  }
+
+  /// 选一个本机的视频文件来播
+  static Future<void> pick() async {
+    try {
+      if (Platform.isAndroid) {
+        final uri = await Native.pickVideo();
+        if (uri != null) await open(uri);
+        return;
+      }
+      final f = await fs.FileSelectorPlatform.instance.openFile(acceptedTypeGroups: [
+        fs.XTypeGroup(label: L.video, extensions: videoExts, uniformTypeIdentifiers: ['public.movie', 'public.audiovisual-content']),
+        fs.XTypeGroup(label: L.allFiles),
+      ]);
+      if (f != null) await open(Uri.file(f.path).toString());
+    } catch (e) {
+      toast(L.pickerFailed);
+    }
+  }
+
+  /// 「打开文件或网址」对话框
+  static Future<void> prompt(BuildContext context) async {
+    final ctl = TextEditingController();
+    final r = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(L.openFileOrUrl),
+        content: TextField(
+          controller: ctl,
+          keyboardType: TextInputType.url,
+          autocorrect: false,
+          decoration: InputDecoration(hintText: L.urlHint, border: OutlineInputBorder()),
+          onSubmitted: (v) => Navigator.pop(c, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, ''), child: Text(L.chooseLocalFile)),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(L.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(c, ctl.text), child: Text(L.play)),
+        ],
+      ),
+    );
+    if (r == null) return;
+    final url = r.trim();
+    if (url.isEmpty) return pick();
+    if (!isUrl(url)) return toast(L.urlMustHttp);
+    await open(url);
+  }
+}
+
+/// 放一个本地文件的页面；已经开着时又来一个文件，就地换成新的
+class _LocalPage extends StatefulWidget {
+  const _LocalPage({super.key, required this.film, this.next});
+  final Film film;
+  final Film? Function(List<String> shown)? next;
+  @override
+  State<_LocalPage> createState() => _LocalPageState();
+}
+
+class _LocalPageState extends State<_LocalPage> {
+  late Film film = widget.film;
+  late Film? Function(List<String> shown)? next = widget.next;
+  late final shown = <String>[film.localUri!];
+  void show(Film f, Film? Function(List<String> shown)? n) => setState(() {
+        film = f;
+        next = n;
+        shown
+          ..clear()
+          ..add(f.localUri!);
+      });
+
+  Future<List<Film>> _more() async {
+    final f = next?.call(shown);
+    if (f == null) return const [];
+    shown.add(f.localUri!);
+    return [f];
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      PlayerPage(key: ValueKey(film.localUri), api: Store.i.api ?? Api(''), films: [film], index: 0, title: film.title, loadMore: next == null ? null : _more);
+}

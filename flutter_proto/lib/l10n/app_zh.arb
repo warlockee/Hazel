@@ -1,0 +1,652 @@
+{
+  "@@locale": "zh",
+  "cancel": "取消",
+  "save": "保存",
+  "nameServerTitle": "给这台服务器起个名字",
+  "nameServerHelp": "只在这台设备上显示；留空就显示地址",
+  "removeServerBody": "这台设备在它上面的连接、收藏和观看记录都会删掉。以后要再连，得重新输入连接码。",
+  "signOutAndRemove": "退出并移除",
+  "tabServers": "远端",
+  "settings": "设置",
+  "serversEmpty": "还没有连过服务器。点管理员发来的邀请链接会自动连上，也可以手动添加。",
+  "serversPick": "选一台服务器进去。每台服务器有自己的连接码，由那台服务器的管理员发给你。",
+  "needCodeAgain": "要重新输入连接码",
+  "admin": "管理员",
+  "rename": "起名字",
+  "addServer": "添加服务器",
+  "video": "视频",
+  "allFiles": "所有文件",
+  "pickerFailed": "打不开文件选择器",
+  "openFileOrUrl": "打开文件或网址",
+  "urlHint": "http:// 或 https:// 开头的视频网址",
+  "chooseLocalFile": "选择本机文件…",
+  "play": "播放",
+  "urlMustHttp": "网址要以 http:// 或 https:// 开头",
+  "libraryEmpty": "片库里还没有视频",
+  "retry": "重试",
+  "switchToAnother": "换一台服务器",
+  "library": "片库",
+  "currentServer": "正在这台上",
+  "tapToSwitch": "点一下换过去",
+  "serverList": "服务器列表",
+  "serverListSub": "添加、改名、退出某台服务器",
+  "errTimeout": "连接服务器超时",
+  "errOffline": "连不上服务器，请检查网络",
+  "errCodeExpired": "这台设备的连接码已失效，请重新输入",
+  "errTooMany": "输错太多次了，请稍后再试",
+  "errBadResponse": "服务器返回异常",
+  "errNeedAdmin": "需要管理员权限",
+  "errFailed": "操作失败",
+  "errNoUrl": "没有拿到播放地址",
+  "updBadPackage": "安装包校验不通过，请重试",
+  "updNeedPermission": "需要允许「安装未知应用」：点下面的按钮去打开，再回来点安装。",
+  "later": "以后再说",
+  "openSettings": "去设置",
+  "install": "安装",
+  "update": "更新",
+  "localVideos": "本机视频",
+  "localPermBody": "允许 Hazel 读取这台设备上的视频后，它们会列在这里。\n视频只在这台设备上播放，不会上传到任何地方。\n不允许也可以用「打开文件或网址」单独选一个来播。",
+  "allowVideos": "允许读取视频",
+  "localEmpty": "这台设备上还没有视频。",
+  "openVideoFile": "打开视频文件…",
+  "openWithDesktop": "也可以在文件上点右键，用 Hazel 打开",
+  "openWithMobile": "也可以在「文件」里选 Hazel 打开",
+  "recentlyPlayed": "最近播放",
+  "search": "搜索",
+  "tabMe": "我的",
+  "outsideSearch": "搜的是服务器上的片子。\n先在「远端」选一台服务器进去。",
+  "outsideMe": "收藏和观看历史是跟着服务器存的。\n先在「远端」选一台服务器进去。",
+  "goToServers": "去「远端」",
+  "enterServerFirst": "先填写服务器地址（点上面的「填写」）",
+  "codeFormat": "连接码是 12 位字母和数字",
+  "clipboardEmpty": "剪贴板里没有邀请链接或连接码",
+  "serverAddress": "服务器地址",
+  "serverAddrHint": "例如 http://192.168.1.10:17680",
+  "serverAddrHelp": "自己架的服务器：地址在服务器的设置页上",
+  "ok": "好",
+  "addrMustHttp": "地址不对：要以 http:// 或 https:// 开头",
+  "loginIntro": "点管理员发来的邀请链接会自动连上；也可以粘贴邀请链接，或手动输入连接码。",
+  "noServerYet": "还没有填写服务器",
+  "change": "更改",
+  "fillIn": "填写",
+  "accessCode": "连接码",
+  "pasteInvite": "粘贴邀请链接",
+  "connecting": "连接中…",
+  "connect": "连接",
+  "skipToLocal": "先不连，看本机的视频",
+  "backAgain": "再按一次返回键退出",
+  "tabLocal": "本机",
+  "updBadFile": "下载的文件校验不对，请重试",
+  "updUnzipFailed": "解压失败",
+  "updNoApp": "安装包里没有应用",
+  "updNoPath": "找不到当前应用的位置",
+  "updFound": "发现新版本",
+  "updInstalling": "正在安装，应用会自动重新打开…",
+  "updateNow": "立即更新",
+  "collapseQ": "收起（Q）",
+  "searchHint": "搜索片名或分类",
+  "all": "全部",
+  "notFound": "没有找到",
+  "nowPlaying": "正在播放",
+  "removeFromQueue": "移出待播",
+  "addToQueue": "加入待播",
+  "removedFromQueue": "已移出待播",
+  "queueEmpty": "待播队列是空的\n在片库里点影片右边的 ⊕ 加进来",
+  "tapAgainClear": "再点一次清空",
+  "clear": "清空",
+  "langAuto": "自动识别",
+  "langJa": "日语",
+  "langEs": "西班牙语",
+  "langEn": "英语",
+  "langKo": "韩语",
+  "langFr": "法语",
+  "langDe": "德语",
+  "langRu": "俄语",
+  "langPt": "葡萄牙语",
+  "langIt": "意大利语",
+  "stageQueued": "排队中",
+  "stageExtract": "提取音频",
+  "stageTranscribe": "识别语音",
+  "stageTranslate": "翻译成中文",
+  "subNoSpeech": "没有识别到对白（可能整段都是音乐或无人声）",
+  "subReady": "字幕已生成",
+  "subCancel": "取消生成",
+  "off": "关闭",
+  "subChinese": "中文",
+  "subOriginal": "原文",
+  "subBoth": "双语",
+  "subRegenEllipsis": "重新生成…",
+  "subDelete": "删除字幕",
+  "subUnavailable": "这部视频还没有字幕，服务器也暂时不能自动生成。",
+  "subSrtTip": "也可以把同名的 .srt 字幕文件（如「片名.zh.srt」）放在视频旁边，会自动加载。",
+  "subWhichLang": "视频说的是什么语言？",
+  "subLangTip": "开头是音乐或没人说话时自动识别可能判错，已知语言时建议直接选。",
+  "back": "返回",
+  "subRegen": "重新生成",
+  "subGenerate": "生成字幕",
+  "subtitles": "字幕",
+  "disconnectTitle": "断开连接？",
+  "disconnectBody": "断开后要重新输入这台服务器的连接码。收藏和观看记录保留在本机。只是想换一台服务器的话，用「换服务器」就行，不用断开。",
+  "disconnect": "断开",
+  "thisDevice": "这台设备",
+  "switchServer": "换服务器",
+  "devices": "设备管理",
+  "devicesSub": "给新设备生成连接码、吊销旧设备",
+  "localVideosSub": "直接播这台设备上的视频，不经服务器",
+  "clearHistoryTitle": "清空观看历史？",
+  "clearHistoryBody": "续播位置也会一起清掉。",
+  "historyEmpty": "还没有看过的视频",
+  "favsEmpty": "还没有收藏\n在播放页右侧点「收藏」",
+  "watchHistory": "观看历史",
+  "myFavorites": "我的收藏",
+  "watched": "已看完",
+  "secAppearance": "外观",
+  "darkMode": "深色外观",
+  "darkModeSub": "播放页始终是深色",
+  "muteOnStart": "启动时静音",
+  "muteOnStartOn": "每次打开都从静音开始",
+  "muteOnStartOff": "记住上次的声音开关",
+  "showStats": "显示播放信息",
+  "showStatsSub": "在播放页上显示起播、跳转用了多久，以及解码方式",
+  "secLocalData": "本地数据",
+  "favsAndHistory": "收藏和观看记录",
+  "clearCache": "清理缓存",
+  "clearCacheSub": "清掉封面图片缓存；收藏、历史和登录都保留",
+  "cacheCleared": "缓存已清理",
+  "secManage": "管理",
+  "server": "服务器",
+  "changeCode": "更换连接码",
+  "secOther": "其他",
+  "checkUpdates": "检查更新",
+  "updCheckFailed": "检查更新失败，请检查网络",
+  "updChecking": "正在检查更新，请稍候",
+  "about": "关于",
+  "android": "安卓",
+  "serverCopied": "已复制服务器地址",
+  "licenses": "开源许可",
+  "licensesLine": "播放内核 mpv、FFmpeg（LGPL）和其它用到的开源软件",
+  "changeCodeTitle": "更换连接码？",
+  "changeCodeBody": "会断开当前连接，回到输入连接码的页面。收藏和观看记录保留在本机。",
+  "changeCodeConfirm": "断开并重新输入",
+  "localhostWarn": "注意：本机是用 localhost 连的，别的设备用这个地址连不上。请在别的设备上手动填服务器的局域网地址。",
+  "inviteKeyWarn": "这个链接和码相当于钥匙，只发给要邀请的人。",
+  "codeCopied": "已复制连接码",
+  "copyCode": "复制连接码",
+  "inviteCopied": "已复制邀请链接",
+  "copyInvite": "复制邀请链接",
+  "inviteNewDevice": "邀请新设备",
+  "deviceNameHint": "设备名，比如「客厅电视」",
+  "adminSub": "可以管理其他设备",
+  "deviceNameFirst": "先给设备起个名字",
+  "createInvite": "生成邀请",
+  "inviteCreated": "邀请已生成",
+  "inviteDevice": "邀请设备",
+  "invite": "邀请",
+  "tapAgainRevoke": "再点一次吊销",
+  "revoke": "吊销",
+  "searchHistory": "搜索历史",
+  "categories": "分类",
+  "categoriesFailed": "分类加载失败，点这里重试",
+  "newCodeTitle": "换一个连接码？",
+  "newCodeBody": "收到一个新的连接码。会断开当前连接，用新的码重新连接。收藏和观看记录保留在本机。",
+  "sidebarTip": "侧边栏（Ctrl/⌘+B）",
+  "light": "浅色",
+  "dark": "深色",
+  "searchTip": "搜索（/）",
+  "searchPrompt": "搜索你感兴趣的",
+  "home": "首页",
+  "connected": "已连接",
+  "endedDesktop": "播放完了 · 按空格重播",
+  "favorited": "已收藏",
+  "unfavorited": "已取消收藏",
+  "favorite": "收藏",
+  "mute": "静音",
+  "unlock": "解锁",
+  "prevTip": "上一部（PageUp）",
+  "nextTip": "下一部（PageDown）",
+  "inQueue": "已在待播",
+  "inQueueShort": "已在队列",
+  "upNext": "待播",
+  "details": "详情",
+  "detailsMore": "详情 ›",
+  "videoUnavailable": "视频暂时无法加载",
+  "netWaiting": "网络断了，恢复后自动接着放",
+  "pauseTip": "暂停（空格）",
+  "playTip": "播放（空格）",
+  "subtitlesTip": "字幕（V）",
+  "lockTip": "锁定（防误触）",
+  "theaterExitTip": "退出影院模式（T）",
+  "theaterTip": "影院模式（T）",
+  "fullExitTip": "退出全屏（F / Esc）",
+  "fullTip": "全屏（F）",
+  "speed": "倍速",
+  "normal": "正常",
+  "unmuteTip": "取消静音（M）",
+  "muteTip": "静音（M）",
+  "fileUnplayable": "这个文件放不了",
+  "endedMobile": "播放完了，点一下画面重播",
+  "lockedToast": "操作已锁定 · 点右侧的锁解除",
+  "speedLockedToast": "已锁定 {v}x 倍速 · 按住再下滑解除",
+  "@speedLockedToast": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "releaseToLock": "松手锁定 {v}x 倍速",
+  "@releaseToLock": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "swipeDownLock": "下滑锁定",
+  "swipeDownUnlock": "下滑解除锁定",
+  "releaseToUnlock": "松手解除倍速锁定",
+  "speedUnlockedToast": "已解除倍速锁定",
+  "unmute": "打开声音",
+  "lockControls": "锁定操作",
+  "removedFromQueueLong": "已移出待播队列",
+  "addedToQueue": "已加入待播队列",
+  "landscape": "横屏",
+  "more": "更多",
+  "abLoop": "AB 循环",
+  "abSetB": "设 B 点",
+  "abClear": "取消循环",
+  "abAToast": "A 点 {t} · 再点一次设 B 点",
+  "@abAToast": {
+    "placeholders": {
+      "t": {
+        "type": "Object"
+      }
+    }
+  },
+  "abOnToast": "循环播放 {a} – {b}",
+  "@abOnToast": {
+    "placeholders": {
+      "a": {
+        "type": "Object"
+      },
+      "b": {
+        "type": "Object"
+      }
+    }
+  },
+  "abOffToast": "已取消循环",
+  "abTooShort": "B 点离 A 点太近，换个位置再点",
+  "segmented": "分段",
+  "originalFile": "原文件",
+  "watchLandscape": "⤢ 横屏观看",
+  "backToPortrait": "回到竖屏",
+  "previous": "上一部",
+  "next": "下一部",
+  "hintDoubleTap": "双击左 / 右半边：退 / 进 10 秒",
+  "hintDrag": "按住左右拖：拖得越远跳得越多，松手才跳",
+  "hintHold": "按住不动：2 倍速；左滑 1.5 倍，右滑 3 倍，下滑锁定",
+  "hintPinch": "双指：放大画面",
+  "gotIt": "知道了",
+  "unlockControls": "解除锁定",
+  "related": "相关推荐",
+  "noRelated": "没有同类的片子",
+  "decSoft": "软解",
+  "brandName": "Hazel 榛子",
+  "secPlayback": "播放",
+  "secConnection": "连接",
+  "language": "语言",
+  "langSystem": "跟随系统",
+  "signOutOf": "退出 {name}？",
+  "@signOutOf": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "queueNextToast": "接着播放待播：{title}",
+  "@queueNextToast": {
+    "placeholders": {
+      "title": {
+        "type": "Object"
+      }
+    }
+  },
+  "libraryUpdated": "{n, plural, other{片库已更新 · 共 {n} 个视频}}",
+  "@libraryUpdated": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryWithQueue": "片库 · 待播 {n}",
+  "@libraryWithQueue": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "errHttp": "服务器返回异常（HTTP {code}）",
+  "@errHttp": {
+    "placeholders": {
+      "code": {
+        "type": "Object"
+      }
+    }
+  },
+  "updDownloadHttp": "下载失败（HTTP {code}）",
+  "@updDownloadHttp": {
+    "placeholders": {
+      "code": {
+        "type": "Object"
+      }
+    }
+  },
+  "updDownloadErr": "下载失败：{e}",
+  "@updDownloadErr": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "updNewVersion": "有新版本 {v}",
+  "@updNewVersion": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "updSize": "大小 {mb} MB",
+  "@updSize": {
+    "placeholders": {
+      "mb": {
+        "type": "Object"
+      }
+    }
+  },
+  "updDownloading": "正在下载 {pct}%",
+  "@updDownloading": {
+    "placeholders": {
+      "pct": {
+        "type": "Object"
+      }
+    }
+  },
+  "watchedTo": "看到 {t}",
+  "@watchedTo": {
+    "placeholders": {
+      "t": {
+        "type": "Object"
+      }
+    }
+  },
+  "queueTab": "队列",
+  "totalCount": "{n, plural, other{共 {n} 部}}",
+  "@totalCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "addedToQueueNth": "已加入待播 · 第 {n} 部",
+  "@addedToQueueNth": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "queueSummary": "{n, plural, other{共 {n} 部，按顺序接着播 · 按住右边 ≡ 拖动排序}}",
+  "@queueSummary": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "subAhead": "（前面还有 {n} 个）",
+  "@subAhead": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "subDetected": "识别语言：{lang} · ",
+  "@subDetected": {
+    "placeholders": {
+      "lang": {
+        "type": "Object"
+      }
+    }
+  },
+  "subKeepWatching": "可以继续观看，完成后自动显示",
+  "subLines": "{n, plural, other{共 {n} 条}}",
+  "@subLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "subOrigOnly": "· 仅原文（未翻译）",
+  "subLastFailed": "上次生成失败：{msg}",
+  "@subLastFailed": {
+    "placeholders": {
+      "msg": {
+        "type": "Object"
+      }
+    }
+  },
+  "connectedTo": "已连接 {name}",
+  "@connectedTo": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "dataSummary": "{f} 部收藏 · {h} 条观看记录 · 待播 {q} 部",
+  "@dataSummary": {
+    "placeholders": {
+      "f": {
+        "type": "Object"
+      },
+      "h": {
+        "type": "Object"
+      },
+      "q": {
+        "type": "Object"
+      }
+    }
+  },
+  "currentVersion": "当前版本 {v}",
+  "@currentVersion": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "upToDate": "已经是最新版本（{v}）",
+  "@upToDate": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "aboutLine": "Hazel 榛子 {platform} 版 {v}",
+  "@aboutLine": {
+    "placeholders": {
+      "platform": {
+        "type": "Object"
+      },
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "inviteHow": "邀请「{name}」：用那台手机的相机扫码，或者把链接发给它。",
+  "@inviteHow": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "thisDeviceMark": "（本机）",
+  "codeEnding": "连接码尾号 {last4}",
+  "@codeEnding": {
+    "placeholders": {
+      "last4": {
+        "type": "Object"
+      }
+    }
+  },
+  "revoked": "已吊销「{name}」",
+  "@revoked": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "noResultsFor": "没有找到「{q}」相关的视频",
+  "@noResultsFor": {
+    "placeholders": {
+      "q": {
+        "type": "Object"
+      }
+    }
+  },
+  "searchTitle": "搜索：{q}",
+  "@searchTitle": {
+    "placeholders": {
+      "q": {
+        "type": "Object"
+      }
+    }
+  },
+  "connectToQ": "连接到 {name}？",
+  "@connectToQ": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "inviteSwitchBody": "收到一个邀请。会从现在连着的 {name} 换到这台服务器；原来那台留在「远端」的列表里，随时可以换回去。",
+  "@inviteSwitchBody": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "volumePct": "音量 {n}%",
+  "@volumePct": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "subtitlesIs": "字幕：{mode}",
+  "@subtitlesIs": {
+    "placeholders": {
+      "mode": {
+        "type": "Object"
+      }
+    }
+  },
+  "speedLockedAt": "已锁定 {v}x · 点此解除",
+  "@speedLockedAt": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "speedAt": "{v}x 倍速",
+  "@speedAt": {
+    "placeholders": {
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "secUnit": "秒",
+  "statsLine": "起播 {start}（要地址 {api} + 首帧 {first}）\n跳转 {seek}",
+  "@statsLine": {
+    "placeholders": {
+      "start": {
+        "type": "Object"
+      },
+      "api": {
+        "type": "Object"
+      },
+      "first": {
+        "type": "Object"
+      },
+      "seek": {
+        "type": "Object"
+      }
+    }
+  },
+  "resetZoom": "还原 {z}×",
+  "@resetZoom": {
+    "placeholders": {
+      "z": {
+        "type": "Object"
+      }
+    }
+  },
+  "rating": "评分 {s}",
+  "@rating": {
+    "placeholders": {
+      "s": {
+        "type": "Object"
+      }
+    }
+  },
+  "decHard": "硬解 {hw}",
+  "@decHard": {
+    "placeholders": {
+      "hw": {
+        "type": "Object"
+      }
+    }
+  },
+  "remoteTitle": "远程访问",
+  "remoteReady": "已就绪：出门在外可以直接连回这台服务器，不经过任何中转。",
+  "remoteHard": "已开启，但这台服务器所在的路由器每次连接都换端口：大多数网络下能连，少数网络（对方也这样时）连不上。把服务器接到主路由器下，或在路由器上打开 UPnP，通常能解决。",
+  "remoteNoUdp": "已开启，但这台服务器发不出 UDP：只能走较慢的 TCP 直连，部分网络下连不上。检查防火墙是否拦了 UDP。",
+  "remoteOffline": "暂时连不上牵线服务，出门在外的设备现在连不回来；同一局域网里不受影响。会自动重试。",
+  "remoteOff": "没有开启。开启后出门在外也能直接连回这台服务器（服务器设置 HAZEL_REMOTE=on，并放行端口）。",
+  "remoteMapped": "路由器已开好入口",
+  "remoteId": "服务器身份 {fp}… · 端口 {port}",
+  "@remoteId": {
+    "placeholders": {
+      "fp": {
+        "type": "Object"
+      },
+      "port": {
+        "type": "Object"
+      }
+    }
+  },
+  "tracks": "音轨·字幕",
+  "audioTracks": "音轨",
+  "embeddedSubs": "字幕轨",
+  "trackOff": "关闭",
+  "trackDefault": "默认",
+  "trackImageSub": "图片字幕",
+  "loadSubFile": "加载字幕文件…",
+  "subLoadFailed": "字幕加载失败"
+}

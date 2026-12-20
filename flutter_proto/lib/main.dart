@@ -1,0 +1,656 @@
+// 榛子 Hazel（Flutter）：安卓 / iPhone / Windows / macOS 一套代码。
+// 外壳：输码登录 → 三个标签（首页信息流 / 搜索 / 我的）；返回键链；启动后的崩溃上报和更新检查。
+// 各部分：api.dart 接口 · store.dart 本地状态与旧版迁移 · feed.dart 信息流与播放器 · home.dart 首页 ·
+// library.dart 片库与队列 · search.dart 搜索 · profile.dart 我的 / 设置 / 设备管理 · subtitles.dart 字幕 ·
+// update.dart 应用内更新 · crash.dart 崩溃上报 · native.dart 原生通道
+import 'tunnel.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'brand.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'api.dart';
+import 'crash.dart';
+import 'desktop/mpv_backend.dart';
+import 'desktop/player.dart' show loadScrollDirection;
+import 'desktop/shell.dart';
+import 'desktop/smoke.dart';
+import 'desktop/theme.dart';
+import 'feed.dart';
+import 'iosdiag.dart';
+import 'licenses.dart';
+import 'home.dart';
+import 'invite.dart';
+import 'links.dart';
+import 'logo.dart';
+import 'native.dart';
+import 'netproxy.dart';
+import 'local.dart';
+import 'profile.dart';
+import 'search.dart';
+import 'servers.dart';
+import 'store.dart';
+import 'ui.dart';
+import 'update.dart';
+import 'l10n/app_localizations.dart';
+import 'lang.dart';
+
+Future<void> main() async {
+  registerNativeLicenses();
+  unawaited(loadScrollDirection());
+  WidgetsFlutterBinding.ensureInitialized();
+  if (isDesktop) {
+    await deskInit();
+  } else {
+    // 手机也用 mpv（和桌面同一个后端）：MKV / HEVC / AV1 / DTS / 内嵌字幕都在本机解码
+    MediaKitVideoPlayer.registerWith();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+  await Tunnel.init();
+  IosDiag.init();
+  await Store.i.load();
+  await smokeLogin();
+  // 播放器和服务端之间的本机代理：连接常热、提前取片头（见 netproxy.dart）。起不来就算了，播放照旧直连
+  MediaProxy.i.base = () => Store.i.api?.keyed;
+  MediaProxy.i.foreground = () => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  unawaited(MediaProxy.i.start().then((_) { final s = Store.i.api?.base; if (s != null) MediaProxy.i.warm(s); }, onError: (_) {}));
+  Api.onAuthLost = () => Store.i.signOut(notice: L.errCodeExpired);
+  if (!isDesktop) Native.orientation('portrait');
+  runApp(const App());
+  Links.init();
+}
+
+class App extends StatefulWidget {
+  const App({super.key});
+  @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // 系统语言变了（设置里选的是「跟随系统」时才有影响）
+  @override
+  void didChangeLocales(List<Locale>? locales) => applyLang(Store.i.lang);
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Store.i,
+    builder: (_, _) => MaterialApp(
+      title: appName,
+      navigatorKey: navKey,
+      debugShowCheckedModeBanner: false,
+      locale: appLocale,
+      // 界面组件用的是 flutter/material，它自己的文案（返回、关闭…）要配 flutter_localizations 里的这几个；
+      // 生成的 AppLocalizations.localizationsDelegates 配的是 material_ui 包的，对不上
+      localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: isDesktop ? buildDeskTheme(Store.i.dark) : buildTheme(Store.i.dark),
+      home: const Gate(),
+      // 安卓画中画：小窗里只留画面，盖住其余界面（iPhone / iPad 的小窗是系统单独画的，应用里不用盖——盖了回来时会闪一下）
+      builder: (_, child) => ValueListenableBuilder<bool>(
+        valueListenable: Native.pipOn,
+        builder: (_, on, _) => Stack(children: [?child, if (on && Native.android) const Positioned.fill(child: PipVideo())]),
+      ),
+    ),
+  );
+}
+
+/// 有会话就进主界面，没有就输码
+class Gate extends StatelessWidget {
+  const Gate({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Store.i,
+    builder: (_, _) {
+      final api = Store.i.api;
+      if (isDesktop) {
+        return api == null
+            ? Scaffold(
+                body: Column(
+                  children: const [
+                    DeskTitleBar(),
+                    Expanded(child: Landing()),
+                  ],
+                ),
+              )
+            : DeskShell(key: ValueKey(api.token), api: api);
+      }
+      return api == null ? const Landing() : Shell(key: ValueKey(api.token), api: api);
+    },
+  );
+}
+
+/* ───────────── 没进任何服务器时：「本机」和「远端」两页，远端那页选一台服务器进去（或者添加一台） ───────────── */
+
+class Landing extends StatefulWidget {
+  const Landing({super.key});
+  @override
+  State<Landing> createState() => _LandingState();
+}
+
+class _LandingState extends State<Landing> {
+  bool connect = false;
+  /// 输码页要连哪台：连过的那台（连接码失效了，重新输）；空 = 新添一台，地址由邀请链接带进来或者用户自己填。
+  /// 以前新添时带出的是上一回连的那台：想换一台的人看到的还是老地址，只输连接码就连错了地方
+  String connectTo = '';
+  // 刚从一台服务器退出来（切换 / 断开）：停在「远端」让人接着选
+  int tab = Store.i.wantRemote ? 0 : 3;
+  final _exit = _BackToExit();
+
+  @override
+  void initState() {
+    super.initState();
+    Store.i.wantRemote = false;
+    Store.i.addListener(_onStore);
+  }
+
+  @override
+  void dispose() {
+    Store.i.removeListener(_onStore);
+    super.dispose();
+  }
+
+  void _onStore() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 点了邀请链接、或者连接码失效被退回来：直接到输码页
+    final st = Store.i;
+    if (connect || st.pendingInvite != null || st.gateNotice != null) {
+      return LoginPage(server: connect ? connectTo : null, onBack: () {
+        st.gateNotice = null;
+        setState(() => connect = false);
+      });
+    }
+    const barH = 60.0;
+    // 返回键和进了服务器之后一样：先回「本机」，在本机再按一次才退出
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (did, _) {
+        if (did) return;
+        if (tab != 3) {
+          setState(() => tab = 3);
+        } else {
+          _exit.press();
+        }
+      },
+      child: Scaffold(
+      body: Stack(fit: StackFit.expand, children: [
+        // 页面序号和进了服务器之后一样（0 远端 · 1 搜索 · 2 我的 · 3 本机），底部四个标签的位置不变
+        IndexedStack(index: tab, children: [
+          ServerChooser(
+            bottomInset: barH,
+            onAdd: ([server]) => setState(() {
+              connectTo = server ?? '';
+              connect = true;
+            }),
+          ),
+          _Outside(title: L.search, icon: Icons.search_rounded, text: L.outsideSearch, onRemote: () => setState(() => tab = 0)),
+          _Outside(title: L.tabMe, icon: Icons.person_outline_rounded, text: L.outsideMe, onRemote: () => setState(() => tab = 0)),
+          const LocalHome(embedded: true, bottomInset: barH),
+        ]),
+        Positioned(left: 0, right: 0, bottom: 0, child: _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: false)),
+      ]),
+      ),
+    );
+  }
+}
+
+/// 在首页按返回：第一次提示，3.5 秒内再按一次才退出
+class _BackToExit {
+  DateTime? _at;
+  void press() {
+    final now = DateTime.now();
+    if (_at != null && now.difference(_at!) < const Duration(milliseconds: 3500)) {
+      SystemNavigator.pop();
+    } else {
+      _at = now;
+      toast(L.backAgain);
+    }
+  }
+}
+
+/// 没进服务器时的「搜索」「我的」：说明要先选服务器，给一个过去的按钮
+class _Outside extends StatelessWidget {
+  const _Outside({required this.title, required this.icon, required this.text, required this.onRemote});
+  final String title, text;
+  final IconData icon;
+  final VoidCallback onRemote;
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = Theme.of(context).hintColor;
+    return Scaffold(
+      appBar: AppBar(title: Text(title), automaticallyImplyLeading: false, actions: [IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)]),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 0, 32, 120),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 48, color: hint),
+            const SizedBox(height: 12),
+            Text(text, textAlign: TextAlign.center, style: TextStyle(color: hint, height: 1.5)),
+            const SizedBox(height: 16),
+            FilledButton.tonal(onPressed: onRemote, child: Text(L.goToServers)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/* ───────────── 输入连接码 ───────────── */
+
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key, this.server, this.onBack});
+  /// 要连哪台；没给 = 上一回连的那台（连接码失效被退回来、点了只带连接码的邀请链接）
+  final String? server;
+  /// 回到本机视频
+  final VoidCallback? onBack;
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final ctl = TextEditingController();
+  String? err;
+  bool busy = false;
+  /// 要连的服务器：外面指定的，否则是上次连的；邀请链接里带了就换成链接里的。新添一台、或者从没连过时是空的，要用户填
+  late String server = widget.server ?? Store.i.server;
+
+  @override
+  void initState() {
+    super.initState();
+    err = Store.i.gateNotice;
+    Store.i.addListener(_takeInvite);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeInvite());
+  }
+
+  @override
+  void dispose() {
+    Store.i.removeListener(_takeInvite);
+    ctl.dispose();
+    super.dispose();
+  }
+
+  /// 从外面（点了邀请链接）送进来的邀请：填好直接连
+  void _takeInvite() {
+    final inv = Store.i.pendingInvite;
+    if (inv == null || !mounted) return;
+    Store.i.pendingInvite = null;
+    _apply(inv);
+    submit();
+  }
+
+  /// 最近一次填进来的邀请：里面可能带着服务器指纹和地址提示，登录时交给网络核心
+  Invite? _inv;
+
+  void _apply(Invite inv) {
+    _inv = inv;
+    setState(() {
+      if (inv.server != null) server = inv.server!;
+      ctl.text = inv.formatted;
+      err = null;
+    });
+  }
+
+  static String _fmt(String raw) {
+    final b = StringBuffer();
+    for (var i = 0; i < raw.length && i < 12; i++) {
+      if (i == 4 || i == 8) b.write('-');
+      b.write(raw[i]);
+    }
+    return b.toString();
+  }
+
+  Future<void> submit() async {
+    final code = Invite.normCode(ctl.text);
+    if (busy) return;
+    if (server.isEmpty) {
+      setState(() => err = L.enterServerFirst);
+      return;
+    }
+    if (code.length != 12) {
+      setState(() => err = L.codeFormat);
+      return;
+    }
+    setState(() {
+      busy = true;
+      err = null;
+    });
+    final inv = _inv;
+    if (inv != null && inv.server == server && inv.code == code) Tunnel.learn(server, fp: inv.fp, hints: inv.hints);
+    final a = Api(server);
+    try {
+      await a.login(_fmt(code));
+      Map user = const {};
+      try {
+        user = await a.me();
+      } catch (_) {}
+      Store.i.signedIn(a, user);
+    } catch (e) {
+      if (mounted) setState(() => err = '$e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> paste() async {
+    final d = await Clipboard.getData('text/plain');
+    final inv = Invite.parse(d?.text);
+    if (inv == null) {
+      toast(L.clipboardEmpty);
+      return;
+    }
+    _apply(inv);
+    submit();
+  }
+
+  Future<void> _editServer() async {
+    final c = TextEditingController(text: server);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(L.serverAddress),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          autocorrect: false,
+          decoration: InputDecoration(hintText: L.serverAddrHint, helperText: L.serverAddrHelp),
+          onSubmitted: (t) => Navigator.pop(ctx, t),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(L.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(L.ok)),
+        ],
+      ),
+    );
+    if (v == null) return;
+    final n = Invite.normServer(v);
+    if (n == null) {
+      toast(L.addrMustHttp);
+      return;
+    }
+    setState(() {
+      server = n;
+      err = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: widget.onBack == null,
+    onPopInvokedWithResult: (did, _) => did ? null : widget.onBack?.call(),
+    child: Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Align(alignment: Alignment.centerLeft, child: HazelLockup(size: 60)),
+                const SizedBox(height: 20),
+                Text(L.loginIntro, style: TextStyle(color: Theme.of(context).hintColor, height: 1.5)),
+                const SizedBox(height: 16),
+                Row(children: [
+                  Icon(Icons.dns_outlined, size: 18, color: Theme.of(context).hintColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(server.isEmpty ? L.noServerYet : serverLabel(server),
+                        key: const Key('server'), overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                  TextButton(onPressed: busy ? null : _editServer, child: Text(server.isEmpty ? L.fillIn : L.change)),
+                ]),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const Key('code'),
+                  controller: ctl,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.go,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  style: const TextStyle(fontSize: 20, letterSpacing: 1.5),
+                  inputFormatters: [
+                    TextInputFormatter.withFunction((o, n) {
+                      // 直接把整条邀请链接粘进输入框：取出服务器地址和码
+                      final inv = n.text.contains('://') ? Invite.parse(n.text) : null;
+                      if (inv?.server != null) scheduleMicrotask(() => mounted ? setState(() => server = inv!.server!) : null);
+                      final t = _fmt(inv?.code ?? Invite.normCode(n.text));
+                      return TextEditingValue(
+                        text: t,
+                        selection: TextSelection.collapsed(offset: t.length),
+                      );
+                    }),
+                  ],
+                  onChanged: (_) {
+                    if (err != null) setState(() => err = null);
+                  },
+                  onSubmitted: (_) => submit(),
+                  decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    labelText: L.accessCode,
+                    hintText: 'XXXX-XXXX-XXXX',
+                    errorText: err,
+                    errorMaxLines: 3,
+                    suffixIcon: IconButton(onPressed: paste, icon: const Icon(Icons.content_paste_rounded), tooltip: L.pasteInvite),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: busy ? null : submit,
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  child: Text(busy ? L.connecting : L.connect),
+                ),
+                const SizedBox(height: 8),
+                if (widget.onBack != null) TextButton(onPressed: widget.onBack, child: Text(L.skipToLocal)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+    ),
+  );
+}
+
+/* ───────────── 主界面：三个标签 ───────────── */
+
+class Shell extends StatefulWidget {
+  const Shell({super.key, required this.api});
+  final Api api;
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  /// 打开 App 先看到的页：本机视频（3）。冒烟测试要片库自己播起来，从片库（0）开始
+  static final int _start = smoke || benchFilms > 0 ? 0 : 3;
+  // 刚选了 / 刚连上一台服务器：直接到「远端」
+  int tab = Store.i.wantRemote ? 0 : _start;
+  final home = HomeController();
+  final searchFocus = FocusNode();
+  final _exit = _BackToExit();
+  Timer? _updTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    Store.i.wantRemote = false;
+    playInHome = (f) {
+      navKey.currentState?.popUntil((r) => r.isFirst);
+      setState(() => tab = 0);
+      home.playNow(f);
+    };
+    // 每次启动：刷新名字 / 管理员身份；4 秒后发崩溃报告；6 秒后查更新（之后每 6 小时）
+    widget.api.me().then((u) {
+      Store.i.name = '${u['nickname'] ?? u['username'] ?? Store.i.name}';
+      Store.i.isAdmin = u['is_admin'] == true;
+      Store.i.changed();
+    }, onError: (_) {});
+    Timer(const Duration(seconds: 4), CrashReport.sendOnce);
+    Timer(const Duration(seconds: 6), _checkUpdate);
+    _updTimer = Timer.periodic(const Duration(hours: 6), (_) => _checkUpdate());
+  }
+
+  void _checkUpdate() {
+    final ctx = navKey.currentContext;
+    if (ctx != null && mounted) Updater.check(ctx);
+  }
+
+  @override
+  void dispose() {
+    _updTimer?.cancel();
+    searchFocus.dispose();
+    playInHome = null;
+    super.dispose();
+  }
+
+  void _goSearch() {
+    setState(() => tab = 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) => searchFocus.requestFocus());
+  }
+
+  Future<void> _signOut() async {
+    navKey.currentState?.popUntil((r) => r.isFirst);
+    await widget.api.logout();
+    Store.i.signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const barH = 60.0;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (did, _) async {
+        if (did) return;
+        // 播放页先处理（退出全屏等）；它没用掉才轮到这里
+        await Future<void>.delayed(Duration.zero);
+        if (backJustConsumed) return;
+        // 返回键：先回首页；在首页再按一次（3.5 秒内）退出
+        if (tab == 1 && (searchBack?.call() ?? false)) return;
+        // 远端：片库开着就收起；刚从片库挑了片在播，就回到片库原来的位置
+        if (tab == 0 && home.back()) return;
+        if (tab != _start) {
+          setState(() => tab = _start);
+          return;
+        }
+        _exit.press();
+      },
+      child: ValueListenableBuilder<bool>(
+        valueListenable: fullscreenOn,
+        builder: (context, full, _) => Scaffold(
+          backgroundColor: Colors.black,
+          resizeToAvoidBottomInset: false,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              ValueListenableBuilder<int>(
+                valueListenable: pageDepth,
+                builder: (_, depth, _) => IndexedStack(
+                  index: tab,
+                  children: [
+                    HomePage(api: widget.api, active: tab == 0 && depth == 0, bottomInset: barH, onSearch: _goSearch, controller: home),
+                    SearchPage(api: widget.api, focus: searchFocus),
+                    ProfilePage(api: widget.api, onSignOut: _signOut),
+                    const LocalHome(embedded: true, bottomInset: barH),
+                  ],
+                ),
+              ),
+              if (!full)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: remoteLibOpen,
+                    builder: (_, lib, _) => _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: tab == 0 && !lib),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 底部标签栏：首页压在视频上时是半透明深色
+class _TabBar extends StatelessWidget {
+  const _TabBar({required this.tab, required this.onTab, required this.height, required this.overVideo});
+  final int tab;
+  final void Function(int) onTab;
+  final double height;
+  final bool overVideo;
+
+  // (页面序号, 图标…)：「本机」排在最前面，也是打开 App 时先看到的那页；「远端」= 服务器上的片子
+  static (int, IconData, IconData, String) get _local => (3, Icons.smartphone_rounded, Icons.smartphone_rounded, L.tabLocal);
+  static (int, IconData, IconData, String) get _remote => (0, Icons.cloud_outlined, Icons.cloud_rounded, L.tabServers);
+  /// 四个标签的位置不管进没进服务器都一样
+  static List<(int, IconData, IconData, String)> get items => [_local, _remote, (1, Icons.search_rounded, Icons.search_rounded, L.search), (2, Icons.person_outline_rounded, Icons.person_rounded, L.tabMe)];
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final bg = overVideo ? Brand.night.withValues(alpha: 0.55) : cs.surfaceContainer;
+    final fg = overVideo ? Brand.paper : cs.onSurface;
+    // 当前标签用品牌色（深色里是「仁」，浅色里是深壳）
+    final onColor = overVideo ? Brand.kernel : cs.brightness == Brightness.dark ? Brand.kernel : cs.primary;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bg,
+        border: Border(top: BorderSide(color: overVideo ? Colors.white12 : cs.outlineVariant, width: 0.5)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: height,
+          child: Row(
+            children: [
+              for (final (i, off, on, label) in items)
+                Expanded(
+                  child: InkWell(
+                    onTap: () => onTab(i),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(tab == i ? on : off, color: tab == i ? onColor : fg.withValues(alpha: 0.6)),
+                        const SizedBox(height: 2),
+                        Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: tab == i ? onColor : fg.withValues(alpha: 0.6),
+                            fontWeight: tab == i ? FontWeight.w600 : FontWeight.normal,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

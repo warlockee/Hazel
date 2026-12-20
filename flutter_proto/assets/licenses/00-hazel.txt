@@ -1,0 +1,5 @@
+Hazel
+
+Hazel 用 libmpv 放视频：mpv 0.40.0 加 FFmpeg 7.1.6，以及这一页里列出的其它库。libmpv 按 GNU 宽通用公共许可证（LGPL）发布，Hazel 把它作为单独的动态库装载。App 里这份 libmpv 的完整源码（每个库、我们的补丁、编译脚本）可以从 https://get.hazel.direct/open-source 下载，可以用它自己编一份换进去；编译脚本也在 https://github.com/warlockee/Hazel/tree/main/scripts/libmpv 。远程直连用的网络内核是 Go 写的，源码在 https://github.com/warlockee/Hazel/tree/main/net 。
+
+Hazel plays video with libmpv: mpv 0.40.0 with FFmpeg 7.1.6 and the other libraries listed on this page. This software uses code of FFmpeg licensed under the LGPL version 3 or later; libmpv as a whole is distributed under the GNU Lesser General Public License, and Hazel loads it as a separate shared library. The complete source code of the copy in this app (every library, our patches and the build scripts) can be downloaded from https://get.hazel.direct/open-source - you can use it to build your own and put it in place of ours. The build scripts are also at https://github.com/warlockee/Hazel/tree/main/scripts/libmpv . Remote access uses a network core written in Go; its source is at https://github.com/warlockee/Hazel/tree/main/net .

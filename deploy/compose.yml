@@ -1,0 +1,47 @@
+# 榛子 Hazel 服务器。只要这一个文件：
+#   1) 把下面 /path/to/media 改成放影片的文件夹
+#   2) docker compose up -d
+#   3) 浏览器打开  http://<这台机器的局域网 IP>:17680/setup ，用手机扫页面上的二维码（第一台设备是管理员）
+# 之后在 App「我的 → 设备管理」里邀请其它设备。群晖 / 飞牛 / Unraid 的装法见 docs/install.md。
+services:
+  hazel:
+    container_name: hazel
+    image: ghcr.io/warlockee/hazel-server:latest
+    restart: unless-stopped
+    environment:
+      # 服务以这个用户身份读影片、写数据；读不到影片时改成影片文件夹属主的 UID / GID（在 NAS 上用 id 命令查）
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      # 有外网地址（比如 https://media.example.com）就填上，邀请链接会用它
+      HAZEL_PUBLIC_URL: ${HAZEL_PUBLIC_URL:-}
+      # 让日志里打印的服务器地址带上对外的端口（和下面 ports 左边那个一致）
+      HAZEL_HOST_PORT: ${HAZEL_PORT:-17680}
+      # 远程访问：出门在外也能直接连回这台服务器，不用开路由器端口、不用 VPN，影片数据不经过任何第三方。
+      # 不想要就设成 off（并删掉下面 ports 里带 NET 的两行）
+      HAZEL_REMOTE: ${HAZEL_REMOTE:-on}
+      HAZEL_NET_PORT: ${HAZEL_NET_PORT:-17681}
+    volumes:
+      - ${MEDIA_DIR:-/path/to/media}:/media:ro
+      - data:/data        # 设备清单、签名密钥、转码缓存（默认最多 20GB）
+    ports:
+      - "${HAZEL_PORT:-17680}:8080"
+      # 远程访问用的端口（容器内外必须是同一个号，改的话改 HAZEL_NET_PORT）
+      - "${HAZEL_NET_PORT:-17681}:${HAZEL_NET_PORT:-17681}/udp"
+      - "${HAZEL_NET_PORT:-17681}:${HAZEL_NET_PORT:-17681}/tcp"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # 从外网访问、又不想开路由器端口：在 Cloudflare Zero Trust 建 Tunnel（Public Hostname 指向 http://hazel:8080），
+  # 把 token 写进同目录 .env 的 TUNNEL_TOKEN，然后  docker compose --profile tunnel up -d
+  cloudflared:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [hazel]
+
+volumes:
+  data:

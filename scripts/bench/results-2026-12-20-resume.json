@@ -1,0 +1,6169 @@
+{
+ "_versions": {
+  "jellyfin": "12.4.0"
+ },
+ "_tunnel": {
+  "wan": "通道：已连接=true 方式=direct 路径=lan 本机网络= 服务器网络= 候选=0 总计=187 ms（探测 0，牵线 0）",
+  "far": ""
+ },
+ "wan|av1.mp4|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 3.23
+  },
+  {
+   "api": 0.0,
+   "resume": 2.778
+  },
+  {
+   "api": 0.0,
+   "resume": 3.251
+  },
+  {
+   "api": 0.0,
+   "resume": 3.252
+  },
+  {
+   "api": 0.0,
+   "resume": 3.233
+  }
+ ],
+ "wan|av1.mp4|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 2.091
+  },
+  {
+   "api": 0.0,
+   "resume": 2.091
+  },
+  {
+   "api": 0.0,
+   "resume": 2.083
+  },
+  {
+   "api": 0.0,
+   "resume": 2.091
+  },
+  {
+   "api": 0.0,
+   "resume": 2.378
+  }
+ ],
+ "wan|av1.mp4|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 1.896
+  },
+  {
+   "api": 0.0,
+   "resume": 2.006
+  },
+  {
+   "api": 0.0,
+   "resume": 1.897
+  },
+  {
+   "api": 0.0,
+   "resume": 2.005
+  },
+  {
+   "api": 0.0,
+   "resume": 1.894
+  }
+ ],
+ "wan|av1.mp4|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 2.188
+  },
+  {
+   "api": 0.0,
+   "resume": 2.187
+  },
+  {
+   "api": 0.0,
+   "resume": 2.187
+  },
+  {
+   "api": 0.0,
+   "resume": 2.188
+  },
+  {
+   "api": 0.0,
+   "resume": 2.187
+  }
+ ],
+ "wan|av1.mp4|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 1.986
+  },
+  {
+   "api": 0.0,
+   "resume": 1.982
+  },
+  {
+   "api": 0.0,
+   "resume": 1.988
+  },
+  {
+   "api": 0.0,
+   "resume": 1.986
+  },
+  {
+   "api": 0.0,
+   "resume": 1.981
+  }
+ ],
+ "wan|av1.mp4|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 0.997
+  },
+  {
+   "api": 0.0,
+   "resume": 0.996
+  },
+  {
+   "api": 0.0,
+   "resume": 1.204
+  },
+  {
+   "api": 0.0,
+   "resume": 0.998
+  },
+  {
+   "api": 0.0,
+   "resume": 0.998
+  }
+ ],
+ "wan|av1.mp4|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 0.998
+  },
+  {
+   "api": 0.0,
+   "resume": 0.994
+  },
+  {
+   "api": 0.0,
+   "resume": 0.994
+  },
+  {
+   "api": 0.0,
+   "resume": 0.993
+  },
+  {
+   "api": 0.0,
+   "resume": 1.205
+  }
+ ],
+ "wan|av1.mp4|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 0.995
+  },
+  {
+   "api": 0.0,
+   "resume": 1.2
+  },
+  {
+   "api": 0.0,
+   "resume": 1.2
+  },
+  {
+   "api": 0.0,
+   "resume": 1.001
+  },
+  {
+   "api": 0.0,
+   "resume": 0.996
+  }
+ ],
+ "wan|av1.mp4|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 1.578
+  },
+  {
+   "api": 0.0,
+   "resume": 1.542
+  },
+  {
+   "api": 0.0,
+   "resume": 1.539
+  },
+  {
+   "api": 0.0,
+   "resume": 1.55
+  },
+  {
+   "api": 0.0,
+   "resume": 1.539
+  }
+ ],
+ "wan|av1.mp4|app-file": [
+  {
+   "api": 0.0,
+   "resume": 0.68
+  },
+  {
+   "api": 0.0,
+   "resume": 0.68
+  },
+  {
+   "api": 0.0,
+   "resume": 0.669
+  },
+  {
+   "api": 0.0,
+   "resume": 0.694
+  },
+  {
+   "api": 0.0,
+   "resume": 0.68
+  }
+ ],
+ "wan|av1.mp4|app": [
+  {
+   "api": 0.0,
+   "resume": 0.458
+  },
+  {
+   "api": 0.0,
+   "resume": 0.392
+  },
+  {
+   "api": 0.0,
+   "resume": 0.387
+  },
+  {
+   "api": 0.0,
+   "resume": 0.388
+  },
+  {
+   "api": 0.0,
+   "resume": 0.379
+  }
+ ],
+ "wan|av1.mp4|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.049
+  },
+  {
+   "api": 0.0,
+   "resume": 0.051
+  },
+  {
+   "api": 0.0,
+   "resume": 0.053
+  },
+  {
+   "api": 0.0,
+   "resume": 0.053
+  },
+  {
+   "api": 0.0,
+   "resume": 0.055
+  }
+ ],
+ "wan|av1.mp4|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.395
+  },
+  {
+   "api": 0.0,
+   "resume": 0.428
+  },
+  {
+   "api": 0.0,
+   "resume": 0.43
+  },
+  {
+   "api": 0.0,
+   "resume": 0.392
+  },
+  {
+   "api": 0.0,
+   "resume": 0.394
+  }
+ ],
+ "wan|av1.mp4|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.052
+  },
+  {
+   "api": 0.0,
+   "resume": 0.047
+  },
+  {
+   "api": 0.0,
+   "resume": 0.049
+  },
+  {
+   "api": 0.0,
+   "resume": 0.051
+  },
+  {
+   "api": 0.0,
+   "resume": 0.05
+  }
+ ],
+ "far|av1.mp4|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 8.148
+  },
+  {
+   "api": 0.0,
+   "resume": 8.407
+  },
+  {
+   "api": 0.0,
+   "resume": 8.471
+  },
+  {
+   "api": 0.0,
+   "resume": 8.4
+  },
+  {
+   "api": 0.0,
+   "resume": 8.341
+  }
+ ],
+ "far|av1.mp4|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 7.124
+  },
+  {
+   "api": 0.0,
+   "resume": 7.423
+  },
+  {
+   "api": 0.0,
+   "resume": 7.428
+  },
+  {
+   "api": 0.0,
+   "resume": 7.278
+  },
+  {
+   "api": 0.0,
+   "resume": 7.338
+  }
+ ],
+ "far|av1.mp4|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 6.949
+  },
+  {
+   "api": 0.0,
+   "resume": 6.598
+  },
+  {
+   "api": 0.0,
+   "resume": 6.588
+  },
+  {
+   "api": 0.0,
+   "resume": 6.676
+  },
+  {
+   "api": 0.0,
+   "resume": 6.553
+  }
+ ],
+ "far|av1.mp4|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 6.836
+  },
+  {
+   "api": 0.0,
+   "resume": 6.915
+  },
+  {
+   "api": 0.0,
+   "resume": 6.901
+  },
+  {
+   "api": 0.0,
+   "resume": 6.913
+  },
+  {
+   "api": 0.0,
+   "resume": 6.989
+  }
+ ],
+ "far|av1.mp4|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 4.671
+  },
+  {
+   "api": 0.0,
+   "resume": 4.746
+  },
+  {
+   "api": 0.0,
+   "resume": 4.7
+  },
+  {
+   "api": 0.0,
+   "resume": 4.636
+  },
+  {
+   "api": 0.0,
+   "resume": 4.649
+  }
+ ],
+ "far|av1.mp4|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 3.623
+  },
+  {
+   "api": 0.0,
+   "resume": 3.662
+  },
+  {
+   "api": 0.0,
+   "resume": 3.591
+  },
+  {
+   "api": 0.0,
+   "resume": 3.591
+  },
+  {
+   "api": 0.0,
+   "resume": 3.663
+  }
+ ],
+ "far|av1.mp4|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 3.621
+  },
+  {
+   "api": 0.0,
+   "resume": 3.59
+  },
+  {
+   "api": 0.0,
+   "resume": 3.621
+  },
+  {
+   "api": 0.0,
+   "resume": 3.59
+  },
+  {
+   "api": 0.0,
+   "resume": 3.66
+  }
+ ],
+ "far|av1.mp4|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 3.59
+  },
+  {
+   "api": 0.0,
+   "resume": 3.59
+  },
+  {
+   "api": 0.0,
+   "resume": 3.622
+  },
+  {
+   "api": 0.0,
+   "resume": 3.59
+  },
+  {
+   "api": 0.0,
+   "resume": 3.59
+  }
+ ],
+ "far|av1.mp4|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 4.697
+  },
+  {
+   "api": 0.0,
+   "resume": 4.633
+  },
+  {
+   "api": 0.0,
+   "resume": 4.644
+  },
+  {
+   "api": 0.0,
+   "resume": 4.647
+  },
+  {
+   "api": 0.0,
+   "resume": 4.709
+  }
+ ],
+ "far|av1.mp4|app-file": [
+  {
+   "api": 0.0,
+   "resume": 1.855
+  },
+  {
+   "api": 0.0,
+   "resume": 1.822
+  },
+  {
+   "api": 0.0,
+   "resume": 1.82
+  },
+  {
+   "api": 0.0,
+   "resume": 1.822
+  },
+  {
+   "api": 0.0,
+   "resume": 1.823
+  }
+ ],
+ "far|av1.mp4|app": [
+  {
+   "api": 0.0,
+   "resume": 0.968
+  },
+  {
+   "api": 0.0,
+   "resume": 0.962
+  },
+  {
+   "api": 0.0,
+   "resume": 0.962
+  },
+  {
+   "api": 0.0,
+   "resume": 0.962
+  },
+  {
+   "api": 0.0,
+   "resume": 0.962
+  }
+ ],
+ "far|av1.mp4|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.048
+  },
+  {
+   "api": 0.0,
+   "resume": 0.052
+  },
+  {
+   "api": 0.0,
+   "resume": 0.049
+  },
+  {
+   "api": 0.0,
+   "resume": 0.053
+  },
+  {
+   "api": 0.0,
+   "resume": 0.048
+  }
+ ],
+ "far|av1.mp4|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 1.096
+  },
+  {
+   "api": 0.0,
+   "resume": 1.098
+  },
+  {
+   "api": 0.0,
+   "resume": 1.07
+  },
+  {
+   "api": 0.0,
+   "resume": 1.009
+  },
+  {
+   "api": 0.0,
+   "resume": 1.003
+  }
+ ],
+ "far|av1.mp4|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.051
+  },
+  {
+   "api": 0.0,
+   "resume": 0.06
+  },
+  {
+   "api": 0.0,
+   "resume": 0.05
+  },
+  {
+   "api": 0.0,
+   "resume": 0.047
+  },
+  {
+   "api": 0.0,
+   "resume": 0.049
+  }
+ ],
+ "wan|wmv2.wmv|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 6.667
+  },
+  {
+   "api": 0.0,
+   "resume": 6.754
+  },
+  {
+   "api": 0.0,
+   "resume": 6.767
+  },
+  {
+   "api": 0.0,
+   "resume": 6.77
+  },
+  {
+   "api": 0.0,
+   "resume": 6.751
+  }
+ ],
+ "wan|wmv2.wmv|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 6.788
+  },
+  {
+   "api": 0.0,
+   "resume": 6.768
+  },
+  {
+   "api": 0.0,
+   "resume": 6.797
+  },
+  {
+   "api": 0.0,
+   "resume": 6.781
+  },
+  {
+   "api": 0.0,
+   "resume": 6.789
+  }
+ ],
+ "wan|wmv2.wmv|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 6.476
+  },
+  {
+   "api": 0.0,
+   "resume": 6.496
+  },
+  {
+   "api": 0.0,
+   "resume": 6.479
+  },
+  {
+   "api": 0.0,
+   "resume": 6.452
+  },
+  {
+   "api": 0.0,
+   "resume": 6.468
+  }
+ ],
+ "wan|wmv2.wmv|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 6.516
+  },
+  {
+   "api": 0.0,
+   "resume": 6.532
+  },
+  {
+   "api": 0.0,
+   "resume": 6.516
+  },
+  {
+   "api": 0.0,
+   "resume": 6.526
+  },
+  {
+   "api": 0.0,
+   "resume": 6.564
+  }
+ ],
+ "wan|wmv2.wmv|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 3.11
+  },
+  {
+   "api": 0.0,
+   "resume": 3.109
+  },
+  {
+   "api": 0.0,
+   "resume": 3.111
+  },
+  {
+   "api": 0.0,
+   "resume": 3.109
+  },
+  {
+   "api": 0.0,
+   "resume": 3.111
+  }
+ ],
+ "wan|wmv2.wmv|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 1.619
+  },
+  {
+   "api": 0.0,
+   "resume": 1.617
+  },
+  {
+   "api": 0.0,
+   "resume": 1.62
+  },
+  {
+   "api": 0.0,
+   "resume": 1.62
+  },
+  {
+   "api": 0.0,
+   "resume": 1.618
+  }
+ ],
+ "wan|wmv2.wmv|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 0.765
+  },
+  {
+   "api": 0.0,
+   "resume": 0.765
+  },
+  {
+   "api": 0.0,
+   "resume": 0.765
+  },
+  {
+   "api": 0.0,
+   "resume": 0.765
+  },
+  {
+   "api": 0.0,
+   "resume": 0.765
+  }
+ ],
+ "wan|wmv2.wmv|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 1.086
+  },
+  {
+   "api": 0.0,
+   "resume": 1.002
+  },
+  {
+   "api": 0.0,
+   "resume": 1.026
+  },
+  {
+   "api": 0.0,
+   "resume": 1.006
+  },
+  {
+   "api": 0.0,
+   "resume": 1.023
+  }
+ ],
+ "wan|wmv2.wmv|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 3.195
+  },
+  {
+   "api": 0.0,
+   "resume": 3.152
+  },
+  {
+   "api": 0.0,
+   "resume": 3.15
+  },
+  {
+   "api": 0.0,
+   "resume": 3.146
+  },
+  {
+   "api": 0.0,
+   "resume": 3.147
+  }
+ ],
+ "wan|wmv2.wmv|app-file": [
+  {
+   "api": 0.0,
+   "resume": 0.541
+  },
+  {
+   "api": 0.0,
+   "resume": 0.555
+  },
+  {
+   "api": 0.0,
+   "resume": 0.555
+  },
+  {
+   "api": 0.0,
+   "resume": 0.542
+  },
+  {
+   "api": 0.0,
+   "resume": 0.555
+  }
+ ],
+ "wan|wmv2.wmv|app": [
+  {
+   "api": 0.0,
+   "resume": 0.443
+  },
+  {
+   "api": 0.0,
+   "resume": 0.394
+  },
+  {
+   "api": 0.0,
+   "resume": 0.394
+  },
+  {
+   "api": 0.0,
+   "resume": 0.405
+  },
+  {
+   "api": 0.0,
+   "resume": 0.39
+  }
+ ],
+ "wan|wmv2.wmv|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.064
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.054
+  },
+  {
+   "api": 0.0,
+   "resume": 0.055
+  },
+  {
+   "api": 0.0,
+   "resume": 0.051
+  }
+ ],
+ "wan|wmv2.wmv|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.442
+  },
+  {
+   "api": 0.0,
+   "resume": 0.457
+  },
+  {
+   "api": 0.0,
+   "resume": 0.436
+  },
+  {
+   "api": 0.0,
+   "resume": 0.428
+  },
+  {
+   "api": 0.0,
+   "resume": 0.451
+  }
+ ],
+ "wan|wmv2.wmv|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.052
+  },
+  {
+   "api": 0.0,
+   "resume": 0.051
+  },
+  {
+   "api": 0.0,
+   "resume": 0.052
+  },
+  {
+   "api": 0.0,
+   "resume": 0.048
+  },
+  {
+   "api": 0.0,
+   "resume": 0.05
+  }
+ ],
+ "far|wmv2.wmv|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 14.783
+  },
+  {
+   "api": 0.0,
+   "resume": 14.894
+  },
+  {
+   "api": 0.0,
+   "resume": 14.902
+  },
+  {
+   "api": 0.0,
+   "resume": 14.875
+  },
+  {
+   "api": 0.0,
+   "resume": 14.868
+  }
+ ],
+ "far|wmv2.wmv|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 14.869
+  },
+  {
+   "api": 0.0,
+   "resume": 14.876
+  },
+  {
+   "api": 0.0,
+   "resume": 14.889
+  },
+  {
+   "api": 0.0,
+   "resume": 14.896
+  },
+  {
+   "api": 0.0,
+   "resume": 14.872
+  }
+ ],
+ "far|wmv2.wmv|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 14.18
+  },
+  {
+   "api": 0.0,
+   "resume": 14.097
+  },
+  {
+   "api": 0.0,
+   "resume": 14.115
+  },
+  {
+   "api": 0.0,
+   "resume": 14.099
+  },
+  {
+   "api": 0.0,
+   "resume": 14.101
+  }
+ ],
+ "far|wmv2.wmv|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 14.285
+  },
+  {
+   "api": 0.0,
+   "resume": 14.313
+  },
+  {
+   "api": 0.0,
+   "resume": 14.302
+  },
+  {
+   "api": 0.0,
+   "resume": 14.342
+  },
+  {
+   "api": 0.0,
+   "resume": 14.33
+  }
+ ],
+ "far|wmv2.wmv|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 8.575
+  },
+  {
+   "api": 0.0,
+   "resume": 8.58
+  },
+  {
+   "api": 0.0,
+   "resume": 8.587
+  },
+  {
+   "api": 0.0,
+   "resume": 8.582
+  },
+  {
+   "api": 0.0,
+   "resume": 9.443
+  }
+ ],
+ "far|wmv2.wmv|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 5.592
+  },
+  {
+   "api": 0.0,
+   "resume": 6.472
+  },
+  {
+   "api": 0.0,
+   "resume": 5.588
+  },
+  {
+   "api": 0.0,
+   "resume": 5.58
+  },
+  {
+   "api": 0.0,
+   "resume": 5.595
+  }
+ ],
+ "far|wmv2.wmv|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 2.486
+  },
+  {
+   "api": 0.0,
+   "resume": 2.486
+  },
+  {
+   "api": 0.0,
+   "resume": 2.486
+  },
+  {
+   "api": 0.0,
+   "resume": 2.486
+  },
+  {
+   "api": 0.0,
+   "resume": 2.486
+  }
+ ],
+ "far|wmv2.wmv|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 3.227
+  },
+  {
+   "api": 0.0,
+   "resume": 3.228
+  },
+  {
+   "api": 0.0,
+   "resume": 3.227
+  },
+  {
+   "api": 0.0,
+   "resume": 3.227
+  },
+  {
+   "api": 0.0,
+   "resume": 3.227
+  }
+ ],
+ "far|wmv2.wmv|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 9.285
+  },
+  {
+   "api": 0.0,
+   "resume": 8.615
+  },
+  {
+   "api": 0.0,
+   "resume": 9.27
+  },
+  {
+   "api": 0.0,
+   "resume": 8.61
+  },
+  {
+   "api": 0.0,
+   "resume": 9.267
+  }
+ ],
+ "far|wmv2.wmv|app-file": [
+  {
+   "api": 0.0,
+   "resume": 1.592
+  },
+  {
+   "api": 0.0,
+   "resume": 1.592
+  },
+  {
+   "api": 0.0,
+   "resume": 1.592
+  },
+  {
+   "api": 0.0,
+   "resume": 1.592
+  },
+  {
+   "api": 0.0,
+   "resume": 1.593
+  }
+ ],
+ "far|wmv2.wmv|app": [
+  {
+   "api": 0.0,
+   "resume": 0.972
+  },
+  {
+   "api": 0.0,
+   "resume": 0.977
+  },
+  {
+   "api": 0.0,
+   "resume": 0.932
+  },
+  {
+   "api": 0.0,
+   "resume": 0.973
+  },
+  {
+   "api": 0.0,
+   "resume": 0.933
+  }
+ ],
+ "far|wmv2.wmv|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.054
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.053
+  },
+  {
+   "api": 0.0,
+   "resume": 0.052
+  },
+  {
+   "api": 0.0,
+   "resume": 0.054
+  }
+ ],
+ "far|wmv2.wmv|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 1.131
+  },
+  {
+   "api": 0.0,
+   "resume": 0.981
+  },
+  {
+   "api": 0.0,
+   "resume": 0.975
+  },
+  {
+   "api": 0.0,
+   "resume": 0.947
+  },
+  {
+   "api": 0.0,
+   "resume": 0.952
+  }
+ ],
+ "far|wmv2.wmv|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.052
+  },
+  {
+   "api": 0.0,
+   "resume": 0.05
+  },
+  {
+   "api": 0.0,
+   "resume": 0.051
+  },
+  {
+   "api": 0.0,
+   "resume": 0.051
+  },
+  {
+   "api": 0.0,
+   "resume": 0.051
+  }
+ ],
+ "wan|h264-faststart.mp4|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 3.593
+  },
+  {
+   "api": 0.0,
+   "resume": 4.161
+  },
+  {
+   "api": 0.0,
+   "resume": 4.048
+  },
+  {
+   "api": 0.0,
+   "resume": 4.073
+  },
+  {
+   "api": 0.0,
+   "resume": 4.07
+  }
+ ],
+ "wan|h264-faststart.mp4|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 2.321
+  },
+  {
+   "api": 0.0,
+   "resume": 2.323
+  },
+  {
+   "api": 0.0,
+   "resume": 2.322
+  },
+  {
+   "api": 0.0,
+   "resume": 2.321
+  },
+  {
+   "api": 0.0,
+   "resume": 2.321
+  }
+ ],
+ "wan|h264-faststart.mp4|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 1.917
+  },
+  {
+   "api": 0.0,
+   "resume": 1.918
+  },
+  {
+   "api": 0.0,
+   "resume": 1.917
+  },
+  {
+   "api": 0.0,
+   "resume": 1.917
+  },
+  {
+   "api": 0.0,
+   "resume": 1.772
+  }
+ ],
+ "wan|h264-faststart.mp4|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 2.1
+  },
+  {
+   "api": 0.0,
+   "resume": 1.916
+  },
+  {
+   "api": 0.0,
+   "resume": 2.097
+  },
+  {
+   "api": 0.0,
+   "resume": 2.096
+  },
+  {
+   "api": 0.0,
+   "resume": 2.1
+  }
+ ],
+ "wan|h264-faststart.mp4|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 3.002
+  },
+  {
+   "api": 0.0,
+   "resume": 2.493
+  },
+  {
+   "api": 0.0,
+   "resume": 2.492
+  },
+  {
+   "api": 0.0,
+   "resume": 2.494
+  },
+  {
+   "api": 0.0,
+   "resume": 2.963
+  }
+ ],
+ "wan|h264-faststart.mp4|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 1.114
+  },
+  {
+   "api": 0.0,
+   "resume": 1.354
+  },
+  {
+   "api": 0.0,
+   "resume": 1.115
+  },
+  {
+   "api": 0.0,
+   "resume": 1.113
+  },
+  {
+   "api": 0.0,
+   "resume": 1.352
+  }
+ ],
+ "wan|h264-faststart.mp4|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 1.217
+  },
+  {
+   "api": 0.0,
+   "resume": 1.044
+  },
+  {
+   "api": 0.0,
+   "resume": 1.043
+  },
+  {
+   "api": 0.0,
+   "resume": 1.043
+  },
+  {
+   "api": 0.0,
+   "resume": 1.182
+  }
+ ],
+ "wan|h264-faststart.mp4|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 1.049
+  },
+  {
+   "api": 0.0,
+   "resume": 1.186
+  },
+  {
+   "api": 0.0,
+   "resume": 1.048
+  },
+  {
+   "api": 0.0,
+   "resume": 1.047
+  },
+  {
+   "api": 0.0,
+   "resume": 1.222
+  }
+ ],
+ "wan|h264-faststart.mp4|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 3.08
+  },
+  {
+   "api": 0.0,
+   "resume": 3.045
+  },
+  {
+   "api": 0.0,
+   "resume": 2.538
+  },
+  {
+   "api": 0.0,
+   "resume": 2.544
+  },
+  {
+   "api": 0.0,
+   "resume": 2.536
+  }
+ ],
+ "wan|h264-faststart.mp4|app-file": [
+  {
+   "api": 0.0,
+   "resume": 0.693
+  },
+  {
+   "api": 0.0,
+   "resume": 0.694
+  },
+  {
+   "api": 0.0,
+   "resume": 0.699
+  },
+  {
+   "api": 0.0,
+   "resume": 0.706
+  },
+  {
+   "api": 0.0,
+   "resume": 0.707
+  }
+ ],
+ "wan|h264-faststart.mp4|app": [
+  {
+   "api": 0.0,
+   "resume": 0.468
+  },
+  {
+   "api": 0.0,
+   "resume": 0.422
+  },
+  {
+   "api": 0.0,
+   "resume": 0.416
+  },
+  {
+   "api": 0.0,
+   "resume": 0.422
+  },
+  {
+   "api": 0.0,
+   "resume": 0.422
+  }
+ ],
+ "wan|h264-faststart.mp4|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.063
+  },
+  {
+   "api": 0.0,
+   "resume": 0.062
+  },
+  {
+   "api": 0.0,
+   "resume": 0.061
+  },
+  {
+   "api": 0.0,
+   "resume": 0.067
+  },
+  {
+   "api": 0.0,
+   "resume": 0.066
+  }
+ ],
+ "wan|h264-faststart.mp4|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.449
+  },
+  {
+   "api": 0.0,
+   "resume": 0.388
+  },
+  {
+   "api": 0.0,
+   "resume": 0.387
+  },
+  {
+   "api": 0.0,
+   "resume": 0.39
+  },
+  {
+   "api": 0.0,
+   "resume": 0.393
+  }
+ ],
+ "wan|h264-faststart.mp4|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.065
+  },
+  {
+   "api": 0.0,
+   "resume": 0.062
+  },
+  {
+   "api": 0.0,
+   "resume": 0.065
+  },
+  {
+   "api": 0.0,
+   "resume": 0.066
+  },
+  {
+   "api": 0.0,
+   "resume": 0.057
+  }
+ ],
+ "far|h264-faststart.mp4|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 9.937
+  },
+  {
+   "api": 0.0,
+   "resume": 9.987
+  },
+  {
+   "api": 0.0,
+   "resume": 10.064
+  },
+  {
+   "api": 0.0,
+   "resume": 9.991
+  },
+  {
+   "api": 0.0,
+   "resume": 10.016
+  }
+ ],
+ "far|h264-faststart.mp4|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 6.931
+  },
+  {
+   "api": 0.0,
+   "resume": 7.088
+  },
+  {
+   "api": 0.0,
+   "resume": 7.098
+  },
+  {
+   "api": 0.0,
+   "resume": 7.18
+  },
+  {
+   "api": 0.0,
+   "resume": 7.197
+  }
+ ],
+ "far|h264-faststart.mp4|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 6.788
+  },
+  {
+   "api": 0.0,
+   "resume": 6.583
+  },
+  {
+   "api": 0.0,
+   "resume": 6.45
+  },
+  {
+   "api": 0.0,
+   "resume": 6.341
+  },
+  {
+   "api": 0.0,
+   "resume": 6.341
+  }
+ ],
+ "far|h264-faststart.mp4|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 6.683
+  },
+  {
+   "api": 0.0,
+   "resume": 6.741
+  },
+  {
+   "api": 0.0,
+   "resume": 6.745
+  },
+  {
+   "api": 0.0,
+   "resume": 6.795
+  },
+  {
+   "api": 0.0,
+   "resume": 6.836
+  }
+ ],
+ "far|h264-faststart.mp4|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 6.61
+  },
+  {
+   "api": 0.0,
+   "resume": 6.609
+  },
+  {
+   "api": 0.0,
+   "resume": 6.685
+  },
+  {
+   "api": 0.0,
+   "resume": 6.684
+  },
+  {
+   "api": 0.0,
+   "resume": 6.608
+  }
+ ],
+ "far|h264-faststart.mp4|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 3.929
+  },
+  {
+   "api": 0.0,
+   "resume": 3.93
+  },
+  {
+   "api": 0.0,
+   "resume": 3.929
+  },
+  {
+   "api": 0.0,
+   "resume": 3.929
+  },
+  {
+   "api": 0.0,
+   "resume": 3.855
+  }
+ ],
+ "far|h264-faststart.mp4|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 3.779
+  },
+  {
+   "api": 0.0,
+   "resume": 3.705
+  },
+  {
+   "api": 0.0,
+   "resume": 3.705
+  },
+  {
+   "api": 0.0,
+   "resume": 3.779
+  },
+  {
+   "api": 0.0,
+   "resume": 3.705
+  }
+ ],
+ "far|h264-faststart.mp4|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 3.713
+  },
+  {
+   "api": 0.0,
+   "resume": 3.713
+  },
+  {
+   "api": 0.0,
+   "resume": 3.713
+  },
+  {
+   "api": 0.0,
+   "resume": 3.715
+  },
+  {
+   "api": 0.0,
+   "resume": 3.713
+  }
+ ],
+ "far|h264-faststart.mp4|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 6.631
+  },
+  {
+   "api": 0.0,
+   "resume": 6.623
+  },
+  {
+   "api": 0.0,
+   "resume": 6.623
+  },
+  {
+   "api": 0.0,
+   "resume": 6.693
+  },
+  {
+   "api": 0.0,
+   "resume": 6.623
+  }
+ ],
+ "far|h264-faststart.mp4|app-file": [
+  {
+   "api": 0.0,
+   "resume": 1.801
+  },
+  {
+   "api": 0.0,
+   "resume": 1.802
+  },
+  {
+   "api": 0.0,
+   "resume": 1.801
+  },
+  {
+   "api": 0.0,
+   "resume": 1.802
+  },
+  {
+   "api": 0.0,
+   "resume": 1.801
+  }
+ ],
+ "far|h264-faststart.mp4|app": [
+  {
+   "api": 0.0,
+   "resume": 1.057
+  },
+  {
+   "api": 0.0,
+   "resume": 1.078
+  },
+  {
+   "api": 0.0,
+   "resume": 1.056
+  },
+  {
+   "api": 0.0,
+   "resume": 1.077
+  },
+  {
+   "api": 0.0,
+   "resume": 1.069
+  }
+ ],
+ "far|h264-faststart.mp4|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.061
+  },
+  {
+   "api": 0.0,
+   "resume": 0.061
+  },
+  {
+   "api": 0.0,
+   "resume": 0.063
+  },
+  {
+   "api": 0.0,
+   "resume": 0.069
+  },
+  {
+   "api": 0.0,
+   "resume": 0.061
+  }
+ ],
+ "far|h264-faststart.mp4|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 1.196
+  },
+  {
+   "api": 0.0,
+   "resume": 0.952
+  },
+  {
+   "api": 0.0,
+   "resume": 0.959
+  },
+  {
+   "api": 0.0,
+   "resume": 0.946
+  },
+  {
+   "api": 0.0,
+   "resume": 0.954
+  }
+ ],
+ "far|h264-faststart.mp4|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.063
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.061
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.058
+  }
+ ],
+ "wan|h264-mkv.mkv|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 4.254
+  },
+  {
+   "api": 0.0,
+   "resume": 4.279
+  },
+  {
+   "api": 0.0,
+   "resume": 4.213
+  },
+  {
+   "api": 0.0,
+   "resume": 4.209
+  },
+  {
+   "api": 0.0,
+   "resume": 4.222
+  }
+ ],
+ "wan|h264-mkv.mkv|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 4.242
+  },
+  {
+   "api": 0.0,
+   "resume": 4.23
+  },
+  {
+   "api": 0.0,
+   "resume": 4.136
+  },
+  {
+   "api": 0.0,
+   "resume": 4.255
+  },
+  {
+   "api": 0.0,
+   "resume": 4.118
+  }
+ ],
+ "wan|h264-mkv.mkv|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 4.14
+  },
+  {
+   "api": 0.0,
+   "resume": 4.155
+  },
+  {
+   "api": 0.0,
+   "resume": 4.153
+  },
+  {
+   "api": 0.0,
+   "resume": 4.142
+  },
+  {
+   "api": 0.0,
+   "resume": 4.268
+  }
+ ],
+ "wan|h264-mkv.mkv|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 4.246
+  },
+  {
+   "api": 0.0,
+   "resume": 4.102
+  },
+  {
+   "api": 0.0,
+   "resume": 4.227
+  },
+  {
+   "api": 0.0,
+   "resume": 4.256
+  },
+  {
+   "api": 0.0,
+   "resume": 4.135
+  }
+ ],
+ "wan|h264-mkv.mkv|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 2.491
+  },
+  {
+   "api": 0.0,
+   "resume": 2.475
+  },
+  {
+   "api": 0.0,
+   "resume": 2.477
+  },
+  {
+   "api": 0.0,
+   "resume": 2.477
+  },
+  {
+   "api": 0.0,
+   "resume": 2.491
+  }
+ ],
+ "wan|h264-mkv.mkv|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 1.098
+  },
+  {
+   "api": 0.0,
+   "resume": 1.111
+  },
+  {
+   "api": 0.0,
+   "resume": 1.094
+  },
+  {
+   "api": 0.0,
+   "resume": 1.097
+  },
+  {
+   "api": 0.0,
+   "resume": 1.077
+  }
+ ],
+ "wan|h264-mkv.mkv|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 1.001
+  },
+  {
+   "api": 0.0,
+   "resume": 1.042
+  },
+  {
+   "api": 0.0,
+   "resume": 0.976
+  },
+  {
+   "api": 0.0,
+   "resume": 0.992
+  },
+  {
+   "api": 0.0,
+   "resume": 1.027
+  }
+ ],
+ "wan|h264-mkv.mkv|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 1.048
+  },
+  {
+   "api": 0.0,
+   "resume": 1.029
+  },
+  {
+   "api": 0.0,
+   "resume": 1.032
+  },
+  {
+   "api": 0.0,
+   "resume": 1.046
+  },
+  {
+   "api": 0.0,
+   "resume": 1.032
+  }
+ ],
+ "wan|h264-mkv.mkv|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 2.502
+  },
+  {
+   "api": 0.0,
+   "resume": 2.494
+  },
+  {
+   "api": 0.0,
+   "resume": 2.513
+  },
+  {
+   "api": 0.0,
+   "resume": 2.493
+  },
+  {
+   "api": 0.0,
+   "resume": 2.492
+  }
+ ],
+ "wan|h264-mkv.mkv|app-file": [
+  {
+   "api": 0.0,
+   "resume": 0.541
+  },
+  {
+   "api": 0.0,
+   "resume": 0.52
+  },
+  {
+   "api": 0.0,
+   "resume": 0.52
+  },
+  {
+   "api": 0.0,
+   "resume": 0.541
+  },
+  {
+   "api": 0.0,
+   "resume": 0.541
+  }
+ ],
+ "wan|h264-mkv.mkv|app": [
+  {
+   "api": 0.0,
+   "resume": 0.474
+  },
+  {
+   "api": 0.0,
+   "resume": 0.459
+  },
+  {
+   "api": 0.0,
+   "resume": 0.433
+  },
+  {
+   "api": 0.0,
+   "resume": 0.455
+  },
+  {
+   "api": 0.0,
+   "resume": 0.464
+  }
+ ],
+ "wan|h264-mkv.mkv|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.064
+  },
+  {
+   "api": 0.0,
+   "resume": 0.063
+  },
+  {
+   "api": 0.0,
+   "resume": 0.062
+  },
+  {
+   "api": 0.0,
+   "resume": 0.061
+  },
+  {
+   "api": 0.0,
+   "resume": 0.058
+  }
+ ],
+ "wan|h264-mkv.mkv|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.514
+  },
+  {
+   "api": 0.0,
+   "resume": 0.647
+  },
+  {
+   "api": 0.0,
+   "resume": 0.539
+  },
+  {
+   "api": 0.0,
+   "resume": 0.536
+  },
+  {
+   "api": 0.0,
+   "resume": 0.541
+  }
+ ],
+ "wan|h264-mkv.mkv|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.056
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.056
+  },
+  {
+   "api": 0.0,
+   "resume": 0.058
+  },
+  {
+   "api": 0.0,
+   "resume": 0.062
+  }
+ ],
+ "far|h264-mkv.mkv|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 13.078
+  },
+  {
+   "api": 0.0,
+   "resume": 10.182
+  },
+  {
+   "api": 0.0,
+   "resume": 12.797
+  },
+  {
+   "api": 0.0,
+   "resume": 13.092
+  },
+  {
+   "api": 0.0,
+   "resume": 13.095
+  }
+ ],
+ "far|h264-mkv.mkv|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 12.989
+  },
+  {
+   "api": 0.0,
+   "resume": 12.57
+  },
+  {
+   "api": 0.0,
+   "resume": 13.018
+  },
+  {
+   "api": 0.0,
+   "resume": 12.563
+  },
+  {
+   "api": 0.0,
+   "resume": 12.604
+  }
+ ],
+ "far|h264-mkv.mkv|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 13.016
+  },
+  {
+   "api": 0.0,
+   "resume": 12.606
+  },
+  {
+   "api": 0.0,
+   "resume": 12.598
+  },
+  {
+   "api": 0.0,
+   "resume": 12.62
+  },
+  {
+   "api": 0.0,
+   "resume": 13.017
+  }
+ ],
+ "far|h264-mkv.mkv|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 13.018
+  },
+  {
+   "api": 0.0,
+   "resume": 13.004
+  },
+  {
+   "api": 0.0,
+   "resume": 12.576
+  },
+  {
+   "api": 0.0,
+   "resume": 12.562
+  },
+  {
+   "api": 0.0,
+   "resume": 12.569
+  }
+ ],
+ "far|h264-mkv.mkv|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 6.1
+  },
+  {
+   "api": 0.0,
+   "resume": 6.102
+  },
+  {
+   "api": 0.0,
+   "resume": 6.103
+  },
+  {
+   "api": 0.0,
+   "resume": 6.03
+  },
+  {
+   "api": 0.0,
+   "resume": 6.031
+  }
+ ],
+ "far|h264-mkv.mkv|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 3.344
+  },
+  {
+   "api": 0.0,
+   "resume": 3.277
+  },
+  {
+   "api": 0.0,
+   "resume": 3.275
+  },
+  {
+   "api": 0.0,
+   "resume": 3.275
+  },
+  {
+   "api": 0.0,
+   "resume": 3.275
+  }
+ ],
+ "far|h264-mkv.mkv|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 3.155
+  },
+  {
+   "api": 0.0,
+   "resume": 3.125
+  },
+  {
+   "api": 0.0,
+   "resume": 3.194
+  },
+  {
+   "api": 0.0,
+   "resume": 3.193
+  },
+  {
+   "api": 0.0,
+   "resume": 3.125
+  }
+ ],
+ "far|h264-mkv.mkv|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 3.134
+  },
+  {
+   "api": 0.0,
+   "resume": 3.165
+  },
+  {
+   "api": 0.0,
+   "resume": 3.202
+  },
+  {
+   "api": 0.0,
+   "resume": 3.133
+  },
+  {
+   "api": 0.0,
+   "resume": 3.203
+  }
+ ],
+ "far|h264-mkv.mkv|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 6.152
+  },
+  {
+   "api": 0.0,
+   "resume": 6.051
+  },
+  {
+   "api": 0.0,
+   "resume": 6.048
+  },
+  {
+   "api": 0.0,
+   "resume": 6.121
+  },
+  {
+   "api": 0.0,
+   "resume": 6.123
+  }
+ ],
+ "far|h264-mkv.mkv|app-file": [
+  {
+   "api": 0.0,
+   "resume": 1.262
+  },
+  {
+   "api": 0.0,
+   "resume": 1.262
+  },
+  {
+   "api": 0.0,
+   "resume": 1.262
+  },
+  {
+   "api": 0.0,
+   "resume": 1.268
+  },
+  {
+   "api": 0.0,
+   "resume": 1.262
+  }
+ ],
+ "far|h264-mkv.mkv|app": [
+  {
+   "api": 0.0,
+   "resume": 1.14
+  },
+  {
+   "api": 0.0,
+   "resume": 1.047
+  },
+  {
+   "api": 0.0,
+   "resume": 1.047
+  },
+  {
+   "api": 0.0,
+   "resume": 1.148
+  },
+  {
+   "api": 0.0,
+   "resume": 1.073
+  }
+ ],
+ "far|h264-mkv.mkv|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.058
+  },
+  {
+   "api": 0.0,
+   "resume": 0.061
+  },
+  {
+   "api": 0.0,
+   "resume": 0.061
+  },
+  {
+   "api": 0.0,
+   "resume": 0.062
+  },
+  {
+   "api": 0.0,
+   "resume": 0.06
+  }
+ ],
+ "far|h264-mkv.mkv|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 1.293
+  },
+  {
+   "api": 0.0,
+   "resume": 1.38
+  },
+  {
+   "api": 0.0,
+   "resume": 1.378
+  },
+  {
+   "api": 0.0,
+   "resume": 1.379
+  },
+  {
+   "api": 0.0,
+   "resume": 1.378
+  }
+ ],
+ "far|h264-mkv.mkv|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.058
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.058
+  },
+  {
+   "api": 0.0,
+   "resume": 0.058
+  },
+  {
+   "api": 0.0,
+   "resume": 0.057
+  }
+ ],
+ "wan|h264-moov-end.mp4|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 4.026
+  },
+  {
+   "api": 0.0,
+   "resume": 3.562
+  },
+  {
+   "api": 0.0,
+   "resume": 4.157
+  },
+  {
+   "api": 0.0,
+   "resume": 4.047
+  },
+  {
+   "api": 0.0,
+   "resume": 3.575
+  }
+ ],
+ "wan|h264-moov-end.mp4|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 2.096
+  },
+  {
+   "api": 0.0,
+   "resume": 1.991
+  },
+  {
+   "api": 0.0,
+   "resume": 2.014
+  },
+  {
+   "api": 0.0,
+   "resume": 2.325
+  },
+  {
+   "api": 0.0,
+   "resume": 2.294
+  }
+ ],
+ "wan|h264-moov-end.mp4|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 1.741
+  },
+  {
+   "api": 0.0,
+   "resume": 1.841
+  },
+  {
+   "api": 0.0,
+   "resume": 1.763
+  },
+  {
+   "api": 0.0,
+   "resume": 1.89
+  },
+  {
+   "api": 0.0,
+   "resume": 1.739
+  }
+ ],
+ "wan|h264-moov-end.mp4|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 1.886
+  },
+  {
+   "api": 0.0,
+   "resume": 1.887
+  },
+  {
+   "api": 0.0,
+   "resume": 1.891
+  },
+  {
+   "api": 0.0,
+   "resume": 2.071
+  },
+  {
+   "api": 0.0,
+   "resume": 2.069
+  }
+ ],
+ "wan|h264-moov-end.mp4|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 2.6
+  },
+  {
+   "api": 0.0,
+   "resume": 2.6
+  },
+  {
+   "api": 0.0,
+   "resume": 2.602
+  },
+  {
+   "api": 0.0,
+   "resume": 2.601
+  },
+  {
+   "api": 0.0,
+   "resume": 2.6
+  }
+ ],
+ "wan|h264-moov-end.mp4|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 1.223
+  },
+  {
+   "api": 0.0,
+   "resume": 1.221
+  },
+  {
+   "api": 0.0,
+   "resume": 1.221
+  },
+  {
+   "api": 0.0,
+   "resume": 1.222
+  },
+  {
+   "api": 0.0,
+   "resume": 1.222
+  }
+ ],
+ "wan|h264-moov-end.mp4|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 1.145
+  },
+  {
+   "api": 0.0,
+   "resume": 1.146
+  },
+  {
+   "api": 0.0,
+   "resume": 1.146
+  },
+  {
+   "api": 0.0,
+   "resume": 1.146
+  },
+  {
+   "api": 0.0,
+   "resume": 1.145
+  }
+ ],
+ "wan|h264-moov-end.mp4|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 1.153
+  },
+  {
+   "api": 0.0,
+   "resume": 1.154
+  },
+  {
+   "api": 0.0,
+   "resume": 1.152
+  },
+  {
+   "api": 0.0,
+   "resume": 1.152
+  },
+  {
+   "api": 0.0,
+   "resume": 1.154
+  }
+ ],
+ "wan|h264-moov-end.mp4|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 2.667
+  },
+  {
+   "api": 0.0,
+   "resume": 2.629
+  },
+  {
+   "api": 0.0,
+   "resume": 2.623
+  },
+  {
+   "api": 0.0,
+   "resume": 2.618
+  },
+  {
+   "api": 0.0,
+   "resume": 2.619
+  }
+ ],
+ "wan|h264-moov-end.mp4|app-file": [
+  {
+   "api": 0.0,
+   "resume": 0.747
+  },
+  {
+   "api": 0.0,
+   "resume": 0.746
+  },
+  {
+   "api": 0.0,
+   "resume": 0.746
+  },
+  {
+   "api": 0.0,
+   "resume": 0.744
+  },
+  {
+   "api": 0.0,
+   "resume": 0.745
+  }
+ ],
+ "wan|h264-moov-end.mp4|app": [
+  {
+   "api": 0.0,
+   "resume": 0.464
+  },
+  {
+   "api": 0.0,
+   "resume": 0.421
+  },
+  {
+   "api": 0.0,
+   "resume": 0.421
+  },
+  {
+   "api": 0.0,
+   "resume": 0.416
+  },
+  {
+   "api": 0.0,
+   "resume": 0.444
+  }
+ ],
+ "wan|h264-moov-end.mp4|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.063
+  },
+  {
+   "api": 0.0,
+   "resume": 0.061
+  },
+  {
+   "api": 0.0,
+   "resume": 0.062
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.063
+  }
+ ],
+ "wan|h264-moov-end.mp4|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.451
+  },
+  {
+   "api": 0.0,
+   "resume": 0.389
+  },
+  {
+   "api": 0.0,
+   "resume": 0.388
+  },
+  {
+   "api": 0.0,
+   "resume": 0.388
+  },
+  {
+   "api": 0.0,
+   "resume": 0.389
+  }
+ ],
+ "wan|h264-moov-end.mp4|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.058
+  },
+  {
+   "api": 0.0,
+   "resume": 0.06
+  },
+  {
+   "api": 0.0,
+   "resume": 0.061
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.063
+  }
+ ],
+ "far|h264-moov-end.mp4|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 9.203
+  },
+  {
+   "api": 0.0,
+   "resume": 9.294
+  },
+  {
+   "api": 0.0,
+   "resume": 9.232
+  },
+  {
+   "api": 0.0,
+   "resume": 9.285
+  },
+  {
+   "api": 0.0,
+   "resume": 9.247
+  }
+ ],
+ "far|h264-moov-end.mp4|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 6.167
+  },
+  {
+   "api": 0.0,
+   "resume": 6.396
+  },
+  {
+   "api": 0.0,
+   "resume": 6.465
+  },
+  {
+   "api": 0.0,
+   "resume": 6.433
+  },
+  {
+   "api": 0.0,
+   "resume": 6.4
+  }
+ ],
+ "far|h264-moov-end.mp4|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 5.983
+  },
+  {
+   "api": 0.0,
+   "resume": 5.643
+  },
+  {
+   "api": 0.0,
+   "resume": 5.642
+  },
+  {
+   "api": 0.0,
+   "resume": 5.645
+  },
+  {
+   "api": 0.0,
+   "resume": 5.717
+  }
+ ],
+ "far|h264-moov-end.mp4|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 5.911
+  },
+  {
+   "api": 0.0,
+   "resume": 6.038
+  },
+  {
+   "api": 0.0,
+   "resume": 6.058
+  },
+  {
+   "api": 0.0,
+   "resume": 6.044
+  },
+  {
+   "api": 0.0,
+   "resume": 6.04
+  }
+ ],
+ "far|h264-moov-end.mp4|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 6.318
+  },
+  {
+   "api": 0.0,
+   "resume": 6.317
+  },
+  {
+   "api": 0.0,
+   "resume": 6.317
+  },
+  {
+   "api": 0.0,
+   "resume": 6.327
+  },
+  {
+   "api": 0.0,
+   "resume": 6.317
+  }
+ ],
+ "far|h264-moov-end.mp4|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 3.564
+  },
+  {
+   "api": 0.0,
+   "resume": 3.565
+  },
+  {
+   "api": 0.0,
+   "resume": 3.564
+  },
+  {
+   "api": 0.0,
+   "resume": 3.566
+  },
+  {
+   "api": 0.0,
+   "resume": 3.565
+  }
+ ],
+ "far|h264-moov-end.mp4|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 3.407
+  },
+  {
+   "api": 0.0,
+   "resume": 3.408
+  },
+  {
+   "api": 0.0,
+   "resume": 3.408
+  },
+  {
+   "api": 0.0,
+   "resume": 3.408
+  },
+  {
+   "api": 0.0,
+   "resume": 3.408
+  }
+ ],
+ "far|h264-moov-end.mp4|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 3.419
+  },
+  {
+   "api": 0.0,
+   "resume": 3.418
+  },
+  {
+   "api": 0.0,
+   "resume": 3.418
+  },
+  {
+   "api": 0.0,
+   "resume": 3.419
+  },
+  {
+   "api": 0.0,
+   "resume": 3.419
+  }
+ ],
+ "far|h264-moov-end.mp4|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 6.354
+  },
+  {
+   "api": 0.0,
+   "resume": 6.338
+  },
+  {
+   "api": 0.0,
+   "resume": 6.34
+  },
+  {
+   "api": 0.0,
+   "resume": 6.338
+  },
+  {
+   "api": 0.0,
+   "resume": 6.339
+  }
+ ],
+ "far|h264-moov-end.mp4|app-file": [
+  {
+   "api": 0.0,
+   "resume": 1.942
+  },
+  {
+   "api": 0.0,
+   "resume": 1.942
+  },
+  {
+   "api": 0.0,
+   "resume": 1.942
+  },
+  {
+   "api": 0.0,
+   "resume": 1.942
+  },
+  {
+   "api": 0.0,
+   "resume": 1.807
+  }
+ ],
+ "far|h264-moov-end.mp4|app": [
+  {
+   "api": 0.0,
+   "resume": 1.047
+  },
+  {
+   "api": 0.0,
+   "resume": 1.078
+  },
+  {
+   "api": 0.0,
+   "resume": 1.018
+  },
+  {
+   "api": 0.0,
+   "resume": 1.058
+  },
+  {
+   "api": 0.0,
+   "resume": 1.077
+  }
+ ],
+ "far|h264-moov-end.mp4|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.061
+  },
+  {
+   "api": 0.0,
+   "resume": 0.066
+  },
+  {
+   "api": 0.0,
+   "resume": 0.063
+  },
+  {
+   "api": 0.0,
+   "resume": 0.062
+  },
+  {
+   "api": 0.0,
+   "resume": 0.074
+  }
+ ],
+ "far|h264-moov-end.mp4|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 1.193
+  },
+  {
+   "api": 0.0,
+   "resume": 0.954
+  },
+  {
+   "api": 0.0,
+   "resume": 0.958
+  },
+  {
+   "api": 0.0,
+   "resume": 0.953
+  },
+  {
+   "api": 0.0,
+   "resume": 0.951
+  }
+ ],
+ "far|h264-moov-end.mp4|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.058
+  },
+  {
+   "api": 0.0,
+   "resume": 0.061
+  },
+  {
+   "api": 0.0,
+   "resume": 0.065
+  },
+  {
+   "api": 0.0,
+   "resume": 0.06
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  }
+ ],
+ "wan|h264-ts.ts|vlc-file": [
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  }
+ ],
+ "wan|h264-ts.ts|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  }
+ ],
+ "wan|h264-ts.ts|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  }
+ ],
+ "wan|h264-ts.ts|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  }
+ ],
+ "wan|h264-ts.ts|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 5.04
+  },
+  {
+   "api": 0.0,
+   "resume": 5.005
+  },
+  {
+   "api": 0.0,
+   "resume": 4.991
+  },
+  {
+   "api": 0.0,
+   "resume": 5.041
+  },
+  {
+   "api": 0.0,
+   "resume": 5.039
+  }
+ ],
+ "wan|h264-ts.ts|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 5.004
+  },
+  {
+   "api": 0.0,
+   "resume": 4.991
+  },
+  {
+   "api": 0.0,
+   "resume": 4.991
+  },
+  {
+   "api": 0.0,
+   "resume": 5.023
+  },
+  {
+   "api": 0.0,
+   "resume": 5.04
+  }
+ ],
+ "wan|h264-ts.ts|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 5.453
+  },
+  {
+   "api": 0.0,
+   "resume": 5.417
+  },
+  {
+   "api": 0.0,
+   "resume": 5.45
+  },
+  {
+   "api": 0.0,
+   "resume": 5.451
+  },
+  {
+   "api": 0.0,
+   "resume": 5.445
+  }
+ ],
+ "wan|h264-ts.ts|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 4.74
+  },
+  {
+   "api": 0.0,
+   "resume": 4.731
+  },
+  {
+   "api": 0.0,
+   "resume": 4.726
+  },
+  {
+   "api": 0.0,
+   "resume": 4.735
+  },
+  {
+   "api": 0.0,
+   "resume": 4.736
+  }
+ ],
+ "wan|h264-ts.ts|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 5.222
+  },
+  {
+   "api": 0.0,
+   "resume": 5.17
+  },
+  {
+   "api": 0.0,
+   "resume": 5.193
+  },
+  {
+   "api": 0.0,
+   "resume": 5.212
+  },
+  {
+   "api": 0.0,
+   "resume": 5.097
+  }
+ ],
+ "wan|h264-ts.ts|app-file": [
+  {
+   "api": 0.0,
+   "resume": 2.147
+  },
+  {
+   "api": 0.0,
+   "resume": 2.165
+  },
+  {
+   "api": 0.0,
+   "resume": 2.165
+  },
+  {
+   "api": 0.0,
+   "resume": 2.146
+  },
+  {
+   "api": 0.0,
+   "resume": 2.164
+  }
+ ],
+ "wan|h264-ts.ts|app": [
+  {
+   "api": 0.0,
+   "resume": 0.463
+  },
+  {
+   "api": 0.0,
+   "resume": 0.443
+  },
+  {
+   "api": 0.0,
+   "resume": 0.417
+  },
+  {
+   "api": 0.0,
+   "resume": 0.417
+  },
+  {
+   "api": 0.0,
+   "resume": 0.406
+  }
+ ],
+ "wan|h264-ts.ts|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.068
+  },
+  {
+   "api": 0.0,
+   "resume": 0.071
+  },
+  {
+   "api": 0.0,
+   "resume": 0.06
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.061
+  }
+ ],
+ "wan|h264-ts.ts|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.445
+  },
+  {
+   "api": 0.0,
+   "resume": 0.446
+  },
+  {
+   "api": 0.0,
+   "resume": 0.434
+  },
+  {
+   "api": 0.0,
+   "resume": 0.432
+  },
+  {
+   "api": 0.0,
+   "resume": 0.432
+  }
+ ],
+ "wan|h264-ts.ts|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.056
+  },
+  {
+   "api": 0.0,
+   "resume": 0.057
+  },
+  {
+   "api": 0.0,
+   "resume": 0.056
+  },
+  {
+   "api": 0.0,
+   "resume": 0.056
+  },
+  {
+   "api": 0.0,
+   "resume": 0.058
+  }
+ ],
+ "far|h264-ts.ts|vlc-file": [
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  }
+ ],
+ "far|h264-ts.ts|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  }
+ ],
+ "far|h264-ts.ts|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  }
+ ],
+ "far|h264-ts.ts|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  },
+  {
+   "api": 0.0,
+   "error": "NOSEEK"
+  }
+ ],
+ "far|h264-ts.ts|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 15.287
+  },
+  {
+   "api": 0.0,
+   "resume": 15.282
+  },
+  {
+   "api": 0.0,
+   "resume": 15.278
+  },
+  {
+   "api": 0.0,
+   "resume": 15.156
+  },
+  {
+   "api": 0.0,
+   "resume": 15.169
+  }
+ ],
+ "far|h264-ts.ts|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 15.24
+  },
+  {
+   "api": 0.0,
+   "resume": 15.182
+  },
+  {
+   "api": 0.0,
+   "resume": 15.243
+  },
+  {
+   "api": 0.0,
+   "resume": 15.26
+  },
+  {
+   "api": 0.0,
+   "resume": 15.168
+  }
+ ],
+ "far|h264-ts.ts|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 15.298
+  },
+  {
+   "api": 0.0,
+   "resume": 15.404
+  },
+  {
+   "api": 0.0,
+   "resume": 15.329
+  },
+  {
+   "api": 0.0,
+   "resume": 15.399
+  },
+  {
+   "api": 0.0,
+   "resume": 15.399
+  }
+ ],
+ "far|h264-ts.ts|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 14.247
+  },
+  {
+   "api": 0.0,
+   "resume": 14.205
+  },
+  {
+   "api": 0.0,
+   "resume": 14.291
+  },
+  {
+   "api": 0.0,
+   "resume": 14.243
+  },
+  {
+   "api": 0.0,
+   "resume": 14.273
+  }
+ ],
+ "far|h264-ts.ts|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 15.325
+  },
+  {
+   "api": 0.0,
+   "resume": 15.318
+  },
+  {
+   "api": 0.0,
+   "resume": 15.318
+  },
+  {
+   "api": 0.0,
+   "resume": 15.332
+  },
+  {
+   "api": 0.0,
+   "resume": 15.305
+  }
+ ],
+ "far|h264-ts.ts|app-file": [
+  {
+   "api": 0.0,
+   "resume": 4.902
+  },
+  {
+   "api": 0.0,
+   "resume": 4.902
+  },
+  {
+   "api": 0.0,
+   "resume": 4.906
+  },
+  {
+   "api": 0.0,
+   "resume": 4.904
+  },
+  {
+   "api": 0.0,
+   "resume": 4.902
+  }
+ ],
+ "far|h264-ts.ts|app": [
+  {
+   "api": 0.0,
+   "resume": 1.082
+  },
+  {
+   "api": 0.0,
+   "resume": 1.077
+  },
+  {
+   "api": 0.0,
+   "resume": 1.077
+  },
+  {
+   "api": 0.0,
+   "resume": 1.085
+  },
+  {
+   "api": 0.0,
+   "resume": 1.077
+  }
+ ],
+ "far|h264-ts.ts|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.06
+  },
+  {
+   "api": 0.0,
+   "resume": 0.062
+  },
+  {
+   "api": 0.0,
+   "resume": 0.062
+  },
+  {
+   "api": 0.0,
+   "resume": 0.06
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  }
+ ],
+ "far|h264-ts.ts|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 1.194
+  },
+  {
+   "api": 0.0,
+   "resume": 0.947
+  },
+  {
+   "api": 0.0,
+   "resume": 0.957
+  },
+  {
+   "api": 0.0,
+   "resume": 0.955
+  },
+  {
+   "api": 0.0,
+   "resume": 0.952
+  }
+ ],
+ "far|h264-ts.ts|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.058
+  },
+  {
+   "api": 0.0,
+   "resume": 0.058
+  },
+  {
+   "api": 0.0,
+   "resume": 0.058
+  },
+  {
+   "api": 0.0,
+   "resume": 0.058
+  }
+ ],
+ "wan|hevc.mkv|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 3.366
+  },
+  {
+   "api": 0.0,
+   "resume": 3.466
+  },
+  {
+   "api": 0.0,
+   "resume": 3.345
+  },
+  {
+   "api": 0.0,
+   "resume": 3.489
+  },
+  {
+   "api": 0.0,
+   "resume": 3.496
+  }
+ ],
+ "wan|hevc.mkv|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 3.389
+  },
+  {
+   "api": 0.0,
+   "resume": 3.413
+  },
+  {
+   "api": 0.0,
+   "resume": 3.288
+  },
+  {
+   "api": 0.0,
+   "resume": 3.275
+  },
+  {
+   "api": 0.0,
+   "resume": 3.412
+  }
+ ],
+ "wan|hevc.mkv|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "error": "TIMEOUT"
+  },
+  {
+   "api": 0.0,
+   "error": "TIMEOUT"
+  },
+  {
+   "api": 0.0,
+   "error": "TIMEOUT"
+  },
+  {
+   "api": 0.0,
+   "error": "TIMEOUT"
+  },
+  {
+   "api": 0.0,
+   "error": "TIMEOUT"
+  }
+ ],
+ "wan|hevc.mkv|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 3.457
+  },
+  {
+   "api": 0.0,
+   "resume": 3.44
+  },
+  {
+   "api": 0.0,
+   "resume": 3.49
+  },
+  {
+   "api": 0.0,
+   "resume": 3.412
+  },
+  {
+   "api": 0.0,
+   "resume": 3.319
+  }
+ ],
+ "wan|hevc.mkv|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 1.801
+  },
+  {
+   "api": 0.0,
+   "resume": 1.801
+  },
+  {
+   "api": 0.0,
+   "resume": 1.801
+  },
+  {
+   "api": 0.0,
+   "resume": 1.801
+  },
+  {
+   "api": 0.0,
+   "resume": 1.801
+  }
+ ],
+ "wan|hevc.mkv|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 0.825
+  },
+  {
+   "api": 0.0,
+   "resume": 0.827
+  },
+  {
+   "api": 0.0,
+   "resume": 0.827
+  },
+  {
+   "api": 0.0,
+   "resume": 0.827
+  },
+  {
+   "api": 0.0,
+   "resume": 0.828
+  }
+ ],
+ "wan|hevc.mkv|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 0.729
+  },
+  {
+   "api": 0.0,
+   "resume": 0.73
+  },
+  {
+   "api": 0.0,
+   "resume": 0.73
+  },
+  {
+   "api": 0.0,
+   "resume": 0.727
+  },
+  {
+   "api": 0.0,
+   "resume": 0.73
+  }
+ ],
+ "wan|hevc.mkv|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 0.752
+  },
+  {
+   "api": 0.0,
+   "resume": 0.751
+  },
+  {
+   "api": 0.0,
+   "resume": 0.749
+  },
+  {
+   "api": 0.0,
+   "resume": 0.752
+  },
+  {
+   "api": 0.0,
+   "resume": 0.752
+  }
+ ],
+ "wan|hevc.mkv|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 1.902
+  },
+  {
+   "api": 0.0,
+   "resume": 1.834
+  },
+  {
+   "api": 0.0,
+   "resume": 1.84
+  },
+  {
+   "api": 0.0,
+   "resume": 1.828
+  },
+  {
+   "api": 0.0,
+   "resume": 1.829
+  }
+ ],
+ "wan|hevc.mkv|app-file": [
+  {
+   "api": 0.0,
+   "resume": 0.396
+  },
+  {
+   "api": 0.0,
+   "resume": 0.39
+  },
+  {
+   "api": 0.0,
+   "resume": 0.391
+  },
+  {
+   "api": 0.0,
+   "resume": 0.391
+  },
+  {
+   "api": 0.0,
+   "resume": 0.391
+  }
+ ],
+ "wan|hevc.mkv|app": [
+  {
+   "api": 0.0,
+   "resume": 0.343
+  },
+  {
+   "api": 0.0,
+   "resume": 0.325
+  },
+  {
+   "api": 0.0,
+   "resume": 0.325
+  },
+  {
+   "api": 0.0,
+   "resume": 0.325
+  },
+  {
+   "api": 0.0,
+   "resume": 0.319
+  }
+ ],
+ "wan|hevc.mkv|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.049
+  },
+  {
+   "api": 0.0,
+   "resume": 0.048
+  },
+  {
+   "api": 0.0,
+   "resume": 0.044
+  },
+  {
+   "api": 0.0,
+   "resume": 0.047
+  },
+  {
+   "api": 0.0,
+   "resume": 0.047
+  }
+ ],
+ "wan|hevc.mkv|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.31
+  },
+  {
+   "api": 0.0,
+   "resume": 0.341
+  },
+  {
+   "api": 0.0,
+   "resume": 0.386
+  },
+  {
+   "api": 0.0,
+   "resume": 0.338
+  },
+  {
+   "api": 0.0,
+   "resume": 0.333
+  }
+ ],
+ "wan|hevc.mkv|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.042
+  },
+  {
+   "api": 0.0,
+   "resume": 0.04
+  },
+  {
+   "api": 0.0,
+   "resume": 0.039
+  },
+  {
+   "api": 0.0,
+   "resume": 0.043
+  },
+  {
+   "api": 0.0,
+   "resume": 0.039
+  }
+ ],
+ "far|hevc.mkv|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 8.695
+  },
+  {
+   "api": 0.0,
+   "resume": 8.505
+  },
+  {
+   "api": 0.0,
+   "resume": 12.014
+  },
+  {
+   "api": 0.0,
+   "resume": 8.326
+  },
+  {
+   "api": 0.0,
+   "resume": 8.544
+  }
+ ],
+ "far|hevc.mkv|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 8.403
+  },
+  {
+   "api": 0.0,
+   "resume": 11.425
+  },
+  {
+   "api": 0.0,
+   "resume": 8.572
+  },
+  {
+   "api": 0.0,
+   "resume": 11.445
+  },
+  {
+   "api": 0.0,
+   "resume": 8.576
+  }
+ ],
+ "far|hevc.mkv|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "error": "TIMEOUT"
+  },
+  {
+   "api": 0.0,
+   "error": "TIMEOUT"
+  },
+  {
+   "api": 0.0,
+   "error": "TIMEOUT"
+  },
+  {
+   "api": 0.0,
+   "error": "TIMEOUT"
+  },
+  {
+   "api": 0.0,
+   "error": "TIMEOUT"
+  }
+ ],
+ "far|hevc.mkv|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 11.283
+  },
+  {
+   "api": 0.0,
+   "resume": 8.213
+  },
+  {
+   "api": 0.0,
+   "resume": 8.467
+  },
+  {
+   "api": 0.0,
+   "resume": 11.918
+  },
+  {
+   "api": 0.0,
+   "resume": 8.221
+  }
+ ],
+ "far|hevc.mkv|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 4.546
+  },
+  {
+   "api": 0.0,
+   "resume": 4.547
+  },
+  {
+   "api": 0.0,
+   "resume": 4.546
+  },
+  {
+   "api": 0.0,
+   "resume": 4.541
+  },
+  {
+   "api": 0.0,
+   "resume": 4.546
+  }
+ ],
+ "far|hevc.mkv|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 2.59
+  },
+  {
+   "api": 0.0,
+   "resume": 2.585
+  },
+  {
+   "api": 0.0,
+   "resume": 2.585
+  },
+  {
+   "api": 0.0,
+   "resume": 2.59
+  },
+  {
+   "api": 0.0,
+   "resume": 2.59
+  }
+ ],
+ "far|hevc.mkv|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 2.326
+  },
+  {
+   "api": 0.0,
+   "resume": 2.326
+  },
+  {
+   "api": 0.0,
+   "resume": 2.325
+  },
+  {
+   "api": 0.0,
+   "resume": 2.326
+  },
+  {
+   "api": 0.0,
+   "resume": 2.326
+  }
+ ],
+ "far|hevc.mkv|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 2.445
+  },
+  {
+   "api": 0.0,
+   "resume": 2.444
+  },
+  {
+   "api": 0.0,
+   "resume": 2.444
+  },
+  {
+   "api": 0.0,
+   "resume": 2.444
+  },
+  {
+   "api": 0.0,
+   "resume": 2.449
+  }
+ ],
+ "far|hevc.mkv|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 4.591
+  },
+  {
+   "api": 0.0,
+   "resume": 4.575
+  },
+  {
+   "api": 0.0,
+   "resume": 4.573
+  },
+  {
+   "api": 0.0,
+   "resume": 4.573
+  },
+  {
+   "api": 0.0,
+   "resume": 4.574
+  }
+ ],
+ "far|hevc.mkv|app-file": [
+  {
+   "api": 0.0,
+   "resume": 1.077
+  },
+  {
+   "api": 0.0,
+   "resume": 1.065
+  },
+  {
+   "api": 0.0,
+   "resume": 1.065
+  },
+  {
+   "api": 0.0,
+   "resume": 1.077
+  },
+  {
+   "api": 0.0,
+   "resume": 1.065
+  }
+ ],
+ "far|hevc.mkv|app": [
+  {
+   "api": 0.0,
+   "resume": 0.818
+  },
+  {
+   "api": 0.0,
+   "resume": 0.828
+  },
+  {
+   "api": 0.0,
+   "resume": 0.826
+  },
+  {
+   "api": 0.0,
+   "resume": 0.828
+  },
+  {
+   "api": 0.0,
+   "resume": 0.826
+  }
+ ],
+ "far|hevc.mkv|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.041
+  },
+  {
+   "api": 0.0,
+   "resume": 0.041
+  },
+  {
+   "api": 0.0,
+   "resume": 0.041
+  },
+  {
+   "api": 0.0,
+   "resume": 0.04
+  },
+  {
+   "api": 0.0,
+   "resume": 0.041
+  }
+ ],
+ "far|hevc.mkv|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 1.074
+  },
+  {
+   "api": 0.0,
+   "resume": 0.963
+  },
+  {
+   "api": 0.0,
+   "resume": 0.94
+  },
+  {
+   "api": 0.0,
+   "resume": 0.913
+  },
+  {
+   "api": 0.0,
+   "resume": 0.908
+  }
+ ],
+ "far|hevc.mkv|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.041
+  },
+  {
+   "api": 0.0,
+   "resume": 0.039
+  },
+  {
+   "api": 0.0,
+   "resume": 0.04
+  },
+  {
+   "api": 0.0,
+   "resume": 0.039
+  },
+  {
+   "api": 0.0,
+   "resume": 0.04
+  }
+ ],
+ "wan|mpeg2.mpg|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 1.265
+  },
+  {
+   "api": 0.0,
+   "resume": 1.24
+  },
+  {
+   "api": 0.0,
+   "resume": 1.246
+  },
+  {
+   "api": 0.0,
+   "resume": 1.243
+  },
+  {
+   "api": 0.0,
+   "resume": 1.244
+  }
+ ],
+ "wan|mpeg2.mpg|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 1.24
+  },
+  {
+   "api": 0.0,
+   "resume": 1.242
+  },
+  {
+   "api": 0.0,
+   "resume": 1.24
+  },
+  {
+   "api": 0.0,
+   "resume": 1.244
+  },
+  {
+   "api": 0.0,
+   "resume": 1.24
+  }
+ ],
+ "wan|mpeg2.mpg|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 1.401
+  },
+  {
+   "api": 0.0,
+   "resume": 1.4
+  },
+  {
+   "api": 0.0,
+   "resume": 1.4
+  },
+  {
+   "api": 0.0,
+   "resume": 1.401
+  },
+  {
+   "api": 0.0,
+   "resume": 1.4
+  }
+ ],
+ "wan|mpeg2.mpg|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 1.352
+  },
+  {
+   "api": 0.0,
+   "resume": 1.353
+  },
+  {
+   "api": 0.0,
+   "resume": 1.352
+  },
+  {
+   "api": 0.0,
+   "resume": 1.352
+  },
+  {
+   "api": 0.0,
+   "resume": 1.352
+  }
+ ],
+ "wan|mpeg2.mpg|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 5.809
+  },
+  {
+   "api": 0.0,
+   "resume": 5.811
+  },
+  {
+   "api": 0.0,
+   "resume": 5.815
+  },
+  {
+   "api": 0.0,
+   "resume": 5.816
+  },
+  {
+   "api": 0.0,
+   "resume": 5.81
+  }
+ ],
+ "wan|mpeg2.mpg|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 5.813
+  },
+  {
+   "api": 0.0,
+   "resume": 5.81
+  },
+  {
+   "api": 0.0,
+   "resume": 5.81
+  },
+  {
+   "api": 0.0,
+   "resume": 5.812
+  },
+  {
+   "api": 0.0,
+   "resume": 5.814
+  }
+ ],
+ "wan|mpeg2.mpg|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 2.85
+  },
+  {
+   "api": 0.0,
+   "resume": 2.848
+  },
+  {
+   "api": 0.0,
+   "resume": 2.848
+  },
+  {
+   "api": 0.0,
+   "resume": 2.848
+  },
+  {
+   "api": 0.0,
+   "resume": 2.852
+  }
+ ],
+ "wan|mpeg2.mpg|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 2.122
+  },
+  {
+   "api": 0.0,
+   "resume": 2.12
+  },
+  {
+   "api": 0.0,
+   "resume": 2.121
+  },
+  {
+   "api": 0.0,
+   "resume": 2.12
+  },
+  {
+   "api": 0.0,
+   "resume": 2.12
+  }
+ ],
+ "wan|mpeg2.mpg|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 6.001
+  },
+  {
+   "api": 0.0,
+   "resume": 5.943
+  },
+  {
+   "api": 0.0,
+   "resume": 5.911
+  },
+  {
+   "api": 0.0,
+   "resume": 5.914
+  },
+  {
+   "api": 0.0,
+   "resume": 5.925
+  }
+ ],
+ "wan|mpeg2.mpg|app-file": [
+  {
+   "api": 0.0,
+   "resume": 0.823
+  },
+  {
+   "api": 0.0,
+   "resume": 0.838
+  },
+  {
+   "api": 0.0,
+   "resume": 0.847
+  },
+  {
+   "api": 0.0,
+   "resume": 0.878
+  },
+  {
+   "api": 0.0,
+   "resume": 0.874
+  }
+ ],
+ "wan|mpeg2.mpg|app": [
+  {
+   "api": 0.0,
+   "resume": 0.461
+  },
+  {
+   "api": 0.0,
+   "resume": 0.429
+  },
+  {
+   "api": 0.0,
+   "resume": 0.427
+  },
+  {
+   "api": 0.0,
+   "resume": 0.429
+  },
+  {
+   "api": 0.0,
+   "resume": 0.429
+  }
+ ],
+ "wan|mpeg2.mpg|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.05
+  },
+  {
+   "api": 0.0,
+   "resume": 0.052
+  },
+  {
+   "api": 0.0,
+   "resume": 0.054
+  },
+  {
+   "api": 0.0,
+   "resume": 0.052
+  },
+  {
+   "api": 0.0,
+   "resume": 0.058
+  }
+ ],
+ "wan|mpeg2.mpg|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.481
+  },
+  {
+   "api": 0.0,
+   "resume": 0.478
+  },
+  {
+   "api": 0.0,
+   "resume": 0.475
+  },
+  {
+   "api": 0.0,
+   "resume": 0.45
+  },
+  {
+   "api": 0.0,
+   "resume": 0.473
+  }
+ ],
+ "wan|mpeg2.mpg|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.051
+  },
+  {
+   "api": 0.0,
+   "resume": 0.047
+  },
+  {
+   "api": 0.0,
+   "resume": 0.049
+  },
+  {
+   "api": 0.0,
+   "resume": 0.047
+  },
+  {
+   "api": 0.0,
+   "resume": 0.049
+  }
+ ],
+ "far|mpeg2.mpg|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 3.75
+  },
+  {
+   "api": 0.0,
+   "resume": 3.964
+  },
+  {
+   "api": 0.0,
+   "resume": 3.928
+  },
+  {
+   "api": 0.0,
+   "resume": 3.949
+  },
+  {
+   "api": 0.0,
+   "resume": 3.946
+  }
+ ],
+ "far|mpeg2.mpg|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 3.948
+  },
+  {
+   "api": 0.0,
+   "resume": 3.983
+  },
+  {
+   "api": 0.0,
+   "resume": 3.941
+  },
+  {
+   "api": 0.0,
+   "resume": 3.956
+  },
+  {
+   "api": 0.0,
+   "resume": 3.959
+  }
+ ],
+ "far|mpeg2.mpg|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 3.942
+  },
+  {
+   "api": 0.0,
+   "resume": 3.913
+  },
+  {
+   "api": 0.0,
+   "resume": 3.937
+  },
+  {
+   "api": 0.0,
+   "resume": 3.939
+  },
+  {
+   "api": 0.0,
+   "resume": 3.955
+  }
+ ],
+ "far|mpeg2.mpg|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 3.967
+  },
+  {
+   "api": 0.0,
+   "resume": 3.965
+  },
+  {
+   "api": 0.0,
+   "resume": 3.952
+  },
+  {
+   "api": 0.0,
+   "resume": 3.945
+  },
+  {
+   "api": 0.0,
+   "resume": 3.957
+  }
+ ],
+ "far|mpeg2.mpg|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 16.438
+  },
+  {
+   "api": 0.0,
+   "resume": 16.438
+  },
+  {
+   "api": 0.0,
+   "resume": 16.444
+  },
+  {
+   "api": 0.0,
+   "resume": 16.439
+  },
+  {
+   "api": 0.0,
+   "resume": 16.396
+  }
+ ],
+ "far|mpeg2.mpg|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 16.406
+  },
+  {
+   "api": 0.0,
+   "resume": 16.401
+  },
+  {
+   "api": 0.0,
+   "resume": 16.444
+  },
+  {
+   "api": 0.0,
+   "resume": 16.42
+  },
+  {
+   "api": 0.0,
+   "resume": 16.459
+  }
+ ],
+ "far|mpeg2.mpg|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 9.185
+  },
+  {
+   "api": 0.0,
+   "resume": 9.157
+  },
+  {
+   "api": 0.0,
+   "resume": 9.22
+  },
+  {
+   "api": 0.0,
+   "resume": 9.191
+  },
+  {
+   "api": 0.0,
+   "resume": 9.227
+  }
+ ],
+ "far|mpeg2.mpg|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 6.996
+  },
+  {
+   "api": 0.0,
+   "resume": 7.031
+  },
+  {
+   "api": 0.0,
+   "resume": 7.103
+  },
+  {
+   "api": 0.0,
+   "resume": 7.032
+  },
+  {
+   "api": 0.0,
+   "resume": 7.07
+  }
+ ],
+ "far|mpeg2.mpg|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 16.664
+  },
+  {
+   "api": 0.0,
+   "resume": 16.34
+  },
+  {
+   "api": 0.0,
+   "resume": 16.373
+  },
+  {
+   "api": 0.0,
+   "resume": 16.564
+  },
+  {
+   "api": 0.0,
+   "resume": 16.549
+  }
+ ],
+ "far|mpeg2.mpg|app-file": [
+  {
+   "api": 0.0,
+   "resume": 2.017
+  },
+  {
+   "api": 0.0,
+   "resume": 2.02
+  },
+  {
+   "api": 0.0,
+   "resume": 2.006
+  },
+  {
+   "api": 0.0,
+   "resume": 2.02
+  },
+  {
+   "api": 0.0,
+   "resume": 2.005
+  }
+ ],
+ "far|mpeg2.mpg|app": [
+  {
+   "api": 0.0,
+   "resume": 1.13
+  },
+  {
+   "api": 0.0,
+   "resume": 1.114
+  },
+  {
+   "api": 0.0,
+   "resume": 1.129
+  },
+  {
+   "api": 0.0,
+   "resume": 1.112
+  },
+  {
+   "api": 0.0,
+   "resume": 1.091
+  }
+ ],
+ "far|mpeg2.mpg|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.05
+  },
+  {
+   "api": 0.0,
+   "resume": 0.051
+  },
+  {
+   "api": 0.0,
+   "resume": 0.05
+  },
+  {
+   "api": 0.0,
+   "resume": 0.051
+  },
+  {
+   "api": 0.0,
+   "resume": 0.049
+  }
+ ],
+ "far|mpeg2.mpg|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 1.294
+  },
+  {
+   "api": 0.0,
+   "resume": 1.202
+  },
+  {
+   "api": 0.0,
+   "resume": 1.216
+  },
+  {
+   "api": 0.0,
+   "resume": 1.173
+  },
+  {
+   "api": 0.0,
+   "resume": 1.219
+  }
+ ],
+ "far|mpeg2.mpg|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.047
+  },
+  {
+   "api": 0.0,
+   "resume": 0.252
+  },
+  {
+   "api": 0.0,
+   "resume": 0.048
+  },
+  {
+   "api": 0.0,
+   "resume": 0.049
+  },
+  {
+   "api": 0.0,
+   "resume": 0.051
+  }
+ ],
+ "wan|mpeg4.avi|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 4.024
+  },
+  {
+   "api": 0.0,
+   "resume": 4.174
+  },
+  {
+   "api": 0.0,
+   "resume": 4.19
+  },
+  {
+   "api": 0.0,
+   "resume": 4.152
+  },
+  {
+   "api": 0.0,
+   "resume": 4.183
+  }
+ ],
+ "wan|mpeg4.avi|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 2.599
+  },
+  {
+   "api": 0.0,
+   "resume": 2.518
+  },
+  {
+   "api": 0.0,
+   "resume": 2.502
+  },
+  {
+   "api": 0.0,
+   "resume": 2.499
+  },
+  {
+   "api": 0.0,
+   "resume": 2.509
+  }
+ ],
+ "wan|mpeg4.avi|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 2.511
+  },
+  {
+   "api": 0.0,
+   "resume": 2.549
+  },
+  {
+   "api": 0.0,
+   "resume": 2.509
+  },
+  {
+   "api": 0.0,
+   "resume": 2.522
+  },
+  {
+   "api": 0.0,
+   "resume": 2.523
+  }
+ ],
+ "wan|mpeg4.avi|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 2.494
+  },
+  {
+   "api": 0.0,
+   "resume": 2.506
+  },
+  {
+   "api": 0.0,
+   "resume": 2.495
+  },
+  {
+   "api": 0.0,
+   "resume": 2.512
+  },
+  {
+   "api": 0.0,
+   "resume": 2.501
+  }
+ ],
+ "wan|mpeg4.avi|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 3.331
+  },
+  {
+   "api": 0.0,
+   "resume": 3.33
+  },
+  {
+   "api": 0.0,
+   "resume": 3.313
+  },
+  {
+   "api": 0.0,
+   "resume": 3.313
+  },
+  {
+   "api": 0.0,
+   "resume": 3.331
+  }
+ ],
+ "wan|mpeg4.avi|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 1.813
+  },
+  {
+   "api": 0.0,
+   "resume": 1.847
+  },
+  {
+   "api": 0.0,
+   "resume": 1.812
+  },
+  {
+   "api": 0.0,
+   "resume": 1.828
+  },
+  {
+   "api": 0.0,
+   "resume": 1.826
+  }
+ ],
+ "wan|mpeg4.avi|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 1.461
+  },
+  {
+   "api": 0.0,
+   "resume": 1.458
+  },
+  {
+   "api": 0.0,
+   "resume": 1.461
+  },
+  {
+   "api": 0.0,
+   "resume": 1.461
+  },
+  {
+   "api": 0.0,
+   "resume": 1.461
+  }
+ ],
+ "wan|mpeg4.avi|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 1.726
+  },
+  {
+   "api": 0.0,
+   "resume": 1.718
+  },
+  {
+   "api": 0.0,
+   "resume": 1.703
+  },
+  {
+   "api": 0.0,
+   "resume": 1.724
+  },
+  {
+   "api": 0.0,
+   "resume": 1.722
+  }
+ ],
+ "wan|mpeg4.avi|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 3.435
+  },
+  {
+   "api": 0.0,
+   "resume": 3.389
+  },
+  {
+   "api": 0.0,
+   "resume": 3.38
+  },
+  {
+   "api": 0.0,
+   "resume": 3.378
+  },
+  {
+   "api": 0.0,
+   "resume": 3.381
+  }
+ ],
+ "wan|mpeg4.avi|app-file": [
+  {
+   "api": 0.0,
+   "resume": 0.698
+  },
+  {
+   "api": 0.0,
+   "resume": 0.698
+  },
+  {
+   "api": 0.0,
+   "resume": 0.723
+  },
+  {
+   "api": 0.0,
+   "resume": 0.711
+  },
+  {
+   "api": 0.0,
+   "resume": 0.714
+  }
+ ],
+ "wan|mpeg4.avi|app": [
+  {
+   "api": 0.0,
+   "resume": 0.46
+  },
+  {
+   "api": 0.0,
+   "resume": 0.415
+  },
+  {
+   "api": 0.0,
+   "resume": 0.411
+  },
+  {
+   "api": 0.0,
+   "resume": 0.411
+  },
+  {
+   "api": 0.0,
+   "resume": 0.41
+  }
+ ],
+ "wan|mpeg4.avi|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.055
+  },
+  {
+   "api": 0.0,
+   "resume": 0.054
+  },
+  {
+   "api": 0.0,
+   "resume": 0.054
+  },
+  {
+   "api": 0.0,
+   "resume": 0.056
+  },
+  {
+   "api": 0.0,
+   "resume": 0.055
+  }
+ ],
+ "wan|mpeg4.avi|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.473
+  },
+  {
+   "api": 0.0,
+   "resume": 0.474
+  },
+  {
+   "api": 0.0,
+   "resume": 0.462
+  },
+  {
+   "api": 0.0,
+   "resume": 0.462
+  },
+  {
+   "api": 0.0,
+   "resume": 0.472
+  }
+ ],
+ "wan|mpeg4.avi|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.053
+  },
+  {
+   "api": 0.0,
+   "resume": 0.051
+  },
+  {
+   "api": 0.0,
+   "resume": 0.05
+  },
+  {
+   "api": 0.0,
+   "resume": 0.048
+  },
+  {
+   "api": 0.0,
+   "resume": 0.049
+  }
+ ],
+ "far|mpeg4.avi|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 11.108
+  },
+  {
+   "api": 0.0,
+   "resume": 11.177
+  },
+  {
+   "api": 0.0,
+   "resume": 11.796
+  },
+  {
+   "api": 0.0,
+   "resume": 11.981
+  },
+  {
+   "api": 0.0,
+   "resume": 11.989
+  }
+ ],
+ "far|mpeg4.avi|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 8.971
+  },
+  {
+   "api": 0.0,
+   "resume": 9.073
+  },
+  {
+   "api": 0.0,
+   "resume": 9.024
+  },
+  {
+   "api": 0.0,
+   "resume": 9.084
+  },
+  {
+   "api": 0.0,
+   "resume": 9.025
+  }
+ ],
+ "far|mpeg4.avi|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 8.999
+  },
+  {
+   "api": 0.0,
+   "resume": 9.051
+  },
+  {
+   "api": 0.0,
+   "resume": 8.994
+  },
+  {
+   "api": 0.0,
+   "resume": 9.051
+  },
+  {
+   "api": 0.0,
+   "resume": 9.025
+  }
+ ],
+ "far|mpeg4.avi|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 9.006
+  },
+  {
+   "api": 0.0,
+   "resume": 8.351
+  },
+  {
+   "api": 0.0,
+   "resume": 8.477
+  },
+  {
+   "api": 0.0,
+   "resume": 9.184
+  },
+  {
+   "api": 0.0,
+   "resume": 9.098
+  }
+ ],
+ "far|mpeg4.avi|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 8.52
+  },
+  {
+   "api": 0.0,
+   "resume": 8.521
+  },
+  {
+   "api": 0.0,
+   "resume": 8.521
+  },
+  {
+   "api": 0.0,
+   "resume": 8.521
+  },
+  {
+   "api": 0.0,
+   "resume": 8.521
+  }
+ ],
+ "far|mpeg4.avi|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 5.51
+  },
+  {
+   "api": 0.0,
+   "resume": 5.51
+  },
+  {
+   "api": 0.0,
+   "resume": 5.51
+  },
+  {
+   "api": 0.0,
+   "resume": 5.51
+  },
+  {
+   "api": 0.0,
+   "resume": 5.51
+  }
+ ],
+ "far|mpeg4.avi|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 4.421
+  },
+  {
+   "api": 0.0,
+   "resume": 4.421
+  },
+  {
+   "api": 0.0,
+   "resume": 4.431
+  },
+  {
+   "api": 0.0,
+   "resume": 4.421
+  },
+  {
+   "api": 0.0,
+   "resume": 4.421
+  }
+ ],
+ "far|mpeg4.avi|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 5.216
+  },
+  {
+   "api": 0.0,
+   "resume": 5.216
+  },
+  {
+   "api": 0.0,
+   "resume": 5.215
+  },
+  {
+   "api": 0.0,
+   "resume": 5.216
+  },
+  {
+   "api": 0.0,
+   "resume": 5.215
+  }
+ ],
+ "far|mpeg4.avi|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 8.813
+  },
+  {
+   "api": 0.0,
+   "resume": 8.583
+  },
+  {
+   "api": 0.0,
+   "resume": 8.569
+  },
+  {
+   "api": 0.0,
+   "resume": 8.568
+  },
+  {
+   "api": 0.0,
+   "resume": 8.57
+  }
+ ],
+ "far|mpeg4.avi|app-file": [
+  {
+   "api": 0.0,
+   "resume": 1.761
+  },
+  {
+   "api": 0.0,
+   "resume": 1.899
+  },
+  {
+   "api": 0.0,
+   "resume": 1.76
+  },
+  {
+   "api": 0.0,
+   "resume": 1.899
+  },
+  {
+   "api": 0.0,
+   "resume": 1.759
+  }
+ ],
+ "far|mpeg4.avi|app": [
+  {
+   "api": 0.0,
+   "resume": 1.033
+  },
+  {
+   "api": 0.0,
+   "resume": 1.033
+  },
+  {
+   "api": 0.0,
+   "resume": 1.048
+  },
+  {
+   "api": 0.0,
+   "resume": 1.033
+  },
+  {
+   "api": 0.0,
+   "resume": 1.046
+  }
+ ],
+ "far|mpeg4.avi|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.054
+  },
+  {
+   "api": 0.0,
+   "resume": 0.054
+  },
+  {
+   "api": 0.0,
+   "resume": 0.053
+  },
+  {
+   "api": 0.0,
+   "resume": 0.054
+  },
+  {
+   "api": 0.0,
+   "resume": 0.053
+  }
+ ],
+ "far|mpeg4.avi|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 1.203
+  },
+  {
+   "api": 0.0,
+   "resume": 1.204
+  },
+  {
+   "api": 0.0,
+   "resume": 1.195
+  },
+  {
+   "api": 0.0,
+   "resume": 1.135
+  },
+  {
+   "api": 0.0,
+   "resume": 1.209
+  }
+ ],
+ "far|mpeg4.avi|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.049
+  },
+  {
+   "api": 0.0,
+   "resume": 0.05
+  },
+  {
+   "api": 0.0,
+   "resume": 0.049
+  },
+  {
+   "api": 0.0,
+   "resume": 0.049
+  },
+  {
+   "api": 0.0,
+   "resume": 0.05
+  }
+ ],
+ "wan|vp9.webm|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 2.448
+  },
+  {
+   "api": 0.0,
+   "resume": 2.429
+  },
+  {
+   "api": 0.0,
+   "resume": 2.27
+  },
+  {
+   "api": 0.0,
+   "resume": 2.422
+  },
+  {
+   "api": 0.0,
+   "resume": 2.298
+  }
+ ],
+ "wan|vp9.webm|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 2.292
+  },
+  {
+   "api": 0.0,
+   "resume": 2.488
+  },
+  {
+   "api": 0.0,
+   "resume": 2.376
+  },
+  {
+   "api": 0.0,
+   "resume": 2.289
+  },
+  {
+   "api": 0.0,
+   "resume": 2.293
+  }
+ ],
+ "wan|vp9.webm|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 2.381
+  },
+  {
+   "api": 0.0,
+   "resume": 2.418
+  },
+  {
+   "api": 0.0,
+   "resume": 2.265
+  },
+  {
+   "api": 0.0,
+   "resume": 2.289
+  },
+  {
+   "api": 0.0,
+   "resume": 2.403
+  }
+ ],
+ "wan|vp9.webm|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 2.39
+  },
+  {
+   "api": 0.0,
+   "resume": 2.377
+  },
+  {
+   "api": 0.0,
+   "resume": 2.417
+  },
+  {
+   "api": 0.0,
+   "resume": 2.493
+  },
+  {
+   "api": 0.0,
+   "resume": 2.496
+  }
+ ],
+ "wan|vp9.webm|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 1.129
+  },
+  {
+   "api": 0.0,
+   "resume": 1.166
+  },
+  {
+   "api": 0.0,
+   "resume": 1.117
+  },
+  {
+   "api": 0.0,
+   "resume": 1.172
+  },
+  {
+   "api": 0.0,
+   "resume": 1.115
+  }
+ ],
+ "wan|vp9.webm|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 1.093
+  },
+  {
+   "api": 0.0,
+   "resume": 1.124
+  },
+  {
+   "api": 0.0,
+   "resume": 1.072
+  },
+  {
+   "api": 0.0,
+   "resume": 1.087
+  },
+  {
+   "api": 0.0,
+   "resume": 1.108
+  }
+ ],
+ "wan|vp9.webm|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 1.078
+  },
+  {
+   "api": 0.0,
+   "resume": 1.043
+  },
+  {
+   "api": 0.0,
+   "resume": 1.045
+  },
+  {
+   "api": 0.0,
+   "resume": 1.073
+  },
+  {
+   "api": 0.0,
+   "resume": 1.08
+  }
+ ],
+ "wan|vp9.webm|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 1.077
+  },
+  {
+   "api": 0.0,
+   "resume": 1.031
+  },
+  {
+   "api": 0.0,
+   "resume": 1.051
+  },
+  {
+   "api": 0.0,
+   "resume": 1.045
+  },
+  {
+   "api": 0.0,
+   "resume": 1.032
+  }
+ ],
+ "wan|vp9.webm|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 1.205
+  },
+  {
+   "api": 0.0,
+   "resume": 1.149
+  },
+  {
+   "api": 0.0,
+   "resume": 1.136
+  },
+  {
+   "api": 0.0,
+   "resume": 1.185
+  },
+  {
+   "api": 0.0,
+   "resume": 1.156
+  }
+ ],
+ "wan|vp9.webm|app-file": [
+  {
+   "api": 0.0,
+   "resume": 0.525
+  },
+  {
+   "api": 0.0,
+   "resume": 0.498
+  },
+  {
+   "api": 0.0,
+   "resume": 0.525
+  },
+  {
+   "api": 0.0,
+   "resume": 0.498
+  },
+  {
+   "api": 0.0,
+   "resume": 0.499
+  }
+ ],
+ "wan|vp9.webm|app": [
+  {
+   "api": 0.0,
+   "resume": 0.504
+  },
+  {
+   "api": 0.0,
+   "resume": 0.501
+  },
+  {
+   "api": 0.0,
+   "resume": 0.459
+  },
+  {
+   "api": 0.0,
+   "resume": 0.464
+  },
+  {
+   "api": 0.0,
+   "resume": 0.479
+  }
+ ],
+ "wan|vp9.webm|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.06
+  },
+  {
+   "api": 0.0,
+   "resume": 0.064
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.063
+  }
+ ],
+ "wan|vp9.webm|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.564
+  },
+  {
+   "api": 0.0,
+   "resume": 0.513
+  },
+  {
+   "api": 0.0,
+   "resume": 0.489
+  },
+  {
+   "api": 0.0,
+   "resume": 0.487
+  },
+  {
+   "api": 0.0,
+   "resume": 0.488
+  }
+ ],
+ "wan|vp9.webm|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.263
+  },
+  {
+   "api": 0.0,
+   "resume": 0.055
+  },
+  {
+   "api": 0.0,
+   "resume": 0.054
+  },
+  {
+   "api": 0.0,
+   "resume": 0.057
+  },
+  {
+   "api": 0.0,
+   "resume": 0.056
+  }
+ ],
+ "far|vp9.webm|vlc-file": [
+  {
+   "api": 0.0,
+   "resume": 7.025
+  },
+  {
+   "api": 0.0,
+   "resume": 7.443
+  },
+  {
+   "api": 0.0,
+   "resume": 7.041
+  },
+  {
+   "api": 0.0,
+   "resume": 7.456
+  },
+  {
+   "api": 0.0,
+   "resume": 7.454
+  }
+ ],
+ "far|vp9.webm|vlc-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 6.885
+  },
+  {
+   "api": 0.0,
+   "resume": 6.862
+  },
+  {
+   "api": 0.0,
+   "resume": 6.861
+  },
+  {
+   "api": 0.0,
+   "resume": 7.303
+  },
+  {
+   "api": 0.0,
+   "resume": 7.29
+  }
+ ],
+ "far|vp9.webm|vlc-c100-file": [
+  {
+   "api": 0.0,
+   "resume": 7.287
+  },
+  {
+   "api": 0.0,
+   "resume": 6.901
+  },
+  {
+   "api": 0.0,
+   "resume": 6.865
+  },
+  {
+   "api": 0.0,
+   "resume": 6.886
+  },
+  {
+   "api": 0.0,
+   "resume": 7.294
+  }
+ ],
+ "far|vp9.webm|vlc-c300-file": [
+  {
+   "api": 0.0,
+   "resume": 6.862
+  },
+  {
+   "api": 0.0,
+   "resume": 6.86
+  },
+  {
+   "api": 0.0,
+   "resume": 6.878
+  },
+  {
+   "api": 0.0,
+   "resume": 6.876
+  },
+  {
+   "api": 0.0,
+   "resume": 7.284
+  }
+ ],
+ "far|vp9.webm|mpv-file": [
+  {
+   "api": 0.0,
+   "resume": 4.014
+  },
+  {
+   "api": 0.0,
+   "resume": 4.013
+  },
+  {
+   "api": 0.0,
+   "resume": 4.014
+  },
+  {
+   "api": 0.0,
+   "resume": 4.084
+  },
+  {
+   "api": 0.0,
+   "resume": 4.084
+  }
+ ],
+ "far|vp9.webm|mpv-fast-file": [
+  {
+   "api": 0.0,
+   "resume": 3.99
+  },
+  {
+   "api": 0.0,
+   "resume": 3.919
+  },
+  {
+   "api": 0.0,
+   "resume": 3.92
+  },
+  {
+   "api": 0.0,
+   "resume": 3.99
+  },
+  {
+   "api": 0.0,
+   "resume": 3.92
+  }
+ ],
+ "far|vp9.webm|mpv-lowlat-file": [
+  {
+   "api": 0.0,
+   "resume": 3.834
+  },
+  {
+   "api": 0.0,
+   "resume": 3.904
+  },
+  {
+   "api": 0.0,
+   "resume": 3.904
+  },
+  {
+   "api": 0.0,
+   "resume": 3.904
+  },
+  {
+   "api": 0.0,
+   "resume": 3.835
+  }
+ ],
+ "far|vp9.webm|hazel-file": [
+  {
+   "api": 0.0,
+   "resume": 3.834
+  },
+  {
+   "api": 0.0,
+   "resume": 3.905
+  },
+  {
+   "api": 0.0,
+   "resume": 3.865
+  },
+  {
+   "api": 0.0,
+   "resume": 3.905
+  },
+  {
+   "api": 0.0,
+   "resume": 3.905
+  }
+ ],
+ "far|vp9.webm|jf-direct": [
+  {
+   "api": 0.0,
+   "resume": 4.044
+  },
+  {
+   "api": 0.0,
+   "resume": 4.105
+  },
+  {
+   "api": 0.0,
+   "resume": 4.034
+  },
+  {
+   "api": 0.0,
+   "resume": 4.106
+  },
+  {
+   "api": 0.0,
+   "resume": 4.036
+  }
+ ],
+ "far|vp9.webm|app-file": [
+  {
+   "api": 0.0,
+   "resume": 1.381
+  },
+  {
+   "api": 0.0,
+   "resume": 1.382
+  },
+  {
+   "api": 0.0,
+   "resume": 1.381
+  },
+  {
+   "api": 0.0,
+   "resume": 1.382
+  },
+  {
+   "api": 0.0,
+   "resume": 1.382
+  }
+ ],
+ "far|vp9.webm|app": [
+  {
+   "api": 0.0,
+   "resume": 1.24
+  },
+  {
+   "api": 0.0,
+   "resume": 1.223
+  },
+  {
+   "api": 0.0,
+   "resume": 1.201
+  },
+  {
+   "api": 0.0,
+   "resume": 1.24
+  },
+  {
+   "api": 0.0,
+   "resume": 1.24
+  }
+ ],
+ "far|vp9.webm|app-pre": [
+  {
+   "api": 0.0,
+   "resume": 0.06
+  },
+  {
+   "api": 0.0,
+   "resume": 0.063
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.063
+  }
+ ],
+ "far|vp9.webm|app-tun": [
+  {
+   "api": 0.0,
+   "resume": 1.372
+  },
+  {
+   "api": 0.0,
+   "resume": 1.041
+  },
+  {
+   "api": 0.0,
+   "resume": 1.048
+  },
+  {
+   "api": 0.0,
+   "resume": 1.071
+  },
+  {
+   "api": 0.0,
+   "resume": 1.072
+  }
+ ],
+ "far|vp9.webm|app-pre-tun": [
+  {
+   "api": 0.0,
+   "resume": 0.064
+  },
+  {
+   "api": 0.0,
+   "resume": 0.057
+  },
+  {
+   "api": 0.0,
+   "resume": 0.059
+  },
+  {
+   "api": 0.0,
+   "resume": 0.058
+  },
+  {
+   "api": 0.0,
+   "resume": 0.061
+  }
+ ]
+}

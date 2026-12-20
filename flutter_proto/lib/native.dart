@@ -1,0 +1,169 @@
+// 原生通道 "hazel/native" 的 Dart 封装（实现见 android/app/src/main/kotlin/com/aimesh/player/MainActivity.kt；
+// iOS 只实现了 physical，见 ios/Runner/AppDelegate.swift，转屏和震动用 Flutter 自带的；
+// macOS 只有「打开方式」送来的文件，见 macos/Runner/AppDelegate.swift）。
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
+const _ch = MethodChannel('hazel/native');
+
+class Native {
+  static bool get android => Platform.isAndroid;
+
+  static final _physical = StreamController<String>.broadcast();
+  /// 手机实际朝向（landscape / portrait）变化；界面锁着方向，靠它决定要不要自动进出全屏
+  static Stream<String> get physical {
+    _listen();
+    return _physical.stream;
+  }
+
+  /// 安卓 / iPhone：现在是不是画中画小窗
+  static final pipOn = ValueNotifier<bool>(false);
+  static final _pipToggle = StreamController<void>.broadcast();
+  /// 小窗上的「播放 / 暂停」被点了
+  static Stream<void> get pipToggle {
+    _listen();
+    return _pipToggle.stream;
+  }
+
+  /// 安卓：告诉系统现在离开应用时要不要缩成小窗（armed：当前屏上有片可放；playing：正在放）和画面比例
+  /// 小窗上的快进 / 快退（秒，负数是退）
+  static final _pipSkip = StreamController<double>.broadcast();
+  static Stream<double> get pipSkip => _pipSkip.stream;
+
+  /// iPhone / iPad：播放本来就要顿一下的时刻（拖进度）。原生那边借这个机会把出图换回显卡（见 HGPip.naturalBreak）
+  static void pipBreak() {
+    if (!Platform.isIOS) return;
+    _ch.invokeMethod('pipBreak').catchError((_) {});
+  }
+
+  /// iPhone / iPad：小窗的进度条要知道放到哪了、片子多长、几倍速（暂停是 0）
+  static Future<void> pipTime(double pos, double dur, double rate) async {
+    if (!Platform.isIOS) return;
+    try {
+      await _ch.invokeMethod('pipTime', {'pos': pos, 'dur': dur, 'rate': rate});
+    } catch (_) {}
+  }
+
+  static Future<void> setPip({required bool armed, required bool playing, int w = 16, int h = 9}) async {
+    if (!android && !Platform.isIOS) return;
+    _listen();
+    try {
+      await _ch.invokeMethod('setPip', {'armed': armed, 'playing': playing, 'w': w, 'h': h});
+    } catch (_) {}
+  }
+
+  /// 原生那边想记一笔的（iPhone / iPad 的诊断记录，见 iosdiag.dart）
+  static void Function(String line)? diagLog;
+
+  static bool _listening = false;
+  static void _listen() {
+    if (_listening) return;
+    _listening = true;
+    _ch.setMethodCallHandler((call) async {
+      if (call.method == 'physical') _physical.add('${call.arguments}');
+      if (call.method == 'openFile') onOpenFile?.call('${call.arguments}');
+      if (call.method == 'pip') pipOn.value = call.arguments == true;
+      if (call.method == 'pipToggle') _pipToggle.add(null);
+      if (call.method == 'pipSkip') _pipSkip.add((call.arguments as num).toDouble());
+      if (call.method == 'log') diagLog?.call('${call.arguments}');
+    });
+  }
+
+  /// macOS：访达里「用 Hazel 打开」送来的文件（file:// 地址）；安卓：别的应用「分享」过来的视频（content:// 地址）。先取走启动时攒下的，之后来的随到随送
+  static void Function(String uri)? onOpenFile;
+  static Future<void> listenOpenFiles(void Function(String uri) f) async {
+    if (!Platform.isMacOS && !Platform.isAndroid) return;
+    onOpenFile = f;
+    _listen();
+    try {
+      for (final u in (await _ch.invokeMethod<List>('takeOpened')) ?? const []) {
+        f('$u');
+      }
+    } catch (_) {}
+  }
+
+  static Future<Map<String, dynamic>> info() async {
+    if (android) return Map<String, dynamic>.from(await _ch.invokeMethod('getInfo'));
+    final p = await PackageInfo.fromPlatform();
+    return {
+      'versionCode': int.tryParse(p.buildNumber) ?? 0,
+      'versionName': p.version,
+      'model': Platform.operatingSystemVersion,
+      'sdk': 0,
+      'abi': Platform.version.split('"').last.trim(),
+    };
+  }
+
+  /// 安卓：content:// 地址对应的文件名
+  static Future<String?> displayName(String uri) async {
+    try {
+      return await _ch.invokeMethod<String>('displayName', {'uri': uri});
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 安卓：系统媒体库里的全部视频（新的在前）：{id, uri, name, duration 毫秒, size, folder}。
+  /// 没有「读取视频」权限时 ask=true 会弹系统的授权框；用户不给就返回 null
+  static Future<List<Map>?> localVideos({bool ask = true}) async {
+    try {
+      final r = await _ch.invokeMethod<List>('localVideos', {'ask': ask});
+      return r == null ? null : [for (final v in r) v as Map];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 安卓：媒体库里某个视频的缩略图（JPEG）
+  static Future<Uint8List?> videoThumb(int id) async {
+    try {
+      return await _ch.invokeMethod<Uint8List>('videoThumb', {'id': id});
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 安卓：系统文件选择器里挑一个视频，返回 content:// 地址；取消了是 null
+  static Future<String?> pickVideo() => _ch.invokeMethod<String>('pickVideo');
+
+  /// 安卓：系统文件选择器里挑一个字幕文件，抄到缓存目录（文字类的转成 UTF-8），返回路径；取消了是 null
+  static Future<String?> pickSubtitle() => _ch.invokeMethod<String>('pickSubtitle');
+
+  static Future<void> install(String path) => _ch.invokeMethod('install', {'path': path});
+  static Future<void> openInstallSettings() => _ch.invokeMethod('openInstallSettings');
+
+  static Future<Map<String, dynamic>?> exitInfo() async =>
+      android ? Map<String, dynamic>.from(await _ch.invokeMethod('exitInfo')) : null;
+  static Future<void> ackExitInfo(int newest) => _ch.invokeMethod('ackExitInfo', {'newest': newest});
+
+  /// landscape / portrait / auto
+  static Future<void> orientation(String mode) async {
+    if (Platform.isIOS) {
+      // 引擎会自己调 requestGeometryUpdate 转过去
+      return SystemChrome.setPreferredOrientations(switch (mode) {
+        'landscape' => [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight],
+        // 倒着拿也算竖屏：iPad 没有上下之分（iPhone 的清单里没有「倒竖屏」，系统不会转过去）
+        'portrait' => [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown],
+        _ => DeviceOrientation.values,
+      });
+    }
+    return _quiet('orientation', {'mode': mode});
+  }
+
+  static Future<void> vibrate([int ms = 20]) async {
+    if (Platform.isIOS) return HapticFeedback.lightImpact();
+    return _quiet('vibrate', {'ms': ms});
+  }
+
+  /// 锦上添花的调用（震动、转屏）：失败了也不影响使用，别抛出去
+  static Future<void> _quiet(String method, Map args) async {
+    if (!android) return;
+    try {
+      await _ch.invokeMethod(method, args);
+    } catch (_) {}
+  }
+}

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<dict>
+		<key>URL</key>
+		<string>https://media.infer.ing/ios/enroll</string>
+		<key>DeviceAttributes</key>
+		<array>
+			<string>UDID</string>
+			<string>PRODUCT</string>
+			<string>VERSION</string>
+			<string>DEVICE_NAME</string>
+		</array>
+	</dict>
+	<key>PayloadOrganization</key>
+	<string>Hazel 榛子</string>
+	<key>PayloadDisplayName</key>
+	<string>Hazel 设备登记 Device registration</string>
+	<key>PayloadDescription</key>
+	<string>只读取这台 iPhone 的设备号（UDID）和型号，用来把它登记到榛子测试版的安装名单。不会在手机上留下任何设置。 Reads only this iPhone's device ID (UDID) and model, to add it to the Hazel beta install list. Nothing is left on the phone.</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+	<key>PayloadUUID</key>
+	<string>BF05E46F-B2A1-428D-BE89-3BAAE894666E</string>
+	<key>PayloadIdentifier</key>
+	<string>com.aimesh.player.enroll</string>
+	<key>PayloadType</key>
+	<string>Profile Service</string>
+</dict>
+</plist>
