@@ -31,7 +31,7 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
   final slots = <int, Slot>{};
   late int index = widget.initialIndex.clamp(0, widget.films.isEmpty ? 0 : widget.films.length - 1);
   int _firstId = -1;
-  Timer? _nextTimer;
+  Timer? _nextTimer, _warmTimer;
   bool _appVisible = true;
   double speed = 1;
   bool locked = false;
@@ -79,6 +79,7 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     Store.i.removeListener(_onStore);
     removeKeyHandler(_onKey);
     _nextTimer?.cancel();
+    _warmTimer?.cancel();
     _smokeTimer?.cancel();
     for (final s in slots.values) {
       s.removeListener(_onSlot);
@@ -127,13 +128,15 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
   void prev() => _go(index - 1);
   void next() => _go(index + 1);
 
-  /// 保留当前 + 下一部；下一部停稳 2.5 秒后再建
+  /// 保留上一部 + 当前 + 下一部，和手机版一样（见 feed.dart 的 _sync）：下一部停稳 0.6 秒建，上一部划走不拆，相邻两部的数据先取
   void _sync() {
     if (!mounted) return;
     final cur = current;
     final keep = <int>{if (cur != null) cur.id};
     final nx = index + 1 < widget.films.length ? widget.films[index + 1] : null;
+    final pv = index > 0 ? widget.films[index - 1] : null;
     if (nx != null && slots.containsKey(nx.id)) keep.add(nx.id);
+    if (pv != null && slots.containsKey(pv.id)) keep.add(pv.id);
     final gone = [for (final e in slots.entries) if (!keep.contains(e.key)) e.value];
     slots.removeWhere((k, _) => !keep.contains(k));
     if (cur != null && !slots.containsKey(cur.id)) {
@@ -158,11 +161,18 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     }
     _nextTimer?.cancel();
     if (nx != null && !slots.containsKey(nx.id)) {
-      _nextTimer = Timer(const Duration(milliseconds: 2500), () {
+      _nextTimer = Timer(Duration(milliseconds: nx.localUri != null || nx.playPath != null ? FeedViewTiming.nextMs : FeedViewTiming.nextAskMs), () {
         if (!mounted || current?.id != cur?.id || slots.containsKey(nx.id)) return;
         slots[nx.id] = Slot(widget.api, nx)..addListener(_onSlot);
       });
     }
+    _warmTimer?.cancel();
+    _warmTimer = Timer(Duration(milliseconds: FeedViewTiming.warmMs), () {
+      if (!mounted || current?.id != cur?.id) return;
+      for (final f in [nx, pv]) {
+        if (f != null && !slots.containsKey(f.id)) Slot.warm(widget.api, f);
+      }
+    });
     setState(() {});
   }
 

@@ -144,6 +144,16 @@ class Slot extends ChangeNotifier {
     }
   }
 
+  /// 相邻的片子（上一部 / 下一部）先把数据取回来，不建播放器：片头和续播落点到了本机代理手里，
+  /// 划过去时播放器一建好就有数据，不用再等网络。只管列表里带了播放地址的（不用问服务端，也就不会叫醒它转码）
+  static void warm(Api api, Film f) {
+    final path = f.playPath;
+    if (f.localUri != null || path == null || path.contains('.m3u8')) return;
+    final h = Store.i.histOf(f.id);
+    final t = (h != null && h.ep == 1 ? h.t : 0).toDouble();
+    MediaProxy.i.prefetch('${api.keyed}$path', at: f.playDuration > 0 ? resumeFrom(t, f.playDuration) : 0);
+  }
+
   Future<void> _start() async {
     final mine = ++_opens;
     bool stale() => _disposed || mine != _opens;
@@ -724,6 +734,11 @@ class Slot extends ChangeNotifier {
 
 /* ───────────── 信息流 ───────────── */
 
+/// 切片的几个时间（毫秒；测试里可调）：下一部停稳多久建播放器（要先问服务端的另算）、相邻两部停稳多久先取数据
+class FeedViewTiming {
+  static int nextMs = 600, nextAskMs = 2500, warmMs = 250;
+}
+
 class FeedController {
   void Function(int id, {bool animate})? _jump;
   void Function(int index, {bool animate})? _jumpIndex;
@@ -785,7 +800,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   int _pagesGen = 0;
   late int index = widget.initialIndex;
   final slots = <int, Slot>{}; // 按片子 id
-  Timer? _nextTimer;
+  Timer? _nextTimer, _warmTimer;
   bool _appVisible = true;
   late int _firstId = widget.films.isNotEmpty ? widget.films[widget.initialIndex].id : -1;
 
@@ -992,13 +1007,22 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     _sync();
   }
 
-  /// 保留当前 + 下一部；当前这部马上建，下一部停稳 2.5 秒后再建
+  /// 下一部停稳多久再建播放器；相邻两部停稳多久先把数据取回来（测试里调）
+  static int get nextMs => FeedViewTiming.nextMs;
+  static int get nextAskMs => FeedViewTiming.nextAskMs;
+  static int get warmMs => FeedViewTiming.warmMs;
+
+  /// 保留上一部 + 当前 + 下一部，上下划都是现成的：当前这部马上建；下一部停稳 0.6 秒后建
+  /// （要先问服务端才知道地址的还是等 2.5 秒：那一问会叫醒它转码，快速划过的片不去叫）；
+  /// 上一部不另建，只是划走时不拆（停着，往回划接着放）。相邻两部的数据停稳 0.25 秒就先取（不建播放器）
   void _sync() {
     if (!mounted) return;
     final cur = current;
     final keep = <int>{if (cur != null) cur.id};
     final next = index + 1 < widget.films.length ? widget.films[index + 1] : null;
+    final prev = index > 0 ? widget.films[index - 1] : null;
     if (next != null && slots.containsKey(next.id)) keep.add(next.id);
+    if (prev != null && slots.containsKey(prev.id)) keep.add(prev.id);
     final gone = [for (final e in slots.entries) if (!keep.contains(e.key)) e.value];
     slots.removeWhere((k, _) => !keep.contains(k));
     if (cur != null && !slots.containsKey(cur.id)) {
@@ -1024,11 +1048,18 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     }
     _nextTimer?.cancel();
     if (next != null && !slots.containsKey(next.id)) {
-      _nextTimer = Timer(const Duration(milliseconds: 2500), () {
+      _nextTimer = Timer(Duration(milliseconds: next.localUri != null || next.playPath != null ? nextMs : nextAskMs), () {
         if (!mounted || current?.id != cur?.id || slots.containsKey(next.id)) return;
         slots[next.id] = Slot(widget.api, next)..addListener(_onSlot);
       });
     }
+    _warmTimer?.cancel();
+    _warmTimer = Timer(Duration(milliseconds: warmMs), () {
+      if (!mounted || current?.id != cur?.id) return;
+      for (final f in [next, prev]) {
+        if (f != null && !slots.containsKey(f.id)) Slot.warm(widget.api, f);
+      }
+    });
     _updatePip();
     setState(() {});
   }
@@ -1139,6 +1170,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     if (_pipKey.startsWith('true')) Native.setPip(armed: false, playing: false);
     _smokeTimer?.cancel();
     _nextTimer?.cancel();
+    _warmTimer?.cancel();
     if (fullscreen) {
       fullscreenOn.value = false;
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
