@@ -658,12 +658,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inQueue => 'In Up Next';
 
   @override
-  String get inQueueShort => 'Added';
-
-  @override
-  String get upNext => 'Up Next';
-
-  @override
   String get details => 'Details';
 
   @override
@@ -748,12 +742,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lockControls => 'Lock controls';
-
-  @override
-  String get removedFromQueueLong => 'Removed from Up Next';
-
-  @override
-  String get addedToQueue => 'Added to Up Next';
 
   @override
   String get landscape => 'Landscape';

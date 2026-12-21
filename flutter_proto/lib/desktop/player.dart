@@ -508,7 +508,7 @@ class _StageState extends State<_Stage> {
 
   Widget _rail(BuildContext context) {
     final f = widget.film;
-    final fav = Store.i.isFav(f.id), queued = Store.i.inQueue(f.id);
+    final fav = Store.i.isFav(f.id);
     final subOn = Store.i.subMode != SubMode.off && subs?.ready == true;
     final n = feed.widget.films.length;
     return Padding(
@@ -524,17 +524,6 @@ class _StageState extends State<_Stage> {
         if (!f.local) ...[
         const SizedBox(height: 18),
         _railItem(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, feed.toggleFav, color: fav ? Brand.kernel : null),
-        // 只有首页的浏览流给「待播」（见 FeedView.queue）；点进来专门看的那部不给
-        if (feed.widget.queue)
-          _railItem(queued ? Icons.playlist_add_check_rounded : Icons.playlist_add_rounded, queued ? L.inQueue : L.upNext, () {
-            if (queued) {
-              Store.i.dequeue(f.id);
-              toast(L.removedFromQueue);
-            } else {
-              Store.i.enqueue(f);
-              toast(L.addedToQueueNth(Store.i.queue.length));
-            }
-          }, color: queued ? Brand.shell : null),
         if (subs?.caps != null)
           _railItem(Icons.subtitles_rounded, L.subtitles, () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
         _railItem(Icons.info_outline_rounded, L.details, () => showDetails(context, feed.widget.api, f)),

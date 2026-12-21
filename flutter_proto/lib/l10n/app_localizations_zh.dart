@@ -628,12 +628,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inQueue => '已在待播';
 
   @override
-  String get inQueueShort => '已在队列';
-
-  @override
-  String get upNext => '待播';
-
-  @override
   String get details => '详情';
 
   @override
@@ -717,12 +711,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lockControls => '锁定操作';
-
-  @override
-  String get removedFromQueueLong => '已移出待播队列';
-
-  @override
-  String get addedToQueue => '已加入待播队列';
 
   @override
   String get landscape => '横屏';

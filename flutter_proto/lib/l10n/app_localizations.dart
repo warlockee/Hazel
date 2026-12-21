@@ -1325,18 +1325,6 @@ abstract class AppLocalizations {
   /// **'已在待播'**
   String get inQueue;
 
-  /// No description provided for @inQueueShort.
-  ///
-  /// In zh, this message translates to:
-  /// **'已在队列'**
-  String get inQueueShort;
-
-  /// No description provided for @upNext.
-  ///
-  /// In zh, this message translates to:
-  /// **'待播'**
-  String get upNext;
-
   /// No description provided for @details.
   ///
   /// In zh, this message translates to:
@@ -1498,18 +1486,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'锁定操作'**
   String get lockControls;
-
-  /// No description provided for @removedFromQueueLong.
-  ///
-  /// In zh, this message translates to:
-  /// **'已移出待播队列'**
-  String get removedFromQueueLong;
-
-  /// No description provided for @addedToQueue.
-  ///
-  /// In zh, this message translates to:
-  /// **'已加入待播队列'**
-  String get addedToQueue;
 
   /// No description provided for @landscape.
   ///

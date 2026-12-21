@@ -754,7 +754,6 @@ class FeedView extends StatefulWidget {
     this.header,
     this.bottomInset = 0,
     this.autoNext = false,
-    this.queue = false,
     this.onSearch,
   });
   final Api api;
@@ -774,9 +773,6 @@ class FeedView extends StatefulWidget {
   final double bottomInset;
   /// 播完自动下一部（从搜索 / 历史等点进来的播放页）
   final bool autoNext;
-  /// 画面旁边给不给「待播」按钮。只有首页的浏览流给：划到一部想看但现在不看的，点一下留着，之后它自己排上来。
-  /// 点进来专门看的那部不给——正在看的片加进待播没有意义，名字还容易让人以为是「下一部放什么」。手机和桌面一样
-  final bool queue;
   final VoidCallback? onSearch;
 
   /// 桌面上换成桌面版播放器（同样的参数和回调，外面的首页 / 播放页逻辑不用变）
@@ -1856,23 +1852,13 @@ class _OverlayState extends State<_Overlay> {
             ),
             _bar(),
             const SizedBox(height: 6),
-            // 一排操作，放在画面外面：收藏、待播、字幕、音轨、更多
+            // 一排操作，放在画面外面：收藏、字幕、音轨、更多（「待播」只在片库和详情里加：正在放的片旁边放一个「待播」，容易被当成「下一部放什么」）
             Row(children: [
               if (!f.local) ...[
                 _actBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, () {
                   st.toggleFav(f.id);
                   toast(st.isFav(f.id) ? L.favorited : L.unfavorited);
                 }, color: fav ? Brand.kernel : null),
-                if (feed.widget.queue)
-                  _actBtn(Icons.playlist_add_rounded, st.inQueue(f.id) ? L.inQueueShort : L.upNext, () {
-                    if (st.inQueue(f.id)) {
-                      st.dequeue(f.id);
-                      toast(L.removedFromQueueLong);
-                    } else {
-                      st.enqueue(f);
-                      toast(L.addedToQueue);
-                    }
-                  }, color: st.inQueue(f.id) ? Brand.kernel : null),
               ],
               if (subs?.caps != null) _actBtn(Icons.subtitles_outlined, L.subtitles, () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
               if (s.showTracks) _actBtn(Icons.graphic_eq_rounded, L.tracks, () => showTrackMenu(context, s)),

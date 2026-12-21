@@ -367,7 +367,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       onIndex: _onIndex,
       onNeedMore: _more,
       onEnded: _onEnded,
-      queue: true,
       onSearch: widget.onSearch,
       header: (ctx, i) => Positioned(
         top: pad.top + 10,
@@ -474,7 +473,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             onIndex: _onIndex,
             onNeedMore: _more,
             onEnded: _onEnded,
-            queue: true,
             onSearch: widget.onSearch,
             header: (ctx, i) => open
                 ? const SizedBox.shrink()
