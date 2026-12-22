@@ -8,23 +8,16 @@
 <title>Home library invitation · Hazel Video Player</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%23D08A3C'/%3E%3Cg transform='translate%2818 14.4%29 scale%28.82%29'%3E%3Cpath d='M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z' fill='%2316110D'/%3E%3Cpath d='M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z' fill='%23F3E9DC'/%3E%3Cpath d='M100 34l5-18' stroke='%23F3E9DC' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M88 102l36 21-36 21z' fill='%23D08A3C'/%3E%3C/g%3E%3C/svg%3E">
 <style>
-body{margin:0;background:#16110D;color:#F3E9DC;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:max(24px,env(safe-area-inset-top)) 20px 40px}
-main{max-width:520px;margin:0 auto}
-h1{font-size:26px;margin:24px 0 8px}
-p{color:#B9A792;margin:10px 0}
-b{color:#F3E9DC}
-.btn{display:block;text-align:center;background:#D08A3C;color:#1E1208;text-decoration:none;font-weight:700;padding:15px;border-radius:14px;margin-top:20px;border:0;font-size:16px;width:100%;cursor:pointer}
-.btn.alt{background:#2B211A;color:#F3E9DC}
-.card{background:#221A14;border-radius:14px;padding:16px;margin-top:20px}
+.btn{box-sizing:border-box;display:block;width:100%;max-width:520px;text-align:center;text-decoration:none;margin-top:18px;border:0;font-family:inherit;cursor:pointer}
+.btn.alt{background:none;color:var(--text);border:1px solid var(--line)}
+.btn.alt:hover{border-color:var(--pri);color:var(--pri)}
+.card{box-sizing:border-box;max-width:520px;background:var(--card);border-radius:3px;padding:18px 20px;margin-top:20px}
 .kv{display:flex;justify-content:space-between;gap:12px;margin:6px 0;word-break:break-all}
-.kv span{color:#B9A792;flex:none}
-code{font-size:18px;letter-spacing:1px;color:#F3E9DC}
+.kv span{color:var(--mut);flex:none}
+code{font-size:18px;letter-spacing:1px;color:var(--text)}
 .qr{width:220px;height:220px;margin:12px auto 0}
-.qr svg{width:100%;height:100%;border-radius:8px}
+.qr svg{width:100%;height:100%}
 [hidden]{display:none!important}
-.quietnav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 22px;font-size:14px}
-.quietnav a{display:inline-block;color:#F0B56A;font-weight:500;background:none;margin:0;padding:6px 0;text-decoration:none}
-.quietnav a:hover,.minorlinks a:hover{text-decoration:underline}
 </style>
 <link rel="stylesheet" href="paper.css">
 </head>
@@ -56,7 +49,7 @@ code{font-size:18px;letter-spacing:1px;color:#F3E9DC}
   <p data-zh="你收到了来自 &lt;b id=&quot;host&quot;&gt;&lt;/b&gt; 的片库邀请。此邀请仅用于在榛子视频播放器里访问这座片库。">You’ve been invited to connect Hazel Video Player to <b id="host"></b>. This invitation is only for accessing that library.</p>
   <div id="phone" hidden>
     <a class="btn" id="open" data-zh="在榛子视频播放器中打开">Open in Hazel Video Player</a>
-    <p data-zh="还没安装播放器？&lt;a href=&quot;/#download&quot; style=&quot;color:#F0B56A&quot;&gt;下载榛子&lt;/a&gt;后回到这里，连接片库。">Need the player? <a href="/#download" style="color:#F0B56A">Download Hazel</a>, then return here to connect the library.</p>
+    <p data-zh="还没安装播放器？&lt;a href=&quot;/#download&quot; style=&quot;color:var(--pri)&quot;&gt;下载榛子&lt;/a&gt;后回到这里，连接片库。">Need the player? <a href="/#download" style="color:var(--pri)">Download Hazel</a>, then return here to connect the library.</p>
   </div>
   <div id="desk" hidden>
     <div class="card">

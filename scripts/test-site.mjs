@@ -20,7 +20,7 @@ test("首页：HTML、不缓存、安全头", async () => {
   assert.match(r.headers.get("content-security-policy"), /default-src 'none'/);
   const html = await r.text();
   assert.ok(html.includes("下载安卓版") && html.includes("怎么安装"));
-  assert.ok(html.includes('data-en="Download for Android"'), "带英文文案");
+  assert.ok(html.includes("Download for Android"), "带英文文案");
   assert.ok(!/https?:\/\/(?!(get\.)?hazel\.direct\/)[^"'\s)]+/.test(html.replace(/xmlns='http:\/\/www\.w3\.org[^']*'/g, "").replace(/http:\/\/www\.w3\.org\/2000\/svg/g, "")), "页面不引用外部地址");
 });
 
