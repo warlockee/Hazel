@@ -287,8 +287,7 @@ class _LibraryPageState extends State<LibraryPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
               child: Row(children: [
-                Text(L.queueSummary(qs.length), style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                const Spacer(),
+                Expanded(child: Text(L.queueSummary(qs.length), style: const TextStyle(color: Colors.grey, fontSize: 12))),
                 TextButton(
                   onPressed: () {
                     if (confirm.tap('clear')) Store.i.clearQueue();

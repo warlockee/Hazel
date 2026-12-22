@@ -2,8 +2,8 @@
 # 缓存文件名带校验和：同一个发布里的包换过之后，旧缓存不会被误用。
 all: Frameworks/*.xcframework Frameworks/.symlinks
 
-MPV_XCFRAMEWORKS_VERSION=libmpv-0.40.0-1
-MPV_XCFRAMEWORKS_SHA256SUM=90874c0393e8f829fe0201a7f432a22ae6fa9b11d46faacbc87bb96801695038
+MPV_XCFRAMEWORKS_VERSION=libmpv-0.40.0-3
+MPV_XCFRAMEWORKS_SHA256SUM=1c39267447058d80b0984ec080399094e5565c51af5625884a474cace5658670
 
 .cache/xcframeworks/libmpv-xcframeworks-${MPV_XCFRAMEWORKS_SHA256SUM}-macos-universal.tar.gz:
 	mkdir -p .cache/xcframeworks

@@ -240,6 +240,10 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
         MediaProxy.tailBytes = 64 * 1024;
       }
       await np.setProperty('hr-seek', 'no');
+      // 打开 / 跳转后第一帧解出来就上屏：原版要等第二帧也解出来（为了算帧间隔），跳转还要等旧画面到它的上屏时刻。
+      // 这个开关是我们给内核加的（scripts/libmpv/desktop/patches/mpv-quick-first-frame.patch）。局域网软解首帧 52 → 46 毫秒、
+      // 跳转 39 → 28；Windows 硬解跳转（HEVC / VP9 / AV1）30 上下 → 12 上下。画面逐帧一样，音画差和掉帧也一样
+      await np.setProperty('video-quick-first-frame', 'yes');
       // 缓存只放内存：media_kit 默认还想写磁盘，手机上建不出来，每部片白报一次错
       await np.setProperty('cache-on-disk', 'no');
     }

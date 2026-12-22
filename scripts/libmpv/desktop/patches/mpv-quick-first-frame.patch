@@ -1,0 +1,168 @@
+diff --git a/options/options.h b/options/options.h
+--- a/options/options.h
++++ b/options/options.h
+@@ -249,6 +249,7 @@
+     int autosync;
+     int frame_dropping;
+     bool video_latency_hacks;
++    bool video_quick_first_frame;
+     int term_osd;
+     bool term_osd_bar;
+     char *term_osd_bar_chars;
+diff --git a/options/options.c b/options/options.c
+--- a/options/options.c
++++ b/options/options.c
+@@ -790,6 +790,7 @@
+         {"decoder", 2},
+         {"decoder+vo", 3})},
+     {"video-latency-hacks", OPT_BOOL(video_latency_hacks)},
++    {"video-quick-first-frame", OPT_BOOL(video_quick_first_frame)},
+ 
+     {"untimed", OPT_BOOL(untimed)},
+ 
+diff --git a/player/video.c b/player/video.c
+--- a/player/video.c
++++ b/player/video.c
+@@ -16,6 +16,8 @@
+  */
+ 
+ #include <stddef.h>
++#include <string.h>
++#include "demux/stheader.h"
+ #include <stdbool.h>
+ #include <inttypes.h>
+ #include <math.h>
+@@ -88,9 +90,9 @@
+     return 0;
+ }
+ 
+-static void vo_chain_reset_state(struct vo_chain *vo_c)
+-{
+-    vo_seek_reset(vo_c->vo);
++static void vo_chain_reset_state(struct vo_chain *vo_c, bool quick)
++{
++    vo_seek_reset(vo_c->vo, quick);
+     vo_c->underrun = false;
+     vo_c->underrun_signaled = false;
+ }
+@@ -98,7 +100,7 @@
+ void reset_video_state(struct MPContext *mpctx)
+ {
+     if (mpctx->vo_chain) {
+-        vo_chain_reset_state(mpctx->vo_chain);
++        vo_chain_reset_state(mpctx->vo_chain, mpctx->opts->video_quick_first_frame);
+         struct track *t = mpctx->vo_chain->track;
+         if (t && t->dec)
+             mp_decoder_wrapper_set_play_dir(t->dec, mpctx->play_dir);
+@@ -388,7 +390,19 @@
+         }
+     }
+     mpctx->time_frame += frame_time / mpctx->video_speed;
+-    if (mpctx->ao_chain && !mpctx->ao_chain->delaying_audio_start)
++    // With normal lookahead the first interval is accounted for when
++    // shifting the first picture, BEFORE audio_start_ao() can defer an
++    // early video start. Quick start can discover that interval afterwards.
++    // Account for it once at the same logical position in the timeline.
++    // Leave subsequent frames and discontinuities on the normal path.
++    bool first_interval = mpctx->opts->video_quick_first_frame &&
++        mpctx->num_past_frames == 1 && mpctx->video_status == STATUS_PLAYING &&
++        mpctx->audio_status == STATUS_READY && !is_sparse &&
++        frame_time > 0 && frame_time <= 0.1 && mpctx->video_out &&
++        mpctx->video_out->opts->video_sync == VS_DEFAULT &&
++        vo_get_num_req_frames(mpctx->video_out) <= 1;
++    if (mpctx->ao_chain &&
++        (!mpctx->ao_chain->delaying_audio_start || first_interval))
+         mpctx->delay -= frame_time;
+     if (mpctx->video_status >= STATUS_PLAYING)
+         adjust_sync(mpctx, pts, frame_time);
+@@ -425,6 +439,30 @@
+ 
+     if (mpctx->vo_chain && mpctx->vo_chain->is_sparse)
+         return 1;
++
++    // After open/seek the first frame is ready for an audio-synced VO.
++    // AV1 can have a large group of invisible references right after its
++    // first keyframe. Avoid holding the next decoded display frame for a
++    // third PTS when its observed interval matches the container cadence.
++    // All frames still go through normal scheduling, drop checks and flip.
++    if (mpctx->opts->video_quick_first_frame &&
++        mpctx->video_out->opts->video_sync == VS_DEFAULT &&
++        vo_get_num_req_frames(mpctx->video_out) <= 1) {
++        if (mpctx->video_status == STATUS_SYNCING)
++            return 1;
++        if (mpctx->num_past_frames == 1 && mpctx->num_next_frames == 1 &&
++            mpctx->vo_chain && mpctx->vo_chain->track && mpctx->vo_chain->filter) {
++            struct sh_stream *sh = mpctx->vo_chain->track->stream;
++            const char *codec = sh && sh->codec ? sh->codec->codec : NULL;
++            double fps = mpctx->vo_chain->filter->container_fps;
++            double pts = mpctx->next_frames[0]->pts;
++            double prev = mpctx->past_frames[0].pts;
++            if (codec && !strcmp(codec, "av1") && fps >= 20 && fps <= 31 &&
++                prev != MP_NOPTS_VALUE && pts != MP_NOPTS_VALUE &&
++                fabs((pts - prev) * fps - 1.0) < 0.04)
++                return 1;
++        }
++    }
+ 
+     // Normally require at least 2 frames, so we can compute a frame duration.
+     int min = 2;
+diff --git a/video/out/vo.h b/video/out/vo.h
+--- a/video/out/vo.h
++++ b/video/out/vo.h
+@@ -541,7 +541,7 @@
+ bool vo_has_frame(struct vo *vo);
+ void vo_redraw(struct vo *vo);
+ bool vo_want_redraw(struct vo *vo);
+-void vo_seek_reset(struct vo *vo);
++void vo_seek_reset(struct vo *vo, bool quick);
+ void vo_destroy(struct vo *vo);
+ void vo_set_paused(struct vo *vo, bool paused);
+ int64_t vo_get_drop_count(struct vo *vo);
+diff --git a/video/out/vo.c b/video/out/vo.c
+--- a/video/out/vo.c
++++ b/video/out/vo.c
+@@ -165,6 +165,7 @@
+     int64_t wakeup_pts;             // time at which to pull frame from decoder
+ 
+     bool rendering;                 // true if an image is being rendered
++    bool end_old_wait;              // seek interrupted this render's flip timer
+     struct vo_frame *frame_queued;  // should be drawn next
+     int req_frames;                 // VO's requested value of num_frames
+     uint64_t current_frame_id;
+@@ -905,7 +906,10 @@
+ {
+     struct vo_internal *in = vo->in;
+     mp_mutex_lock(&in->lock);
+-    while (target > mp_time_ns()) {
++    // A seek invalidates the old frame's deadline. Finish the pending
++    // draw/flip pair, then service the new position immediately. Never
++    // skip the flip or the player's wait for the newly displayed frame.
++    while (!in->end_old_wait && target > mp_time_ns()) {
+         if (in->queued_events & VO_EVENT_LIVE_RESIZING)
+             break;
+         if (mp_cond_timedwait_until(&in->wakeup, &in->lock, target))
+@@ -1033,6 +1037,7 @@
+         mp_mutex_lock(&in->lock);
+         in->dropped_frame = prev_drop_count < vo->in->drop_count;
+         in->rendering = false;
++        in->end_old_wait = false;
+ 
+         update_vsync_timing_after_swap(vo, &vsync);
+     }
+@@ -1268,13 +1273,15 @@
+     return r;
+ }
+ 
+-void vo_seek_reset(struct vo *vo)
++void vo_seek_reset(struct vo *vo, bool quick)
+ {
+     struct vo_internal *in = vo->in;
+     mp_mutex_lock(&in->lock);
+     forget_frames(vo);
+     reset_vsync_timings(vo);
+     in->send_reset = true;
++    if (quick && in->rendering)
++        in->end_old_wait = true;
+     wakeup_locked(vo);
+     mp_mutex_unlock(&in->lock);
+ }

@@ -12,6 +12,8 @@
 #   mpv.patch           ① media_kit 要的 mpv_lavc_set_java_vm（把 Java 虚拟机交给 FFmpeg，硬解靠它）
 #                       ② 换画面输出后先跳回关键帧再解码（原来是先喂一次解码器再跳；有的系统解码器收到非关键帧就不再吐数据，
 #                          FFmpeg 会原地死等，整个播放器卡死——安卓模拟器必现）
+#   mpv-quick-first-frame.patch（和桌面共用，在 ../desktop/patches/）  打开 / 跳转后第一帧解出来就上屏，不再等第二帧；
+#                       跳转时不等旧画面的上屏时刻。由 video-quick-first-frame 这个开关控制，App 里打开
 # FFmpeg 的编译选项（开哪些解码器 / 格式）用的是 media-kit 的 default 档，和旧内核一样。
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -45,7 +47,7 @@ get libass     0.17.1      https://github.com/libass/libass.git &
 get libplacebo v7.349.0    https://code.videolan.org/videolan/libplacebo.git "--recursive --shallow-submodules" &
 get mpv        v0.40.0     https://github.com/mpv-player/mpv.git &
 wait
-git -C "$B/deps/mpv" checkout -q . && git -C "$B/deps/mpv" apply "$HERE/mpv.patch"
+git -C "$B/deps/mpv" checkout -q . && git -C "$B/deps/mpv" apply "$HERE/mpv.patch" "$HERE/../desktop/patches/mpv-quick-first-frame.patch"
 
 run() { docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$WORK:$WORK" -v "$SDK:/sdk:ro" -w "$B" hazel-mpvbuild ./build.sh "$@"; }
 STRIP="$SDK/ndk/$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
