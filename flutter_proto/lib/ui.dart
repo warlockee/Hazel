@@ -19,7 +19,7 @@ ThemeData buildTheme(bool dark) {
     brightness: dark ? Brightness.dark : Brightness.light,
     colorScheme: cs,
     scaffoldBackgroundColor: cs.surface,
-    appBarTheme: AppBarTheme(titleTextStyle: Brand.title(26, cs.onSurface)),
+    appBarTheme: AppBarTheme(centerTitle: false, titleTextStyle: Brand.title(26, cs.onSurface)),
     useMaterial3: true,
     filledButtonTheme: brandFilled(cs.onSurface, cs.surface),
     outlinedButtonTheme: brandOutlined(cs.onSurface),

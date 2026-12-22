@@ -56,7 +56,7 @@ ThemeData buildDeskTheme(bool dark) {
     fontFamilyFallback: fonts,
     visualDensity: VisualDensity.compact,
     splashFactory: NoSplash.splashFactory,
-    appBarTheme: AppBarTheme(titleTextStyle: Brand.title(24, t.on), backgroundColor: t.bg, surfaceTintColor: Colors.transparent, elevation: 0, scrolledUnderElevation: 0),
+    appBarTheme: AppBarTheme(centerTitle: false, titleTextStyle: Brand.title(24, t.on), backgroundColor: t.bg, surfaceTintColor: Colors.transparent, elevation: 0, scrolledUnderElevation: 0),
     dialogTheme: DialogThemeData(backgroundColor: t.s1, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Brand.r3))),
     popupMenuTheme: PopupMenuThemeData(color: t.s2, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Brand.r3))),
     filledButtonTheme: brandFilled(t.on, t.bg),
