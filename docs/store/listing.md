@@ -95,8 +95,9 @@ The app does not collect any data; diagnostics a user chooses to send go to the 
 
 ## 各家问卷怎么答
 
-- **数据收集 / 数据安全（App Store 隐私标签、Google Play 数据安全表）**：不收集任何数据；不与第三方共享；没有第三方 SDK。
-  依据见隐私政策：崩溃报告和诊断只发给用户自己连的那台服务器。
+- **数据收集 / 数据安全（App Store 隐私标签、Google Play 数据安全表）**：没有广告和第三方统计 SDK，不卖不共享；崩溃报告和诊断只发给用户自己连的那台服务器。
+  **别直接勾「不收集任何数据」**：远程直连时牵线服务（broker.hazel.direct）会临时处理设备标识和 IP，网络探测会用 Cloudflare、Google 的 STUN。
+  各家对「临时处理、不留存」算不算收集规则不同，照问卷的定义逐项答，并且和隐私政策保持一致。
 - **加密（苹果出口合规）**：只用系统自带的 HTTPS 和标准加密，属于豁免（Info.plist 里已声明 `ITSAppUsesNonExemptEncryption = false`）。
 - **年龄分级**：App 本身没有内容；选「无限制的网络访问：否」、各项内容「无」。用户自己的片库不算 App 提供的内容。
   （苹果可能按「能播放用户自有的任意视频」给 4+ / 12+，以问卷结果为准。）
@@ -105,7 +106,12 @@ The app does not collect any data; diagnostics a user chooses to send go to the 
 - **安卓权限说明**：读取视频（`READ_MEDIA_VIDEO`）——用 Hazel 打开手机里的视频文件；没有后台定位、没有「安装未知应用」。
 - **Microsoft Store 受限功能 `runFullTrust`**：说明填 `Hazel is a packaged Win32 (Flutter) desktop app; full trust is required to run the desktop executable.`
 
+## 截图和成套材料
+
+2026-12-22 按 1.9.44 的界面整套重做：三个商店的截图（手机、平板、电脑，中英各一套）、文案、图标、置顶图、横幅、审核说明、问卷答案、字段清单。
+在 alien-hub 的 `/data/chrome/config/hazel-store-kit/`（chrome-box 里是 `~/hazel-store-kit/`），以那一套为准；本页的文案是早一版的草稿。
+播放页、片库、「我的」这些界面改了以后要重拍，工具在 alien-hub 的 `~/.hazel/store-kit-rig/`。
+
 ## 还没做的
 
-- 截图：iPhone 6.9"、iPad 13"、Mac、安卓手机（至少 2 张）、Windows（至少 1 张）；Google Play 还要 1024×500 的置顶大图和 512×512 图标。用演示服务器的片库拍。
 - 苹果、微软两边的 App 记录建好以后：把包传上去跑各家自己的校验（现在只做到本机签名、安装、播放）。
