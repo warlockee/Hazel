@@ -596,7 +596,7 @@ class _StageState extends State<_Stage> {
         // 和手机上一样的四个、一样的顺序
         if (!f.local) ...[
         _railItem(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, feed.toggleFav, color: fav ? Brand.kernel : null),
-        _railItem(Icons.video_library_outlined, L.related, feed.toggleDetails, color: feed.details ? Brand.kernel : null),
+        _railItem(Icons.grid_view_rounded, L.related, feed.toggleDetails, color: feed.details ? Brand.kernel : null),
         ],
         _railItem(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
         _railItem(Icons.more_horiz_rounded, L.more, () => showMoreMenu(context, s, subs, onLock: feed.lock)),

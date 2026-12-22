@@ -2007,7 +2007,7 @@ class _OverlayState extends State<_Overlay> {
             Row(children: [
               if (!f.local) ...[
                 _actBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, _toggleFav, color: fav ? Brand.kernel : null),
-                _actBtn(Icons.video_library_outlined, L.related, feed.openDetails),
+                _actBtn(Icons.grid_view_rounded, L.related, feed.openDetails),
               ],
               _actBtn(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
               _actBtn(Icons.more_horiz_rounded, L.more, _moreMenu),
@@ -2123,7 +2123,7 @@ class _OverlayState extends State<_Overlay> {
               ),
               if (!f.local) ...[
                 _fullBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, _toggleFav, on: fav),
-                _fullBtn(Icons.video_library_outlined, L.related, feed.detailsOn ? feed.closeDetails : feed.openDetails, on: feed.detailsOn, text: roomy),
+                _fullBtn(Icons.grid_view_rounded, L.related, feed.detailsOn ? feed.closeDetails : feed.openDetails, on: feed.detailsOn, text: roomy),
               ],
               _fullBtn(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), on: s.loopA != null, text: roomy),
               _fullBtn(Icons.more_horiz_rounded, L.more, _moreMenu),

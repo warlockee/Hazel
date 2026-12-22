@@ -411,7 +411,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subRegen => 'Regenerate';
 
   @override
-  String get subGenerate => 'Generate Chinese subtitles';
+  String get subGenerate => 'Generate subtitles';
 
   @override
   String get subtitles => 'Subtitles';

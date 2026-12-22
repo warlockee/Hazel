@@ -127,7 +127,7 @@
   "subLangTip": "Language detection may be less accurate if the video starts with music or silence. Choose the language if you know it.",
   "back": "Back",
   "subRegen": "Regenerate",
-  "subGenerate": "Generate Chinese subtitles",
+  "subGenerate": "Generate subtitles",
   "subtitles": "Subtitles",
   "disconnectTitle": "Disconnect?",
   "disconnectBody": "You'll need this server's access code to reconnect. Your favorites and watch history will stay on this device. To switch servers without disconnecting, choose “Switch server”.",
