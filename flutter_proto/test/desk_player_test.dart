@@ -13,6 +13,7 @@ import 'package:hazel/lang.dart';
 import 'package:hazel/store.dart';
 import 'package:hazel/subtitles.dart';
 import 'package:hazel/ui.dart';
+import 'package:media_kit/media_kit.dart' show SubtitleTrack;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart' show VideoPlayer;
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -55,19 +56,20 @@ void main() {
     }
   }
 
-  Future<CountingPlayers> open(WidgetTester t, Size window) async {
+  Future<CountingPlayers> open(WidgetTester t, Size window, [Film? which]) async {
+    final f = which ?? film;
     t.view.physicalSize = window;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final fake = CountingPlayers();
     VideoPlayerPlatform.instance = fake;
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: FeedView(api: api, films: [film], active: true))));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: FeedView(api: api, films: [f], active: true))));
     for (var i = 0; i < 20 && fake.opens.isEmpty; i++) {
       await settle(t, 1);
     }
     await settle(t);
     expect(fake.opens, hasLength(1), reason: '前提：播放器打开了');
-    expect(find.text(film.title), findsOneWidget, reason: '前提：片名在画面上');
+    expect(find.text(f.title), findsOneWidget, reason: '前提：片名在画面上');
     return fake;
   }
 
@@ -122,6 +124,21 @@ void main() {
     await close(t);
   });
 
+  testWidgets('控件显示着的时候，字幕在片名上面，不叠在一起；片名两行也一样', (t) async {
+    for (final title in ['片名', '很长的片名' * 40]) {
+      await open(t, const Size(1280, 800), Film(id: 7, title: title, tags: const ['电影'], playPath: '/media/vfile/7/f.mkv', playDuration: 600));
+      final slot = t.state<DeskFeedState>(find.byType(FeedView)).slot!;
+      slot.subTracks = [SubtitleTrack('1', null, null)];
+      slot.preferEmb = true;
+      slot.embSub.value = '一句字幕';
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      slot.notifyListeners();
+      await settle(t);
+      expect(t.getRect(find.text('一句字幕')).bottom, lessThanOrEqualTo(t.getRect(find.text(title)).top));
+      await close(t);
+    }
+  });
+
   testWidgets('边看边挑：详情从右边推出来，画面让到左边、不停；点推荐就地换片，面板留着；Esc 收起，片库抽屉放回来', (t) async {
     t.view.physicalSize = const Size(1280, 800);
     t.view.devicePixelRatio = 1;
@@ -163,6 +180,24 @@ void main() {
     expect(sheetOpen(), isFalse);
     expect(deskDrawer.value, isTrue, reason: '关掉以后片库抽屉没放回来');
     await close(t);
+  });
+
+  testWidgets('窗口不宽也不盖画面：面板收窄，画面让到左边，底下的按钮放得下', (t) async {
+    for (final w in const [698.0, 640.0, 900.0]) {
+      await open(t, Size(w, 656));
+      await t.tap(find.text(L.related));
+      await settle(t, 8);
+      final panel = t.getRect(find.byType(DetailsPanel)), video = t.getRect(find.byType(VideoPlayer));
+      expect(video.right, lessThanOrEqualTo(panel.left), reason: '窗口 $w：面板盖住了画面');
+      expect(t.takeException(), isNull, reason: '窗口 $w：有东西放不下');
+      final m = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await m.addPointer(location: Offset.zero);
+      await m.moveTo(t.getCenter(find.byWidgetPredicate((x) => x is Icon && [Icons.volume_up_rounded, Icons.volume_off_rounded, Icons.volume_down_rounded].contains(x.icon))));
+      await settle(t, 8);
+      expect(t.takeException(), isNull, reason: '窗口 $w：音量条滑出来以后放不下');
+      await m.removePointer();
+      await close(t);
+    }
   });
 
   testWidgets('竖屏的面板：不放当前这部的封面；按住往下拖、列表在顶上再往下拉，都是在收它', (t) async {

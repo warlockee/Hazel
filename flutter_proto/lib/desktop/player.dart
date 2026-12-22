@@ -1,6 +1,6 @@
 // 桌面版播放器：FeedView 在桌面上的实现（参数、回调和安卓版一样，首页 / 播放页的逻辑共用）。
 // 桌面播放页：
-// - 一次一部，画面居中留黑边；右侧一列：上一部 / 序号 / 下一部、收藏、待播、字幕、详情
+// - 一次一部，画面居中留黑边；右侧一列：上一部 / 序号 / 下一部、收藏、相关、AB 循环、更多
 // - 底部控制条：进度条（悬停变粗）、播放、上一部、下一部、时间；右边字幕、倍速、音量、锁定、影院、全屏
 // - 鼠标 2.8 秒不动、正在播放时，控件淡出（光标也藏起来）；暂停时一直显示
 // - 单击画面 = 播放 / 暂停；滚轮：横向每 80px 快进 / 快退 5 秒，纵向调音量（触控板同理）
@@ -8,6 +8,7 @@
 //   F 全屏 · Esc 退出全屏 · T 影院 · M 静音 · S 收藏 · V 字幕（关→双语→中文→原文）
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -39,7 +40,8 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
 
   /// 边看边挑：详情面板在右边推出来，画面让到左边。和片库抽屉占同一个位置，开这个就先收起那个，关掉再放回来
   bool details = false, _drawerWas = false;
-  static const _panelW = 380.0;
+  /// 面板平时 380 宽；窗口窄就收窄一些（最窄 280），尽量给画面留 560
+  static double _panelW(double w) => (w - 560).clamp(280.0, 380.0);
   void toggleDetails() {
     if (details) return closeDetails();
     if (current == null || current!.local) return;
@@ -338,16 +340,16 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
       child: ColoredBox(
       color: Colors.black,
       child: LayoutBuilder(builder: (context, box) {
-        // 画面还能留 560 以上才让，窗口再窄就盖在上面（和片库抽屉同一个规则）
-        final push = details && box.maxWidth - _panelW >= 560;
+        // 画面让到左边，不被盖住；窗口实在太窄（画面剩不到 360）才盖在上面
+        final panelW = _panelW(box.maxWidth), push = details && box.maxWidth - panelW >= 360;
         const ms = Duration(milliseconds: 220);
         return Stack(children: [
-        AnimatedPositioned(duration: ms, curve: Curves.easeOutCubic, left: 0, top: 0, bottom: 0, right: push ? _panelW : 0, child: Stack(fit: StackFit.expand, children: [
+        AnimatedPositioned(duration: ms, curve: Curves.easeOutCubic, left: 0, top: 0, bottom: 0, right: push ? panelW : 0, child: Stack(fit: StackFit.expand, children: [
         if (s != null) _Stage(key: ValueKey('stage${f.id}'), feed: this, film: f, slot: s) else const Center(child: CircularProgressIndicator()),
         if (widget.header != null && !locked) widget.header!(context, index),
         ])),
         AnimatedPositioned(
-          duration: ms, curve: Curves.easeOutCubic, top: 0, bottom: 0, width: _panelW, right: details ? 0 : -_panelW,
+          duration: ms, curve: Curves.easeOutCubic, top: 0, bottom: 0, width: panelW, right: details ? 0 : -panelW,
           child: details && !f.local ? DetailsPanel(api: widget.api, film: f, onPick: (x) => widget.onPick?.call(x), onClose: closeDetails) : const ColoredBox(color: Brand.wood),
         ),
         ]);
@@ -475,13 +477,11 @@ class _StageState extends State<_Stage> {
                 IgnorePointer(child: Center(child: Icon(s.ended ? Icons.replay_rounded : Icons.play_arrow_rounded, size: 76, color: Colors.white70))),
               // 字幕
               if (s.subTracks.isNotEmpty && (s.preferEmb || !(subs?.ready == true && Store.i.subMode != SubMode.off)))
-                Positioned(left: 40, right: 40, bottom: vis ? 96 : 40, child: EmbeddedSubLine(slot: s, big: true))
+                _subLine(vis, EmbeddedSubLine(slot: s, big: true))
               else if (subs?.ready == true && c != null)
-                Positioned(
-                  left: 40,
-                  right: 40,
-                  bottom: vis ? 96 : 40,
-                  child: ValueListenableBuilder<VideoPlayerValue>(
+                _subLine(
+                  vis,
+                  ValueListenableBuilder<VideoPlayerValue>(
                     valueListenable: c,
                     builder: (_, v, _) => SubtitleText(
                       cue: subs!.at(v.position.inMilliseconds / 1000),
@@ -512,7 +512,7 @@ class _StageState extends State<_Stage> {
                 ),
               ),
               // 左下：标题
-              _fade(vis, Positioned(left: 20, right: 120, bottom: 72, child: _info(context))),
+              _fade(vis, Positioned(left: _infoLeft, right: _infoRight, bottom: _infoBottom, child: _info(context))),
               // 底部控制条
               _fade(
                 vis,
@@ -555,6 +555,28 @@ class _StageState extends State<_Stage> {
     }
     return AnimatedOpacity(opacity: on ? 1 : 0, duration: const Duration(milliseconds: 280), child: IgnorePointer(ignoring: !on, child: child));
   }
+
+  /// 字幕那一行。控件显示着的时候让到片名上面去（片名可能一行也可能两行，照实量）：原来固定抬高一点，片名一长就叠在一起
+  Widget _subLine(bool vis, Widget child) => Positioned.fill(
+        child: IgnorePointer(
+          child: LayoutBuilder(builder: (context, box) {
+            var bottom = 40.0;
+            if (vis) {
+              final scale = MediaQuery.textScalerOf(context);
+              final title = TextPainter(
+                text: TextSpan(text: widget.film.title, style: DefaultTextStyle.of(context).style.merge(Brand.title(24, Colors.white))),
+                maxLines: 2, textDirection: TextDirection.ltr, textScaler: scale,
+              )..layout(maxWidth: math.max(0, box.maxWidth - _infoLeft - _infoRight));
+              bottom = _infoBottom + title.height + (widget.film.category.isEmpty ? 0 : 4 + scale.scale(13) * 1.5) + 8;
+              title.dispose();
+            }
+            return Align(alignment: Alignment.bottomCenter, child: Padding(padding: EdgeInsets.fromLTRB(64, 0, 64, bottom), child: child));
+          }),
+        ),
+      );
+
+  /// 左下角片名那一块的位置
+  static const _infoLeft = 20.0, _infoRight = 120.0, _infoBottom = 72.0;
 
   Widget _rail(BuildContext context) {
     final f = widget.film;
@@ -667,10 +689,10 @@ class _Controls extends StatelessWidget {
   static const fade = 28.0, height = fade + 18 + 4 + 40 + 8;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _build(context, box.maxWidth < 600));
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _build(context, box.maxWidth < 600, box.maxWidth < 480));
 
-  /// narrow：播放区很窄时只留最常用的按钮，免得一行放不下
-  Widget _build(BuildContext context, bool narrow) {
+  /// narrow：播放区很窄时只留最常用的按钮，免得一行放不下；tiny：再窄，字幕和音轨也不放（右边「更多」里有）
+  Widget _build(BuildContext context, bool narrow, bool tiny) {
     final c = slot.ctl;
     return Stack(children: [
       // 底色只是好看，不接鼠标：往上淡出去的那一截盖着别的东西，不能挡住点击
@@ -699,19 +721,22 @@ class _Controls extends StatelessWidget {
                 _btn(Icons.skip_previous_rounded, L.prevTip, feed.index > 0 ? feed.prev : null),
                 _btn(Icons.skip_next_rounded, L.nextTip, feed.index + 1 < feed.widget.films.length ? feed.next : null),
                 const SizedBox(width: 8),
-                if (c != null)
-                  ValueListenableBuilder<VideoPlayerValue>(
-                    valueListenable: c,
-                    builder: (_, v, _) => Text('${fmtDur(v.position)} / ${fmtSec(slot.duration)}',
-                        style: const TextStyle(color: Colors.white, fontSize: 13, fontFeatures: [FontFeature.tabularFigures()])),
-                  ),
-                const Spacer(),
-                if (slot.showTracks) _btn(Icons.multitrack_audio_rounded, L.tracks, () => showTrackMenu(context, slot)),
-                if (subs?.caps != null)
+                Expanded(
+                  child: c == null
+                      ? const SizedBox.shrink()
+                      : ValueListenableBuilder<VideoPlayerValue>(
+                          valueListenable: c,
+                          builder: (_, v, _) => Text('${fmtDur(v.position)} / ${fmtSec(slot.duration)}',
+                              maxLines: 1, overflow: TextOverflow.fade, softWrap: false,
+                              style: const TextStyle(color: Colors.white, fontSize: 13, fontFeatures: [FontFeature.tabularFigures()])),
+                        ),
+                ),
+                if (slot.showTracks && !tiny) _btn(Icons.multitrack_audio_rounded, L.tracks, () => showTrackMenu(context, slot)),
+                if (subs?.caps != null && !tiny)
                   _btn(Icons.subtitles_rounded, L.subtitlesTip, () => showSubtitleMenu(context, subs!),
                       color: Store.i.subMode != SubMode.off && subs?.ready == true ? Brand.kernel : null),
                 if (!narrow) _SpeedMenu(feed: feed),
-                const _Volume(),
+                _Volume(bar: tiny ? 44 : 84),
                 if (!narrow) _btn(Icons.lock_outline_rounded, L.lockTip, feed.lock),
                 if (!deskFull.value && !narrow)
                   ValueListenableBuilder<bool>(
@@ -762,7 +787,9 @@ class _SpeedMenu extends StatelessWidget {
 
 /// 静音按钮；鼠标移上去时右边滑出音量条
 class _Volume extends StatefulWidget {
-  const _Volume();
+  const _Volume({required this.bar});
+  /// 音量条滑出来多宽
+  final double bar;
   @override
   State<_Volume> createState() => _VolumeState();
 }
@@ -781,7 +808,7 @@ class _VolumeState extends State<_Volume> {
             () => st.setMuted(!st.muted)),
         AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          width: open ? 84 : 0,
+          width: open ? widget.bar : 0,
           child: open
               ? SliderTheme(
                   data: SliderTheme.of(context).copyWith(

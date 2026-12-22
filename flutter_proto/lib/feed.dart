@@ -2060,7 +2060,7 @@ class _OverlayState extends State<_Overlay> {
     final fav = Store.i.isFav(f.id);
     final playing = s.ctl?.value.isPlaying == true;
     // 小屏手机横过来、或者面板开着时，按钮只留图标，地方让给进度条
-    final roomy = !feed.detailsOn && MediaQuery.sizeOf(context).width >= 760;
+    final roomy = !feed.detailsOn && MediaQuery.sizeOf(context).width - pad.horizontal >= 800; // 去掉两边的刘海
     const speeds = [1.0, 1.25, 1.5, 2.0, 3.0];
     return [
       Positioned(
