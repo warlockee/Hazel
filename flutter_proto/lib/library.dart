@@ -437,7 +437,7 @@ class _NowCard extends StatelessWidget {
               right: 14,
               bottom: 12,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(film.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.paper, fontSize: 20, fontWeight: FontWeight.w700)),
+                Text(film.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Brand.title(24, Brand.paper)),
                 if (film.meta.isNotEmpty) Text(film.meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.paper, fontSize: 12)),
               ]),
             ),

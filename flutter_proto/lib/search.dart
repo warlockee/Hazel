@@ -5,6 +5,7 @@ import 'api.dart';
 import 'brand.dart';
 import 'desktop/theme.dart';
 import 'feed.dart';
+import 'scene.dart';
 import 'store.dart';
 import 'ui.dart';
 import 'lang.dart';
@@ -117,8 +118,10 @@ class _SearchPageState extends State<SearchPage> {
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     return Scaffold(
-      body: Column(children: [
-        SizedBox(height: pad.top + 8),
+      body: LayoutBuilder(builder: (context, box) => Column(children: [
+        // 键盘弹出来、窗口矮的时候让位给搜索结果和输入框
+        if (keyword == null && box.maxHeight > 520) SceneHeader(art: Art.cafe, title: L.search) else SizedBox(height: pad.top + 8),
+        if (keyword == null && box.maxHeight > 520) const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: Row(children: [
@@ -145,7 +148,7 @@ class _SearchPageState extends State<SearchPage> {
           ]),
         ),
         Expanded(child: keyword == null ? _discover() : _results()),
-      ]),
+      ])),
     );
   }
 
@@ -156,14 +159,14 @@ class _SearchPageState extends State<SearchPage> {
           return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
             if (hist.isNotEmpty) ...[
               Row(children: [
-                Text(L.searchHistory, style: TextStyle(fontWeight: FontWeight.w600)),
+                Text(L.searchHistory, style: Brand.title(20, Theme.of(context).colorScheme.onSurface)),
                 const Spacer(),
                 TextButton(onPressed: Store.i.clearSearch, child: Text(L.clear)),
               ]),
               Wrap(spacing: 8, runSpacing: 4, children: [for (final h in hist) ActionChip(label: Text(h), onPressed: () => search(h))]),
               const SizedBox(height: 16),
             ],
-            Text(L.categories, style: TextStyle(fontWeight: FontWeight.w600)),
+            Text(L.categories, style: Brand.title(20, Theme.of(context).colorScheme.onSurface)),
             const SizedBox(height: 8),
             if (cats == null)
               const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))

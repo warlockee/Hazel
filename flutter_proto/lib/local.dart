@@ -81,12 +81,16 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final recent = isDesktop ? Store.i.locals : const <LocalHist>[];
     final vs = videos;
-    return Scaffold(
-      appBar: AppBar(title: Text(L.localVideos), automaticallyImplyLeading: !widget.embedded, actions: [if (widget.embedded) IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)]),
-      body: SafeArea(
-        child: RefreshIndicator(
+    return ScenePage(
+          art: Art.tree,
+          title: L.localVideos,
+          back: !widget.embedded,
+          // 空着的时候下面有一幅大的
+          header: Platform.isAndroid ? !denied && (vs == null || vs.isNotEmpty) : recent.isNotEmpty,
+          actions: [if (widget.embedded) IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)],
+          bottom: 32 + widget.bottomInset,
           onRefresh: () => _load(ask: false),
-          child: ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, 32 + widget.bottomInset), children: [
+          children: [
             Row(children: [
               const Spacer(),
               TextButton.icon(onPressed: () => OpenFile.prompt(context), icon: const Icon(Icons.folder_open_rounded, size: 18), label: Text(L.openFileOrUrl)),
@@ -119,7 +123,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
                 ),
               if (recent.isNotEmpty) ...[
                 const SizedBox(height: 28),
-                Text(L.recentlyPlayed, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                Text(L.recentlyPlayed, style: Brand.title(20, Theme.of(context).colorScheme.onSurface)),
                 const SizedBox(height: 4),
                 for (final h in recent)
                   ListTile(
@@ -131,9 +135,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
                   ),
               ],
             ],
-          ]),
-        ),
-      ),
+          ],
     );
   }
 

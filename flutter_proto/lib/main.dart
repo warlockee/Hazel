@@ -201,8 +201,8 @@ class _LandingState extends State<Landing> {
               connect = true;
             }),
           ),
-          _Outside(title: L.search, text: L.outsideSearch, onRemote: () => setState(() => tab = 0)),
-          _Outside(title: L.tabMe, text: L.outsideMe, onRemote: () => setState(() => tab = 0)),
+          _Outside(art: Art.cafe, title: L.search, text: L.outsideSearch, onRemote: () => setState(() => tab = 0)),
+          _Outside(art: Art.blossom, title: L.tabMe, text: L.outsideMe, onRemote: () => setState(() => tab = 0)),
           const LocalHome(embedded: true, bottomInset: barH),
         ]),
         Positioned(left: 0, right: 0, bottom: 0, child: _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: false)),
@@ -228,17 +228,17 @@ class _BackToExit {
 
 /// 没进服务器时的「搜索」「我的」：说明要先选服务器，给一个过去的按钮
 class _Outside extends StatelessWidget {
-  const _Outside({required this.title, required this.text, required this.onRemote});
+  const _Outside({required this.art, required this.title, required this.text, required this.onRemote});
+  final Art art;
   final String title, text;
   final VoidCallback onRemote;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title), automaticallyImplyLeading: false, actions: [IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)]),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 120), children: [
-        QuietScene(art: false, title: L.pickServerFirst, body: text, action: FilledButton(onPressed: onRemote, child: Text(L.goToServers))),
-      ]),
+    return ScenePage(
+      art: art, title: title, bottom: 120,
+      actions: [IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)],
+      children: [QuietScene(art: false, title: L.pickServerFirst, body: text, action: FilledButton(onPressed: onRemote, child: Text(L.goToServers)))],
     );
   }
 }

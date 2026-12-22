@@ -215,7 +215,7 @@ class DeskTitleBar extends StatelessWidget {
         _drag(Row(mainAxisSize: MainAxisSize.min, children: [
           HazelMark(size: 24, play: t.bg),
           const SizedBox(width: 4),
-          Text('Hazel', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: t.on, letterSpacing: 0.2)),
+          Text('Hazel', style: Brand.title(20, t.on)),
         ])),
         const SizedBox(width: 10),
         if (onSearch != null) _barBtn(context, Icons.view_sidebar_outlined, L.sidebarTip, cycleRail),

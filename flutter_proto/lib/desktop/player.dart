@@ -566,7 +566,7 @@ class _StageState extends State<_Stage> {
   Widget _info(BuildContext context) {
     final f = widget.film;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600, shadows: _shadow)),
+      Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Brand.title(24, Colors.white).copyWith(shadows: _shadow)),
       const SizedBox(height: 4),
       if (!f.local) InkWell(
         onTap: () => showDetails(context, feed.widget.api, f),

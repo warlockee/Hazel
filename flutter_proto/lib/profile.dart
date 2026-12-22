@@ -16,6 +16,7 @@ import 'desktop/update.dart';
 import 'feed.dart';
 import 'native.dart';
 import 'local.dart';
+import 'scene.dart';
 import 'store.dart';
 import 'ui.dart';
 import 'update.dart';
@@ -63,9 +64,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final pad = MediaQuery.paddingOf(context);
-    return Scaffold(
-      body: ListenableBuilder(
+    return ListenableBuilder(
         listenable: Store.i,
         builder: (context, _) {
           final st = Store.i;
@@ -73,11 +72,9 @@ class _ProfilePageState extends State<ProfilePage> {
           final ids = showHistory ? [for (final h in hist) h.id] : st.favs.take(12).toList();
           WidgetsBinding.instance.addPostFrameCallback((_) => _fetch(ids));
           final films = [for (final id in ids) if (cache[id] != null) cache[id]!];
-          return ListView(padding: EdgeInsets.fromLTRB(16, pad.top + 8, 16, 120), children: [
-            Row(children: [
-              const Spacer(),
+          return ScenePage(art: Art.blossom, title: L.tabMe, bottom: 120, actions: [
               IconButton(onPressed: () => pushPage(SettingsPage(api: widget.api, onSignOut: widget.onSignOut)), icon: const Icon(Icons.settings_outlined), tooltip: L.settings),
-            ]),
+          ], children: [
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -94,10 +91,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                   ]),
                   // 按钮单独一行：英文比中文长，和名字挤在一行会把名字挤成好几行
-                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  Align(alignment: Alignment.centerRight, child: Wrap(alignment: WrapAlignment.end, children: [
                     TextButton(onPressed: Store.i.leave, child: Text(L.switchServer)),
                     TextButton(onPressed: _disconnect, child: Text(L.disconnect)),
-                  ]),
+                  ])),
                 ]),
               ),
             ),
@@ -117,7 +114,7 @@ class _ProfilePageState extends State<ProfilePage> {
               onTap: () => pushPage(const LocalHome()),
             ),
             const SizedBox(height: 8),
-            Row(children: [
+            Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
               SegmentedButton<bool>(
                 segments: [
                   ButtonSegment(value: false, label: Text('${L.myFavorites} ${st.favs.length}')),
@@ -126,7 +123,6 @@ class _ProfilePageState extends State<ProfilePage> {
                 selected: {showHistory},
                 onSelectionChanged: (s) => setState(() => showHistory = s.first),
               ),
-              const Spacer(),
               if (showHistory && st.history.isNotEmpty)
                 TextButton(
                   onPressed: () async {
@@ -181,8 +177,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
           ]);
         },
-      ),
-    );
+      );
   }
 
   String? _histBadge(Hist? h) {

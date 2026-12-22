@@ -58,13 +58,11 @@ class ServerChooser extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hint = Theme.of(context).hintColor;
-    return Scaffold(
-      appBar: AppBar(title: Text(L.tabServers), automaticallyImplyLeading: false, actions: [IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)]),
-      body: ListenableBuilder(
+    return ListenableBuilder(
         listenable: Store.i,
         builder: (context, _) {
           final conns = Store.i.conns;
-          return ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + bottomInset), children: [
+          return ScenePage(art: Art.boats, title: L.tabServers, header: conns.isNotEmpty, bottom: 32 + bottomInset, actions: [IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)], children: [
             if (conns.isEmpty) ...[
               const SizedBox(height: 8),
               QuietScene(title: L.serversEmptyTitle, body: L.serversEmpty, action: FilledButton.icon(onPressed: onAdd, icon: const Icon(Icons.add_rounded), label: Text(L.addServer))),
@@ -95,7 +93,6 @@ class ServerChooser extends StatelessWidget {
             ),
           ]);
         },
-      ),
-    );
+      );
   }
 }
