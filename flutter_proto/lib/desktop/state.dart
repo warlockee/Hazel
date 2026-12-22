@@ -56,17 +56,16 @@ Future<void> setFullscreen(bool on) async {
 /* ── 键盘：后注册的先处理（播放器在页面上面时优先），返回 true 表示用掉了 ── */
 typedef KeyHandler = bool Function(KeyEvent e);
 final _handlers = <KeyHandler>[];
-bool _installed = false;
 
 void addKeyHandler(KeyHandler h) {
+  if (_handlers.isEmpty) HardwareKeyboard.instance.addHandler(_dispatch);
   _handlers.add(h);
-  if (!_installed) {
-    _installed = true;
-    HardwareKeyboard.instance.addHandler(_dispatch);
-  }
 }
 
-void removeKeyHandler(KeyHandler h) => _handlers.remove(h);
+void removeKeyHandler(KeyHandler h) {
+  _handlers.remove(h);
+  if (_handlers.isEmpty) HardwareKeyboard.instance.removeHandler(_dispatch);
+}
 
 /// 正在输入文字时（搜索框等）不抢按键
 bool get typing {

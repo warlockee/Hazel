@@ -16,6 +16,7 @@ import 'package:video_player/video_player.dart';
 
 import '../brand.dart';
 import '../api.dart';
+import '../details.dart';
 import '../feed.dart';
 import '../store.dart';
 import '../subtitles.dart';
@@ -36,6 +37,27 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
   double speed = 1;
   bool locked = false;
 
+  /// 边看边挑：详情面板在右边推出来，画面让到左边。和片库抽屉占同一个位置，开这个就先收起那个，关掉再放回来
+  bool details = false, _drawerWas = false;
+  static const _panelW = 380.0;
+  void toggleDetails() {
+    if (details) return closeDetails();
+    if (current == null || current!.local) return;
+    _drawerWas = deskDrawer.value;
+    deskDrawer.value = false;
+    setState(() => details = true);
+  }
+
+  void closeDetails({bool restore = true}) {
+    if (!details) return;
+    setState(() => details = false);
+    if (restore && _drawerWas) deskDrawer.value = true;
+  }
+
+  void _onDrawer() {
+    if (deskDrawer.value) closeDetails(restore: false);
+  }
+
   Film? get current => index < widget.films.length ? widget.films[index] : null;
   Slot? get slot => current == null ? null : slots[current!.id];
   bool get _live => widget.active && _appVisible;
@@ -48,6 +70,7 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     widget.controller?.attach(jump: _jumpTo, jumpIndex: _jumpToIndex);
     Store.i.addListener(_onStore);
     addKeyHandler(_onKey);
+    deskDrawer.addListener(_onDrawer);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
     unawaited(runBench(slot: () => slot, next: next, alive: () => mounted));
     if (smoke) {
@@ -78,6 +101,8 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     Store.i.removeListener(_onStore);
     removeKeyHandler(_onKey);
+    deskDrawer.removeListener(_onDrawer);
+    if (details && _drawerWas) WidgetsBinding.instance.addPostFrameCallback((_) => deskDrawer.value = true);
     _nextTimer?.cancel();
     _warmTimer?.cancel();
     _smokeTimer?.cancel();
@@ -256,6 +281,10 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     final k = e.logicalKey;
     final repeat = e is KeyRepeatEvent;
     if (k == LogicalKeyboardKey.escape) {
+      if (details) {
+        closeDetails();
+        return true;
+      }
       if (deskFull.value) {
         setFullscreen(false);
         return true;
@@ -308,10 +337,21 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
       onPointerDown: (_) => leaveTyping(),
       child: ColoredBox(
       color: Colors.black,
-      child: Stack(fit: StackFit.expand, children: [
+      child: LayoutBuilder(builder: (context, box) {
+        // 画面还能留 560 以上才让，窗口再窄就盖在上面（和片库抽屉同一个规则）
+        final push = details && box.maxWidth - _panelW >= 560;
+        const ms = Duration(milliseconds: 220);
+        return Stack(children: [
+        AnimatedPositioned(duration: ms, curve: Curves.easeOutCubic, left: 0, top: 0, bottom: 0, right: push ? _panelW : 0, child: Stack(fit: StackFit.expand, children: [
         if (s != null) _Stage(key: ValueKey('stage${f.id}'), feed: this, film: f, slot: s) else const Center(child: CircularProgressIndicator()),
         if (widget.header != null && !locked) widget.header!(context, index),
-      ]),
+        ])),
+        AnimatedPositioned(
+          duration: ms, curve: Curves.easeOutCubic, top: 0, bottom: 0, width: _panelW, right: details ? 0 : -_panelW,
+          child: details && !f.local ? DetailsPanel(api: widget.api, film: f, onPick: (x) => widget.onPick?.call(x), onClose: closeDetails) : const ColoredBox(color: Brand.wood),
+        ),
+        ]);
+      }),
       ),
     );
   }
@@ -536,7 +576,7 @@ class _StageState extends State<_Stage> {
         _railItem(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, feed.toggleFav, color: fav ? Brand.kernel : null),
         if (subs?.caps != null)
           _railItem(Icons.subtitles_rounded, L.subtitles, () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
-        _railItem(Icons.info_outline_rounded, L.details, () => showDetails(context, feed.widget.api, f)),
+        _railItem(Icons.info_outline_rounded, L.details, feed.toggleDetails),
         ],
       ]),
     );
@@ -569,7 +609,7 @@ class _StageState extends State<_Stage> {
       Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Brand.title(24, Colors.white).copyWith(shadows: _shadow)),
       const SizedBox(height: 4),
       if (!f.local) InkWell(
-        onTap: () => showDetails(context, feed.widget.api, f),
+        onTap: feed.toggleDetails,
         child: Text([if (f.category.isNotEmpty) f.category, L.detailsMore].join(' · '), style: const TextStyle(color: Colors.white70, fontSize: 13, shadows: _shadow)),
       ),
     ]);

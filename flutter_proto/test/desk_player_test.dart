@@ -2,13 +2,18 @@
 // 每条对应一个真出过的问题。假的播放器后端和服务器借用 slot_test.dart 里的。
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hazel/api.dart';
 import 'package:hazel/desktop/player.dart';
+import 'package:hazel/desktop/state.dart';
+import 'package:hazel/details.dart';
 import 'package:hazel/feed.dart';
 import 'package:hazel/lang.dart';
 import 'package:hazel/store.dart';
+import 'package:hazel/ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart' show VideoPlayer;
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'slot_test.dart' show FakeApi, FakePlayers;
@@ -18,6 +23,16 @@ class CountingPlayers extends FakePlayers {
   var pauses = 0;
   @override
   Future<void> pause(int playerId) async => pauses++;
+}
+
+/// 相关推荐只有一部
+class _RelApi extends FakeApi {
+  _RelApi(this.other);
+  final Film other;
+  @override
+  Future<List<Film>> related(int id) async => id == other.id ? [] : [other];
+  @override
+  Future<Film> detail(int id) async => throw 'x';
 }
 
 void main() {
@@ -62,7 +77,7 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   }
 
-  bool sheetOpen() => find.byType(DraggableScrollableSheet).evaluate().isNotEmpty;
+  bool sheetOpen() => find.byType(DetailsPanel).evaluate().isNotEmpty;
 
   testWidgets('片名下面的「详情 ›」点得到——它就在底部控制条往上淡出的那一截底下，那一截不该接鼠标', (t) async {
     await open(t, const Size(1280, 800));
@@ -81,6 +96,70 @@ void main() {
     await t.tap(item, warnIfMissed: false);
     await settle(t);
     expect(sheetOpen(), isTrue, reason: '点了右侧的「详情」没反应');
+    await close(t);
+  });
+
+  testWidgets('边看边挑：详情从右边推出来，画面让到左边、不停；点推荐就地换片，面板留着；Esc 收起，片库抽屉放回来', (t) async {
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final fake = CountingPlayers();
+    VideoPlayerPlatform.instance = fake;
+    deskDrawer.value = true;
+    final picked = <Film>[];
+    final other = Film(id: 8, title: '另一部', playPath: '/media/vfile/8/f.mkv', playDuration: 600);
+    var films = [film];
+    final ctl = FeedController();
+    late StateSetter set;
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: StatefulBuilder(builder: (_, s) {
+      set = s;
+      return FeedView(api: _RelApi(other), films: films, active: true, controller: ctl, onPick: picked.add);
+    }))));
+    for (var i = 0; i < 20 && fake.opens.isEmpty; i++) {
+      await settle(t, 1);
+    }
+    await settle(t);
+    final wide = t.getSize(find.byType(VideoPlayer)).width, n = fake.pauses;
+    await t.tap(find.text(L.details));
+    await settle(t, 8);
+    final panel = t.getRect(find.byType(DetailsPanel)), video = t.getRect(find.byType(VideoPlayer));
+    expect(video.right, lessThanOrEqualTo(panel.left), reason: '面板盖住了画面');
+    expect(video.width, lessThan(wide));
+    expect(fake.pauses, n, reason: '打开详情把片子停了');
+    expect(deskDrawer.value, isFalse, reason: '片库抽屉和面板占同一个位置');
+    await t.tap(find.text('另一部'));
+    expect(picked.single.id, 8);
+    // 外面照约定插到后面、翻过去
+    set(() => films = [film, other]);
+    await t.pump();
+    ctl.jumpToIndex(1);
+    await settle(t, 8);
+    expect(t.widget<DetailsPanel>(find.byType(DetailsPanel)).film.id, 8, reason: '面板跟着换成新的这部');
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(t, 8);
+    expect(sheetOpen(), isFalse);
+    expect(deskDrawer.value, isTrue, reason: '关掉以后片库抽屉没放回来');
+    await close(t);
+  });
+
+  testWidgets('竖屏的面板：不放当前这部的封面；按住往下拖、列表在顶上再往下拉，都是在收它', (t) async {
+    t.view.physicalSize = const Size(390, 560);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final cur = Film(id: 7, title: '片名', cover: 'http://media.test/7.jpg'), other = Film(id: 8, title: '另一部', cover: 'http://media.test/8.jpg');
+    var dy = 0.0, ends = 0;
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: DetailsPanel(api: _RelApi(other), film: cur, onPick: (_) {}, onClose: () {}, onDrag: (d) => dy += d, onDragEnd: (_) => ends++))));
+    await settle(t);
+    expect([for (final c in t.widgetList<Cover>(find.byType(Cover))) c.url], [other.cover], reason: '正在放的就在旁边，不用再放它的封面');
+    await t.drag(find.text('片名'), const Offset(0, 120));
+    await settle(t);
+    expect(dy, greaterThan(80));
+    expect(ends, 1);
+    dy = 0;
+    await t.drag(find.text('另一部'), const Offset(0, 120));
+    await settle(t);
+    expect(dy, greaterThan(60), reason: '列表在顶上往下拉，面板没跟着走');
+    expect(ends, 2);
     await close(t);
   });
 

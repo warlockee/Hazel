@@ -16,6 +16,7 @@ import 'api.dart';
 import 'brand.dart';
 import 'native.dart';
 import 'netproxy.dart';
+import 'details.dart';
 import 'desktop/mpv_backend.dart' show MediaKitVideoPlayer, PlayStat, exactSeekNext, openAt, playStatFor, playStatsOn;
 import 'desktop/player.dart';
 import 'desktop/bench.dart';
@@ -770,6 +771,7 @@ class FeedView extends StatefulWidget {
     this.bottomInset = 0,
     this.autoNext = false,
     this.onSearch,
+    this.onPick,
   });
   final Api api;
   final List<Film> films;
@@ -789,13 +791,15 @@ class FeedView extends StatefulWidget {
   /// 播完自动下一部（从搜索 / 历史等点进来的播放页）
   final bool autoNext;
   final VoidCallback? onSearch;
+  /// 详情面板里点了一部推荐：外面把它插到当前这部后面并切过去（就地换片，面板和全屏都不动）
+  final void Function(Film film)? onPick;
 
   /// 桌面上换成桌面版播放器（同样的参数和回调，外面的首页 / 播放页逻辑不用变）
   @override
   State<FeedView> createState() => isDesktop ? DeskFeedState() : _FeedViewState();
 }
 
-class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
+class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late PageController pages = PageController(initialPage: widget.initialIndex);
   int _pagesGen = 0;
   late int index = widget.initialIndex;
@@ -814,6 +818,65 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   String _pipKey = '';
   Timer? _hideTimer;
   Timer? _smokeTimer;
+
+  /* ── 边看边挑：详情面板推出来多少（0 收着，1 全出来），画面跟着让。竖着从下面推，横着从右边推 ── */
+  late final split = AnimationController(vsync: this, duration: const Duration(milliseconds: 280));
+  bool detailsOn = false;
+  Size _size = Size.zero;
+  EdgeInsets _pad = EdgeInsets.zero;
+  bool get _side => _size.width > _size.height;
+
+  /// 面板全出来时占多少：竖屏是高，横屏是宽。竖屏给画面留 16:9（竖着拍的片留四成高），换片时不跳
+  double get _panelExtent {
+    if (_side) return (_size.width * 0.4).clamp(280.0, 380.0) + _pad.right;
+    final ar = slot?.ready == true ? slot!.ctl!.value.aspectRatio : 16 / 9;
+    final most = _size.height * 0.42;
+    return _size.height - _pad.top - (ar < 1 ? most : math.min(_size.width * 9 / 16, most));
+  }
+
+  /// 画面让出来的边
+  EdgeInsets get videoInset {
+    final t = split.value;
+    if (t == 0) return EdgeInsets.zero;
+    return _side ? EdgeInsets.only(right: _panelExtent * t) : EdgeInsets.only(top: _pad.top * t, bottom: _panelExtent * t);
+  }
+
+  void openDetails() {
+    if (current == null || current!.local) return;
+    setState(() {
+      detailsOn = true;
+      zoom = 1;
+      pan = Offset.zero;
+    });
+    split.animateTo(1, curve: Curves.easeOutCubic);
+  }
+
+  void closeDetails() {
+    setState(() => detailsOn = false);
+    split.animateTo(0, curve: Curves.easeOutCubic).whenComplete(() => mounted && !detailsOn ? setState(() {}) : null);
+  }
+
+  void _dragDetails(double dy) => split.value -= dy / _panelExtent;
+  void _dragDetailsEnd(double v) => v > 500 || (v > -300 && split.value < 0.75) ? closeDetails() : openDetails();
+
+  Widget _panel(Film f) => AnimatedBuilder(
+        animation: split,
+        child: RepaintBoundary(child: DetailsPanel(
+          api: widget.api,
+          film: f,
+          onPick: (x) => widget.onPick?.call(x),
+          onClose: closeDetails,
+          onDrag: _side ? null : _dragDetails,
+          onDragEnd: _side ? null : _dragDetailsEnd,
+          padding: EdgeInsets.only(top: _side ? _pad.top : 0, right: _side ? _pad.right : 0, bottom: _pad.bottom + (fullscreen ? 0 : widget.bottomInset)),
+        )),
+        builder: (_, child) {
+          final off = _panelExtent * (split.value - 1);
+          return _side
+              ? Positioned(top: 0, bottom: 0, right: off, width: _panelExtent, child: child!)
+              : Positioned(left: 0, right: 0, bottom: off, height: _panelExtent, child: child!);
+        },
+      );
 
   Film? get current => index < widget.films.length ? widget.films[index] : null;
   Slot? get slot => current == null ? null : slots[current!.id];
@@ -882,7 +945,10 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
   void _jumpToIndex(int i, {bool animate = false}) {
     _navGen++;
-    if (i < 0 || i >= widget.films.length || !pages.hasClients) return;
+    if (i < 0 || i >= widget.films.length) return;
+    // 全屏时竖滑的那一列不参与布局，翻页指令不生效：直接换片
+    if (fullscreen) return i == index ? slot?.play() : _onPage(i);
+    if (!pages.hasClients) return;
     final at = pages.page?.round();
     if (at == i) {
       // 屏幕已经停在这一格（列表刚变过时可能这样）：PageView 不会再报翻页，手动切过去
@@ -1181,21 +1247,28 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
       s.dispose();
     }
     pages.dispose();
+    split.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final films = widget.films;
-    final scrollLocked = locked || zoom > 1.01 || _pinching || fullscreen;
+    final scrollLocked = locked || zoom > 1.01 || _pinching || fullscreen || detailsOn;
+    return LayoutBuilder(builder: (context, box) {
+    _size = box.biggest;
+    _pad = MediaQuery.paddingOf(context);
     return PopScope(
       // 不在屏幕上（切到别的标签或上面盖了页面）时不拦返回键
-      canPop: !widget.active || (!fullscreen && !locked),
+      canPop: !widget.active || (!fullscreen && !locked && !detailsOn),
       onPopInvokedWithResult: (did, _) {
         if (did || !widget.active) return;
         // 锁定时返回键什么都不做（全屏里也一样），免得锁着退回竖屏还滑不动
         if (locked) {
           toast(L.lockedToast);
+          backConsumedAt = DateTime.now();
+        } else if (detailsOn) {
+          closeDetails();
           backConsumedAt = DateTime.now();
         } else if (fullscreen) {
           _exitFull();
@@ -1224,16 +1297,20 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
                   active: on,
                   zoom: on ? zoom : 1,
                   pan: on ? pan : Offset.zero,
+                  feed: this,
                   overlay: on ? _overlay(f) : _Caption(film: f, bottom: widget.bottomInset),
                 );
               },
             ),
           ),
           if (fullscreen && slot != null) _fullscreen(current!, slot!),
-          if (!fullscreen && !_holding && widget.header != null) widget.header!(context, index),
+          if (!fullscreen && !_holding && widget.header != null)
+            _FadeOut(split, child: Stack(fit: StackFit.expand, children: [widget.header!(context, index)])),
+          if (current != null && !current!.local && (detailsOn || split.value > 0)) _panel(current!),
         ]),
       ),
     );
+    });
   }
 
   /* ── 当前这一屏上面的一层：手势、按钮、进度条、字幕 ── */
@@ -1252,7 +1329,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
   Widget _fullscreen(Film f, Slot s) => Positioned.fill(
         child: Stack(fit: StackFit.expand, children: [
-          _Video(slot: s, zoom: zoom, pan: pan, fit: BoxFit.contain),
+          _Video(slot: s, zoom: zoom, pan: pan, fit: BoxFit.contain, feed: this),
           _Overlay(key: ValueKey('fs${f.id}'), api: widget.api, film: f, slot: s, state: this, fullscreen: true),
         ]),
       );
@@ -1265,7 +1342,8 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
 /// 一屏：封面垫底，播放器就绪后盖上视频
 class _Page extends StatelessWidget {
-  const _Page({super.key, required this.film, required this.slot, required this.active, required this.zoom, required this.pan, required this.overlay});
+  const _Page({super.key, required this.film, required this.slot, required this.active, required this.zoom, required this.pan, required this.feed, required this.overlay});
+  final _FeedViewState feed;
   final Film film;
   final Slot? slot;
   final bool active;
@@ -1279,15 +1357,39 @@ class _Page extends StatelessWidget {
     final amb = _Ambient(film.cover);
     return Stack(fit: StackFit.expand, children: [
       amb,
-      Center(child: AspectRatio(aspectRatio: 16 / 9, child: Cover(film.cover, width: 420, fit: BoxFit.contain))),
-      if (s != null) _Video(slot: s, zoom: zoom, pan: pan, fit: BoxFit.contain, backdrop: amb),
+      _Yield(feed, child: Center(child: AspectRatio(aspectRatio: 16 / 9, child: Cover(film.cover, width: 420, fit: BoxFit.contain)))),
+      if (s != null) _Video(slot: s, zoom: zoom, pan: pan, fit: BoxFit.contain, feed: feed, backdrop: amb),
       overlay,
     ]);
   }
 }
 
+/// 给详情面板让地方：跟着它推出来的多少往里收
+class _Yield extends StatelessWidget {
+  const _Yield(this.feed, {required this.child});
+  final _FeedViewState feed;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(animation: feed.split, child: child, builder: (_, c) => Padding(padding: feed.videoInset, child: c));
+}
+
+/// 面板一推出来就淡掉、点不到的那些（竖屏的标题、按钮、顶栏）
+class _FadeOut extends StatelessWidget {
+  const _FadeOut(this.by, {required this.child});
+  final Animation<double> by;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: by,
+        child: child,
+        builder: (_, c) => IgnorePointer(ignoring: by.value > 0, child: Opacity(opacity: (1 - by.value * 3).clamp(0.0, 1.0), child: c)),
+      );
+}
+
 class _Video extends StatelessWidget {
-  const _Video({required this.slot, required this.zoom, required this.pan, required this.fit, this.backdrop});
+  const _Video({required this.slot, required this.zoom, required this.pan, required this.fit, this.feed, this.backdrop});
+  /// 画中画没有面板，不给
+  final _FeedViewState? feed;
   /// 画面没占到的地方垫什么：竖屏播放页是环境光，全屏 / 画中画是纯黑
   final Widget? backdrop;
   final Slot slot;
@@ -1304,7 +1406,7 @@ class _Video extends StatelessWidget {
           if (zoom != 1 || pan != Offset.zero) {
             v = Transform(transform: Matrix4.identity()..translateByDouble(pan.dx, pan.dy, 0, 1)..scaleByDouble(zoom, zoom, 1, 1), alignment: Alignment.center, child: v);
           }
-          return Stack(fit: StackFit.expand, children: [backdrop ?? const ColoredBox(color: Colors.black), ClipRect(child: v)]);
+          return Stack(fit: StackFit.expand, children: [backdrop ?? const ColoredBox(color: Colors.black), feed == null ? ClipRect(child: v) : _Yield(feed!, child: ClipRect(child: v))]);
         },
       );
 }
@@ -1484,7 +1586,7 @@ class _OverlayState extends State<_Overlay> {
 
   void _onTapUp(TapUpDetails d) {
     final now = DateTime.now();
-    final w = context.size?.width ?? 400;
+    final w = (context.size?.width ?? 400) - feed.videoInset.horizontal;
     final dir = d.localPosition.dx > w / 2 ? seekStep : -seekStep;
     final since = now.difference(_lastTap).inMilliseconds;
     _lastTap = now;
@@ -1709,6 +1811,14 @@ class _OverlayState extends State<_Overlay> {
             ..onEnd = ((_) => _swipeEnd())
             ..onCancel = (() => _swipeEnd(cancel: true)),
         ),
+        // 竖屏、详情开着：画面上往下划也能把它收回去
+        if (!widget.fullscreen && feed.detailsOn && !feed._side)
+          VerticalDragGestureRecognizer: GestureRecognizerFactoryWithHandlers<VerticalDragGestureRecognizer>(
+            VerticalDragGestureRecognizer.new,
+            (r) => r
+              ..onUpdate = ((d) => feed._dragDetails(d.delta.dy))
+              ..onEnd = ((d) => feed._dragDetailsEnd(d.primaryVelocity ?? 0)),
+          ),
         // 全屏（横屏）时也能上下滑换片：竖屏那一列此时不在屏幕上，这里自己认手势
         if (widget.fullscreen)
           VerticalDragGestureRecognizer: GestureRecognizerFactoryWithHandlers<VerticalDragGestureRecognizer>(
@@ -1733,14 +1843,20 @@ class _OverlayState extends State<_Overlay> {
   @override
   Widget build(BuildContext context) {
     final fs = widget.fullscreen;
-    final pad = MediaQuery.paddingOf(context);
-    final bottom = fs ? pad.bottom + 8 : feed.widget.bottomInset + pad.bottom + 8;
+    final screen = MediaQuery.paddingOf(context);
+    final below = fs ? screen.bottom + 8 : feed.widget.bottomInset + screen.bottom + 8;
     return ListenableBuilder(
-      listenable: Listenable.merge([s, Store.i, ?subs]),
+      listenable: Listenable.merge([s, Store.i, ?subs, feed.split]),
       builder: (context, _) {
         final playing = s.ctl?.value.isPlaying == true;
         final show = !fs || controlsShown || !playing;
+        // 详情面板推出来了：画面上的东西都跟着画面走（t = 推出来多少），竖屏那一排按钮和标题淡掉
+        final t = feed.split.value, side = feed._side, split = t > 0;
+        final pad = side ? screen.copyWith(right: screen.right * (1 - t)) : screen.copyWith(top: screen.top * (1 - t), bottom: screen.bottom * (1 - t));
+        final bottom = side ? below : below * (1 - t);
+        final subBottom = fs ? null : side ? bottom + 196 * (1 - t) : (below + 196) * (1 - t) + (playing ? 10 : 44) * t;
         return Stack(fit: StackFit.expand, children: [
+          Padding(padding: feed.videoInset, child: Stack(fit: StackFit.expand, children: [
           // 手势层
           Listener(
             onPointerDown: _down,
@@ -1764,21 +1880,21 @@ class _OverlayState extends State<_Overlay> {
             Positioned(
               left: 0,
               right: 0,
-              bottom: fs ? math.max(MediaQuery.sizeOf(context).height * 0.12, show ? 96.0 : 24.0) : bottom + 196,
+              bottom: fs ? math.max(MediaQuery.sizeOf(context).height * 0.12, show ? 96.0 : 24.0) : subBottom!,
               child: _SubtitleLine(slot: s, subs: subs!, big: fs),
             )
           else if (s.subTracks.isNotEmpty)
             Positioned(
               left: 0,
               right: 0,
-              bottom: fs ? math.max(MediaQuery.sizeOf(context).height * 0.12, show ? 96.0 : 24.0) : bottom + 196,
+              bottom: fs ? math.max(MediaQuery.sizeOf(context).height * 0.12, show ? 96.0 : 24.0) : subBottom!,
               child: EmbeddedSubLine(slot: s, big: fs),
             ),
           if (flash != null) IgnorePointer(child: Center(child: _bubble(flash!, 20))),
-          if (_longPress) ..._holdOverlay(pad, bottom, fs),
+          if (_longPress) ..._holdOverlay(pad, bottom, fs || split),
           if (feed.speed != 1 && !_longPress)
             Positioned(
-              top: pad.top + (fs ? 64 : 58),
+              top: pad.top + (fs ? 64 : split ? 10 : 58),
               left: 0,
               right: 0,
               child: Center(
@@ -1788,9 +1904,12 @@ class _OverlayState extends State<_Overlay> {
                 ),
               ),
             ),
-          // 按住倍速时别的按钮先收起来，画面上只留倍速和锁定区
-          if (!fs && !_longPress) ..._portraitChrome(bottom, pad),
           if (fs && show && !_longPress) ..._fullscreenChrome(pad),
+          // 边看边挑时点一下画面 = 暂停，这时给出进度条
+          if (!fs && t == 1 && s.ready && !playing) Positioned(left: 12, right: 12, bottom: side ? bottom : 0, child: _bar()),
+          ])),
+          // 按住倍速时别的按钮先收起来，画面上只留倍速和锁定区
+          if (!fs && !_longPress) _FadeOut(feed.split, child: Stack(fit: StackFit.expand, children: _portraitChrome(below, screen))),
           if (feed.locked) _lockShield(),
           if (!isDesktop && !smoke && !Store.i.gestureHintSeen && s.ready && !feed.locked) _gestureHint(),
         ]);
@@ -1876,7 +1995,7 @@ class _OverlayState extends State<_Overlay> {
             // 本地文件的名字已经在左上角了
             if (!f.local) Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Brand.title(26, Colors.white).copyWith(shadows: const [Shadow(blurRadius: 8)])),
             if (!f.local) GestureDetector(
-              onTap: () => showDetails(context, widget.api, f),
+              onTap: feed.openDetails,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text('${f.category.isEmpty ? '' : '${f.category} · '}${L.detailsMore}', style: const TextStyle(color: Colors.white70, fontSize: 13, shadows: _shadowIcon)),
@@ -1969,6 +2088,15 @@ class _OverlayState extends State<_Overlay> {
             padding: EdgeInsets.fromLTRB(pad.left + 16, pad.top + 8, pad.right + 8, 24),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Padding(padding: const EdgeInsets.only(top: 12), child: Text(widget.film.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _titleStyle))),
+              if (!widget.film.local)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: TextButton.icon(
+                    onPressed: feed.detailsOn ? feed.closeDetails : feed.openDetails,
+                    icon: Icon(Icons.video_library_outlined, size: 20, color: feed.detailsOn ? Brand.kernel : Colors.white),
+                    label: Text(L.related, style: TextStyle(color: feed.detailsOn ? Brand.kernel : Colors.white, fontSize: 13)),
+                  ),
+                ),
               _VolumeButton(onTouch: _autoHide),
               IconButton(onPressed: feed._exitFull, icon: const Icon(Icons.fullscreen_exit_rounded, color: Colors.white), tooltip: L.backToPortrait),
             ]),
@@ -1991,7 +2119,8 @@ class _OverlayState extends State<_Overlay> {
                 },
                 icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white),
               ),
-              if (feed.widget.films.length > 1) ...[
+              // 面板开着时画面窄，底栏只留常用的
+              if (feed.widget.films.length > 1 && !feed.detailsOn) ...[
                 IconButton(
                   onPressed: feed._canStep(-1) ? () => feed._step(-1) : null,
                   icon: const Icon(Icons.skip_previous_rounded),
@@ -2008,7 +2137,7 @@ class _OverlayState extends State<_Overlay> {
                 ),
               ],
               Expanded(child: _bar()),
-              TextButton(
+              if (!feed.detailsOn) TextButton(
                 onPressed: () {
                   final i = speeds.indexOf(feed.speed);
                   feed._setSpeed(speeds[(i + 1) % speeds.length], lock: false);
@@ -2016,7 +2145,7 @@ class _OverlayState extends State<_Overlay> {
                 },
                 child: Text('${feed.speed}x', style: const TextStyle(color: Colors.white)),
               ),
-              TextButton.icon(
+              if (!feed.detailsOn) TextButton.icon(
                 onPressed: () {
                   toast(s.cycleLoop());
                   _autoHide();
@@ -2034,7 +2163,7 @@ class _OverlayState extends State<_Overlay> {
                   onPressed: () => showSubtitleMenu(context, subs!),
                   icon: Icon(Icons.subtitles_rounded, color: subOn ? Brand.kernel : Colors.white),
                 ),
-              IconButton(
+              if (!feed.detailsOn) IconButton(
                 onPressed: () => feed.setState(() => feed.locked = true),
                 icon: const Icon(Icons.lock_outline_rounded, color: Colors.white),
               ),
@@ -2226,113 +2355,6 @@ class _ErrorCard extends StatelessWidget {
       );
 }
 
-/* ───────────── 详情（底部弹出） ───────────── */
-
-Future<void> showDetails(BuildContext context, Api api, Film f) => showModalBottomSheet(
-      context: context,
-      constraints: isDesktop ? const BoxConstraints(maxWidth: 640) : null,
-      isScrollControlled: true,
-      backgroundColor: Brand.wood,
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.6,
-        maxChildSize: 0.92,
-        builder: (ctx, sc) => Theme(data: darkTheme, child: _Details(api: api, film: f, scroll: sc)),
-      ),
-    );
-
-class _Details extends StatefulWidget {
-  const _Details({required this.api, required this.film, required this.scroll});
-  final Api api;
-  final Film film;
-  final ScrollController scroll;
-  @override
-  State<_Details> createState() => _DetailsState();
-}
-
-class _DetailsState extends State<_Details> {
-  Film? full;
-  List<Film>? related;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.api.detail(widget.film.id).then((d) => mounted ? setState(() => full = d) : null, onError: (_) {});
-    widget.api.related(widget.film.id).then((r) => mounted ? setState(() => related = r) : null, onError: (_) => mounted ? setState(() => related = []) : null);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final f = full ?? widget.film;
-    final st = Store.i;
-    return ListenableBuilder(
-      listenable: st,
-      builder: (context, _) => ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
-        Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)))),
-        const SizedBox(height: 12),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ClipRRect(borderRadius: BorderRadius.circular(Brand.r2), child: SizedBox(width: 120, height: 75, child: Cover(f.cover, width: 120))),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(f.title, style: Brand.title(22, Colors.white)),
-              const SizedBox(height: 4),
-              Text([if (f.duration.isNotEmpty) f.duration, if (f.score != null && f.score != 0) L.rating('${f.score}')].join(' · '),
-                  style: const TextStyle(color: Colors.white60, fontSize: 12)),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 10),
-        Wrap(spacing: 6, runSpacing: 6, children: [for (final t in f.tags) Chip(label: Text(t), visualDensity: VisualDensity.compact)]),
-        const SizedBox(height: 8),
-        Row(children: [
-          OutlinedButton.icon(
-            onPressed: () => st.toggleFav(f.id),
-            icon: Icon(st.isFav(f.id) ? Icons.star_rounded : Icons.star_border_rounded),
-            label: Text(st.isFav(f.id) ? L.favorited : L.favorite),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
-            onPressed: () => st.inQueue(f.id) ? st.dequeue(f.id) : st.enqueue(f),
-            icon: const Icon(Icons.playlist_add_rounded),
-            label: Text(st.inQueue(f.id) ? L.inQueue : L.addToQueue),
-          ),
-        ]),
-        if (f.description.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(f.description, style: const TextStyle(color: Colors.white70, height: 1.5)),
-        ],
-        const SizedBox(height: 16),
-        Text(L.related, style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        if (related == null)
-          const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
-        else if (related!.isEmpty)
-          Text(L.noRelated, style: TextStyle(color: Colors.white54))
-        else
-          SizedBox(
-            height: 150,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: related!.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (_, i) => SizedBox(
-                width: 150,
-                child: FilmTile(
-                  film: related![i],
-                  onTap: () {
-                    Navigator.pop(context);
-                    pushPage(PlayerPage(api: widget.api, films: related!, index: i, title: L.related));
-                  },
-                ),
-              ),
-            ),
-          ),
-      ]),
-    );
-  }
-}
-
 /* ───────────── 从别处点进来的播放页（搜索结果 / 历史 / 收藏 / 相关推荐） ───────────── */
 
 class PlayerPage extends StatefulWidget {
@@ -2353,6 +2375,15 @@ class _PlayerPageState extends State<PlayerPage> {
   late int index = widget.index;
   bool loading = false;
   int depthAtOpen = 0;
+  final feed = FeedController();
+
+  /// 点了推荐里的一部：插到当前这部后面、翻过去；往回划就是刚才那部
+  void _pick(Film f) {
+    if (films[index].id == f.id) return;
+    setState(() => films = [...films.sublist(0, index + 1), f, ...films.sublist(index + 1).where((x) => x.id != f.id)]);
+    final to = index + 1;
+    WidgetsBinding.instance.addPostFrameCallback((_) => feed.jumpToIndex(to));
+  }
 
   @override
   void initState() {
@@ -2389,6 +2420,8 @@ class _PlayerPageState extends State<PlayerPage> {
             startTime: widget.startTime,
             active: depth <= depthAtOpen,
             autoNext: true,
+            controller: feed,
+            onPick: _pick,
             onIndex: (i, _) => setState(() => index = i),
             onNeedMore: more,
             onEnded: (i) {
