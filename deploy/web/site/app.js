@@ -7,7 +7,7 @@ const isAndroid = /Android/i.test(ua);
 const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const root = document.documentElement;
 
-if (isAndroid) root.classList.add("show-android");
+if (isAndroid) { root.classList.add("show-android"); $("android-steps").open = true; }
 else if (isIos) { root.classList.add("show-ios"); $("ios").hidden = false; }
 else root.classList.add("show-desktop");
 if (/MicroMessenger|\bQQ\//i.test(ua) && isAndroid) $("inapp").hidden = false;

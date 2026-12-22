@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#16110D">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbf6ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#110d0a" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Download Hazel Video Player for Android, iPhone, iPad, Windows and Mac. Fast starts, smooth seeking and instant access to your own videos." data-zh="下载适用于安卓、iPhone、iPad、Windows 和 Mac 的榛子视频播放器。快速起播、流畅跳转，随时回到喜欢的那一幕。">
 <title>Download Hazel Video Player</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%23D08A3C'/%3E%3Cg transform='translate%2818 14.4%29 scale%28.82%29'%3E%3Cpath d='M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z' fill='%2316110D'/%3E%3Cpath d='M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z' fill='%23F3E9DC'/%3E%3Cpath d='M100 34l5-18' stroke='%23F3E9DC' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M88 102l36 21-36 21z' fill='%23D08A3C'/%3E%3C/g%3E%3C/svg%3E">
@@ -120,36 +121,89 @@ nav .brand{text-decoration:none;color:inherit}
 .top h1{font-size:clamp(36px,6vw,64px)}
 @media(max-width:360px){.top h1{font-size:36px}}
 </style>
+<link rel="stylesheet" href="paper.css">
 </head>
-<body>
+<body><input type="checkbox" id="scheme" aria-label="Light / dark · 明暗"><script src="theme.js"></script>
 <main id="app">
-  <nav>
-    <a class="brand" href="https://hazel.direct/" aria-label="Hazel">
-      <svg class="logo" viewBox="38 10 124 170" aria-hidden="true"><path d="M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z" fill="#D08A3C"/><path d="M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z" fill="#F0B56A"/><path d="M100 34l5-18" stroke="#F0B56A" stroke-width="7" stroke-linecap="round"/><path d="M88 102l36 21-36 21z" fill="#16110D"/></svg>
-      <span class="word"><span style="font-size:24px;font-weight:700;letter-spacing:-.5px">Hazel</span><small data-zh="榛子"></small></span>
-    </a>
-    <div class="navl">
-      <a data-zh="播放实测" href="https://hazel.direct/benchmarks">Benchmarks</a>
-      <a data-zh="技术支持" href="/support.html">Support</a>
+  <header class="mast">
+    <a class="mark" href="https://hazel.direct/" aria-label="Hazel"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- 榛子 Hazel 标志：榛子（壳帽 + 果实），果实上镂空一个播放键 -->
+  <path d="M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z" fill="#D08A3C"/>
+  <path d="M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z" fill="#F0B56A"/>
+  <path d="M100 34l5-18" stroke="#F0B56A" stroke-width="7" stroke-linecap="round"/>
+  <path d="M88 102l36 21-36 21z" fill="#16110D"/>
+</svg><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hazel" viewBox="1 -73 214 77" fill="currentColor"><path d="M6.60 0.50L6.60 0.50Q5.30 0.50 4.50 0.15Q3.70-0.20 3.70-0.80L3.70-0.80Q3.70-1.80 6.90-2.40L6.90-2.40Q10.70-3.10 11.85-4.70Q13-6.30 13-9.90L13-9.90L13-55.10Q13-58.60 12.25-60.05Q11.50-61.50 7.70-62.20L7.70-62.20Q4.40-62.80 4.40-64L4.40-64Q4.40-64.60 5.10-64.95Q5.80-65.30 7.30-65.30L7.30-65.30Q10-65.30 11.50-65.20Q13-65.10 14.30-65.05Q15.60-65 17.60-65L17.60-65Q19.70-65 21.05-65.05Q22.40-65.10 23.95-65.20Q25.50-65.30 28.20-65.30L28.20-65.30Q31.10-65.30 31.10-64L31.10-64Q31.10-63.30 30.30-62.90Q29.50-62.50 27.80-62.20L27.80-62.20Q24.10-61.50 22.55-59.75Q21-58 21-55.10L21-55.10L21-35.40Q21-34.80 21.50-34.65Q22-34.50 22.40-34.50L22.40-34.50L59.50-34.50Q60.20-34.50 60.20-35.70L60.20-35.70L60.20-55.20Q60.20-57.90 58.80-59.70Q57.40-61.50 53.60-62.20L53.60-62.20Q51.90-62.50 51.10-62.90Q50.30-63.30 50.30-64L50.30-64Q50.30-65.30 53.20-65.30L53.20-65.30Q55.90-65.30 57.65-65.20Q59.40-65.10 61-65.05Q62.60-65 64.80-65L64.80-65Q66.60-65 67.60-65.05Q68.60-65.10 69.90-65.20Q71.20-65.30 73.90-65.30L73.90-65.30Q75.30-65.30 76.05-64.95Q76.80-64.60 76.80-64L76.80-64Q76.80-62.80 73.50-62.20L73.50-62.20Q69.80-61.50 69-59.80Q68.20-58.10 68.20-55.20L68.20-55.20L68.20-10Q68.20-6.30 69.15-4.70Q70.10-3.10 73.80-2.40L73.80-2.40Q77-1.80 77-0.80L77-0.80Q77-0.20 76.20 0.15Q75.40 0.50 74.10 0.50L74.10 0.50Q71.40 0.50 69.90 0.35Q68.40 0.20 67.10 0.10Q65.80 0 63.70 0L63.70 0Q61.60 0 60.25 0.10Q58.90 0.20 57.30 0.35Q55.70 0.50 53 0.50L53 0.50Q51.70 0.50 50.90 0.15Q50.10-0.20 50.10-0.80L50.10-0.80Q50.10-1.50 50.85-1.80Q51.60-2.10 53.30-2.40L53.30-2.40Q56.50-3 58.35-4.75Q60.20-6.50 60.20-9.70L60.20-9.70L60.20-29.20Q60.20-29.70 60.20-30.20Q60.20-30.70 59.70-30.70L59.70-30.70L21.50-30.70Q21-30.70 21-29.60L21-29.60L21-10.60Q21-7.50 23.30-5.25Q25.60-3 29-2.40L29-2.40Q30.70-2.10 31.45-1.80Q32.20-1.50 32.20-0.80L32.20-0.80Q32.20-0.20 31.40 0.15Q30.60 0.50 29.30 0.50L29.30 0.50Q26.60 0.50 24.85 0.35Q23.10 0.20 21.50 0.10Q19.90 0 17.60 0L17.60 0Q15.50 0 14.05 0.10Q12.60 0.20 10.95 0.35Q9.30 0.50 6.60 0.50ZM90.70 1.40L90.70 1.40Q88.90 1.40 87.05 0Q85.20-1.40 83.95-3.40Q82.70-5.40 82.70-7.20L82.70-7.20Q82.70-10.40 84.40-12.20Q86.10-14 89.80-15.50L89.80-15.50L100-19.70Q102-20.50 102.35-21.10Q102.70-21.70 102.80-23.70L102.80-23.70L103-30.10Q103.10-32.70 101.55-34.60Q100-36.50 97.10-36.50L97.10-36.50Q95.60-36.50 94.10-36Q92.60-35.50 91.60-34.70L91.60-34.70Q91-34.30 90.80-33.50Q90.60-32.70 90.60-31.80L90.60-31.80Q90.60-31.40 90.65-30.90Q90.70-30.40 90.70-30L90.70-30Q90.70-29.50 89.45-28.65Q88.20-27.80 86.65-27.15Q85.10-26.50 84.10-26.50L84.10-26.50Q83.60-26.50 83.30-26.75Q83-27 83-27.40L83-27.40Q83-29 84.05-30.85Q85.10-32.70 87-34.30L87-34.30Q89.30-36.40 92-38Q94.70-39.60 97.30-40.50Q99.90-41.40 101.90-41.40L101.90-41.40Q105.50-41.40 107.85-38.85Q110.20-36.30 110.10-32.50L110.10-32.50L109.60-8.50Q109.50-6.40 110.55-5.10Q111.60-3.80 113.20-3.80L113.20-3.80Q115.70-3.80 116.90-4.90L116.90-4.90Q117.40-5.40 117.70-5.40L117.70-5.40Q118.20-5.40 118.50-5.10Q118.80-4.80 118.80-4.30L118.80-4.30Q118.80-3.20 117.70-2.10L117.70-2.10Q116.10-0.50 114.25 0.45Q112.40 1.40 110.80 1.40L110.80 1.40Q106.20 1.40 103.50-3.80L103.50-3.80L103.20-3.80Q99.90-1.10 96.90 0.15Q93.90 1.40 90.70 1.40ZM95.40-3.40L95.40-3.40Q97.40-3.40 98.80-4.05Q100.20-4.70 101.30-5.80L101.30-5.80Q101.80-6.30 102.15-7.15Q102.50-8 102.60-9.90L102.60-9.90L102.80-14.80Q102.90-15.90 102.70-16.40Q102.50-16.90 101.90-16.90L101.90-16.90Q101.70-16.90 101.20-16.80Q100.70-16.70 99.90-16.40L99.90-16.40Q94.60-14.50 92.55-12.45Q90.50-10.40 90.50-8.70L90.50-8.70Q90.50-6.10 92.05-4.75Q93.60-3.40 95.40-3.40ZM120.80 0.50L120.80 0.50Q120.40 0.50 119.90-0.15Q119.40-0.80 119.40-1.20L119.40-1.20Q119.40-1.50 120.05-2.50Q120.70-3.50 121.55-4.80Q122.40-6.10 123.10-7L123.10-7Q125.60-10.60 127.90-13.95Q130.20-17.30 132.45-20.65Q134.70-24 137.10-27.75Q139.50-31.50 142.20-35.80L142.20-35.80Q142.40-36.10 142.40-36.45Q142.40-36.80 141.30-36.80L141.30-36.80L131.40-37.10Q130-37.20 128.80-36.50Q127.60-35.80 127-35.20L127-35.20Q126.40-34.60 125.85-33.90Q125.30-33.20 124.75-32.40Q124.20-31.60 123.65-30.85Q123.10-30.10 122.60-29.40L122.60-29.40Q122-28.80 121.05-29.20Q120.10-29.60 120.40-30.40L120.40-30.40Q120.70-31.30 121.15-33.05Q121.60-34.80 121.95-36.70Q122.30-38.60 122.30-39.80L122.30-39.80Q122.30-40.60 122.90-41.10Q123.50-41.60 123.80-41.60L123.80-41.60Q124.20-41.60 125.30-40.70L125.30-40.70Q125.80-40.30 127.05-40.20Q128.30-40.10 129.60-40.10L129.60-40.10Q130.70-40.10 131.70-40.15Q132.70-40.20 133.40-40.20L133.40-40.20Q138.60-40.20 143-40.30Q147.40-40.40 152-40.50L152-40.50Q152.30-40.50 152.50-40.30Q152.70-40.10 152.80-39.80Q152.90-39.50 152.70-39.30L152.70-39.30Q151.70-38 150.80-36.90Q149.90-35.80 148.90-34.30L148.90-34.30L129.40-4.80Q129-4.10 129.30-3.70Q129.60-3.30 130.30-3.30L130.30-3.30L142.10-3.30Q143.20-3.30 144.35-3.90Q145.50-4.50 146.60-5.60L146.60-5.60Q147.80-6.80 149.20-8.75Q150.60-10.70 152.10-12.90L152.10-12.90Q152.60-13.60 153.45-13.30Q154.30-13 154.30-12.20L154.30-12.20Q154.30-11.90 153.90-10.35Q153.50-8.80 152.95-6.85Q152.40-4.90 151.95-3.20Q151.50-1.50 151.30-0.90L151.30-0.90Q151 0.50 149.70 0.50L149.70 0.50Q147.50 0.50 142.25 0.25Q137 0 128.80 0L128.80 0Q126.70 0 124.40 0.25Q122.10 0.50 120.80 0.50ZM173.90 1.50L173.90 1.50Q168.40 1.50 164.30-1.20Q160.20-3.90 157.90-8.85Q155.60-13.80 155.60-20.30L155.60-20.30Q155.60-26.10 158.25-30.85Q160.90-35.60 165.30-38.50Q169.70-41.40 174.90-41.40L174.90-41.40Q178.90-41.40 182.00-39.80Q185.10-38.20 186.85-35.35Q188.60-32.50 188.60-28.80L188.60-28.80Q188.60-25.70 185.60-25.70L185.60-25.70L164.50-25.70Q163.10-25.70 162.55-24.95Q162.00-24.20 162.00-22L162.00-22Q162.00-17.20 164.10-13.25Q166.20-9.30 169.70-6.95Q173.20-4.60 177.40-4.60L177.40-4.60Q180.40-4.60 182.85-5.75Q185.30-6.90 187.20-9.10L187.20-9.10Q187.60-9.60 187.80-9.75Q188.00-9.90 188.30-9.90L188.30-9.90Q189.10-9.90 189.10-8.90L189.10-8.90Q189.10-7 187.30-4.70L187.30-4.70Q185.80-2.80 183.70-1.40Q181.60 0 179.10 0.75Q176.60 1.50 173.90 1.50ZM164.70-28.80L164.70-28.80L173.80-28.80Q176.20-28.80 177.90-28.90Q179.60-29 181.20-29.30L181.20-29.30Q181.70-29.40 181.85-29.95Q182.00-30.50 182.00-31.50L182.00-31.50Q182.00-34.40 179.45-36.45Q176.90-38.50 173.40-38.50L173.40-38.50Q171.10-38.50 168.80-37.15Q166.50-35.80 165.00-33.80Q163.50-31.80 163.50-29.80L163.50-29.80Q163.50-28.80 164.70-28.80ZM193.50 0.30L193.50 0.30Q193.00 0.30 192.25 0.15Q191.50 0 191.50-0.60L191.50-0.60Q191.50-1.40 192.25-1.75Q193.00-2.10 193.80-2.40L193.80-2.40Q195.30-2.90 196.70-3.55Q198.10-4.20 198.10-6.20L198.10-6.20L198.10-56.60Q198.10-59.50 197.05-61.45Q196.00-63.40 193.50-63.90L193.50-63.90Q192.70-64.10 192.70-65.20L192.70-65.20Q192.70-66.20 193.40-66.40L193.40-66.40Q196.00-67 197.90-67.65Q199.80-68.30 201.45-69Q203.10-69.70 204.70-70.30L204.70-70.30Q205.10-70.50 205.30-70.50L205.30-70.50Q205.50-70.50 205.65-70.25Q205.80-70 205.80-69.80L205.80-69.80Q205.80-68.90 205.45-65.95Q205.10-63 205.10-56.20L205.10-56.20L205.10-6.20Q205.10-4.20 206.50-3.55Q207.90-2.90 209.40-2.40L209.40-2.40Q210.20-2.10 210.95-1.75Q211.70-1.40 211.70-0.60L211.70-0.60Q211.70 0 210.95 0.15Q210.20 0.30 209.70 0.30L209.70 0.30Q207.80 0.30 206.65 0.15Q205.50 0 204.45-0.10Q203.40-0.20 201.60-0.20L201.60-0.20Q199.90-0.20 198.80-0.10Q197.70 0 196.60 0.15Q195.50 0.30 193.50 0.30Z"/></svg></a>
+    <div class="links">
+      <a class="wide" href="https://hazel.direct/benchmarks" data-zh="播放实测">Benchmarks</a>
+      <a href="https://get.hazel.direct/support.html" data-zh="技术支持">Support</a>
+      <a href="https://get.hazel.direct/" aria-current="page" data-zh="下载">Download</a>
+      <label class="tone" for="scheme" title="Light / dark · 明暗" aria-label="Light / dark · 明暗"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.2 2.2M17.6 17.6l2.2 2.2M4.2 19.8l2.2-2.2M17.6 6.4l2.2-2.2"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M19.8 15.4A9 9 0 0 1 8 3.7a8.9 8.9 0 1 0 11.8 11.7Z"/></svg></label>
       <a class="locale" data-switch href="?lang=zh" lang="zh-CN" data-zh="English">中文</a>
-      <a class="cta" data-zh="下载" href="#download">Download</a>
     </div>
-  </nav>
+  </header>
 
-  <section class="top">
-    <div>
-      <h1 data-zh="榛子&lt;br&gt;&lt;em&gt;视频播放器&lt;/em&gt;">Hazel<br><em>Video Player</em></h1>
-      <p class="pitch" data-zh="一眨眼，已入戏。">Blink and you’ll miss the wait.</p>
-      <p class="proof" data-zh="60 项外网直链播放实测，榛子项项最快。">The fastest player in all 60 of our internet playback tests.</p>
-      <div class="ctas">
-        <a class="go" data-zh="下载播放器" href="#download">Get the player</a>
-        <a class="alt" data-zh="查看实测 ↗" href="https://hazel.direct/benchmarks">See the tests ↗</a>
-      </div>
-      <p class="plat" data-zh="安卓 · iPhone / iPad · Windows · macOS">Android · iPhone / iPad · Windows · macOS</p>
+  <section class="shop" id="download">
+    <div class="head">
+      <h1 data-zh="下载榛子">Download Hazel</h1>
+      <p class="pitch" data-zh="iPhone、iPad、Mac、安卓和 Windows，用的是同一个播放器，不用注册账号。">One player for iPhone, iPad, Mac, Android and Windows. No account needed.</p>
     </div>
-    <div class="phones">
-      <img src="img/hazel-player-en.jpg" data-src-zh="img/hazel-player-zh.jpg" width="540" height="1170" alt="Playing a local video in Hazel with track and playback controls" data-alt-zh="在榛子中播放本机视频，画面下方是音轨、字幕与播放控件">
-      <img src="img/hazel-local-en.jpg" data-src-zh="img/hazel-local-zh.jpg" width="540" height="1170" alt="The Local tab in Hazel showing videos stored on this device" data-alt-zh="榛子播放器的本机视频列表" loading="lazy">
+    <div class="now">
+  <div id="inapp" class="card notice" hidden data-zh="&lt;b&gt;请先换到系统浏览器&lt;/b&gt;&lt;br&gt;微信、QQ 等应用里打开的页面不能直接下载安装包。点右上角「⋯」，选择「在浏览器打开」，再点下面的下载按钮。"><b>Switch to your system browser first</b><br>Pages opened inside apps such as WeChat or QQ can't download the installer. Tap “⋯” at the top right, choose “Open in browser”, then tap the download button below.</div>
+  <section class="card" id="desk" hidden>
+    <h2 data-zh="电脑版">Desktop</h2>
+    <a id="desk-main" class="btn" href="#"></a>
+    <div id="desk-main-meta" class="meta"></div>
+    <a id="desk-alt" class="btn2" href="#" hidden></a>
+  </section>
+    </div>
+    <div class="wall">
+      <img src="img/app-play-en.webp" data-src-zh="img/app-play-zh.webp" width="600" height="1278" alt="Playing Big Buck Bunny in Hazel" data-alt-zh="在榛子里播放影片">
+      <img src="img/app-library-en.webp" data-src-zh="img/app-library-zh.webp" width="600" height="1278" alt="A home library in Hazel" data-alt-zh="榛子里的家庭片库">
+    </div>
+    <div class="hand">
+    <h2 class="handhead" data-zh="装到手机上">On your phone</h2>
+  <section class="card qrbox" id="qrbox">
+    <h2 data-zh="用手机扫码下载">Scan to download on your phone</h2>
+    <div class="qr" id="qr"></div>
+    <div class="sub" style="margin:0" data-zh="用手机相机或浏览器扫一扫，在手机上打开本页">Scan with your phone's camera to open this page on the phone</div>
+  </section>
+  <section class="card android-only" id="dl" aria-live="polite">
+    <h2 data-zh="安卓">Android</h2>
+    <div id="state" class="sub" style="margin:0;text-align:center" data-zh="正在读取最新版本…">Checking the latest version…</div>
+    <a id="btn" class="btn" href="#" aria-disabled="true" hidden data-zh="下载安卓版">Download for Android</a>
+    <div id="meta" class="meta" hidden></div>
+  </section>
+  <section class="card" id="ios" hidden>
+    <h2>iPhone / iPad <span style="font-weight:400;color:var(--mut);font-size:14px" data-zh="测试版">beta</span></h2>
+    <p id="ios-none" style="margin:0;color:var(--mut);font-size:15px" data-zh="iPhone 版还没好，好了会在这里通知。">The iPhone version isn't ready yet. It will be announced here.</p>
+    <!-- 在 iPhone 上看到的：两步 -->
+    <div id="ios-phone" hidden>
+      <ol class="steps" style="margin-top:4px">
+        <li><b data-zh="登记这台 iPhone（只要一次）">Register this iPhone (once)</b><span data-zh="点下面的按钮 → 提示下载配置描述文件时点「允许」→ 打开「设置」，最上面点「已下载描述文件」→「安装」，输入锁屏密码 → 自动跳回「已收到」页面。然后告诉管理员你登记了。">Tap the button below → tap “Allow” when asked to download a configuration profile → open Settings, tap “Profile Downloaded” at the top → “Install”, enter your passcode → you'll land back on a “Received” page. Then tell the admin you've registered.</span></li>
+      </ol>
+      <a id="ios-enroll" class="btn2" href="/ios/enroll.mobileconfig" style="margin-bottom:16px" data-zh="登记这台 iPhone">Register this iPhone</a>
+      <ol class="steps" style="counter-reset:s 1">
+        <li><b data-zh="安装">Install</b><span id="ios-install-tip" data-zh="管理员登记好、出了新安装包后，回到这个页面点「安装」。">Once the admin has registered your device and published a new build, come back to this page and tap “Install”.</span></li>
+      </ol>
+      <a id="ios-install" class="btn" href="#" aria-disabled="true" data-zh="还没有可以安装的版本">No build available to install yet</a>
+      <div id="ios-meta" class="meta"></div>
+      <details style="margin-top:12px"><summary data-zh="点了「安装」没反应 / 提示「无法安装」">Nothing happens after tapping “Install” / “Unable to Install”</summary><p data-zh="只能在 iPhone 自带的 Safari 里点（微信、QQ、Chrome 里装不了）。提示「无法安装」说明这台 iPhone 还没进这一版的安装包：先登记，等管理员出新包。点安装后回到桌面能看到榛子图标在下载。">This only works in Safari on the iPhone (not in Chrome or in-app browsers). “Unable to Install” means this iPhone isn't included in the current build yet: register first, then wait for the admin to publish a new build. After tapping Install, go to the Home Screen to see the Hazel icon downloading.</p></details>
+      <details><summary data-zh="登记时系统说描述文件没装上">The system says the profile failed to install</summary><p data-zh="正常。这个描述文件只用来读设备号，读完就结束，手机上不会留下任何东西。只要最后跳到了「已收到」页面就行。">That's expected. The profile is only used to read the device ID and then it's done. Nothing is left on the phone. As long as you end up on the “Received” page, it worked.</p></details>
+    </div>
+    <!-- 在电脑上看到的：去 iPhone 上打开 -->
+    <div id="ios-pc" hidden>
+      <p style="margin:0;color:var(--mut);font-size:15px" data-zh="用 &lt;b style=&quot;color:var(--text)&quot;&gt;iPhone 相机扫这个二维码&lt;/b&gt;，在 &lt;b style=&quot;color:var(--text)&quot;&gt;Safari&lt;/b&gt; 里打开本页，按提示「登记这台 iPhone」，管理员登记好后在同一页面点「安装」。"><b style="color:var(--text)">Scan this QR code with the iPhone camera</b>, open this page in <b style="color:var(--text)">Safari</b>, and follow “Register this iPhone”. Once the admin has registered it, tap “Install” on the same page.</p>
+      <details id="ios-sideload" style="margin-top:12px" hidden><summary data-zh="备用：在电脑上用 Sideloadly 装">Alternative: install from a computer with Sideloadly</summary>
+        <p data-zh="不想登记的话，可以下载未签名的安装包，用 Sideloadly 以你自己的 Apple ID 签名后装到 iPhone（要数据线；普通 Apple ID 签的 7 天后要重装）。">If you'd rather not register, download the unsigned package and use Sideloadly to sign it with your own Apple ID and install it on the iPhone (needs a cable; with a free Apple ID you have to reinstall after 7 days).</p>
+        <a id="ios-btn" class="btn2" href="#" data-zh="下载 .ipa">Download .ipa</a>
+        <ol style="margin:8px 0 0;padding-left:20px;color:var(--mut);font-size:14px;line-height:1.7">
+          <li data-zh="到 sideloadly.io 下载安装 Sideloadly；用数据线连上 iPhone，手机上点「信任此电脑」。">Download and install Sideloadly from sideloadly.io. Connect the iPhone with a cable and tap “Trust This Computer” on the phone.</li>
+          <li data-zh="打开 Sideloadly，把 .ipa 拖进去，填你的 Apple ID，点 Start。">Open Sideloadly, drag in the .ipa, enter your Apple ID and click Start.</li>
+          <li data-zh="iPhone 上到「设置 → 通用 → VPN 与设备管理」信任你的 Apple ID；iOS 16 以上还要在「设置 → 隐私与安全性」打开「开发者模式」并重启。">On the iPhone, go to Settings → General → VPN & Device Management and trust your Apple ID. On iOS 16 or later, also turn on Developer Mode under Settings → Privacy & Security and restart.</li>
+        </ol>
+      </details>
+    </div>
+  </section>
     </div>
   </section>
 
@@ -176,106 +230,39 @@ nav .brand{text-decoration:none;color:inherit}
   <section class="band">
     <h2 data-zh="播放第一段视频">Play your first video</h2>
     <div class="how">
-      <div><b data-zh="安装榛子">Install Hazel</b><span data-zh="在下方选择适合这台设备的播放器版本。">Choose the player for your device below.</span></div>
+      <div><b data-zh="安装榛子">Install Hazel</b><span data-zh="在上面选择适合这台设备的版本。">Choose the player for your device above.</span></div>
       <div><b data-zh="进入本机">Open Local</b><span data-zh="打开榛子，选择&lt;b&gt;本机 → 打开文件或网址&lt;/b&gt;。">In Hazel, go to <b>Local → Open file or URL</b>.</span></div>
       <div><b data-zh="选择视频">Choose your video</b><span data-zh="点&lt;b&gt;选择本机文件…&lt;/b&gt;打开视频，或粘贴视频直链，点&lt;b&gt;播放&lt;/b&gt;。">Tap <b>Choose a file…</b> or paste a direct video link and press <b>Play</b>.</span></div>
     </div>
   </section>
 
-  <section class="band" id="download">
-    <h2 data-zh="下载榛子视频播放器">Download Hazel Video Player</h2>
-  <div id="inapp" class="card notice" hidden data-zh="&lt;b&gt;请先换到系统浏览器&lt;/b&gt;&lt;br&gt;微信、QQ 等应用里打开的页面不能直接下载安装包。点右上角「⋯」，选择「在浏览器打开」，再点下面的下载按钮。"><b>Switch to your system browser first</b><br>Pages opened inside apps such as WeChat or QQ can't download the installer. Tap “⋯” at the top right, choose “Open in browser”, then tap the download button below.</div>
-
-  <section class="card" id="desk" hidden>
-    <h2 data-zh="电脑版">Desktop</h2>
-    <a id="desk-main" class="btn" href="#"></a>
-    <div id="desk-main-meta" class="meta"></div>
-    <a id="desk-alt" class="btn2" href="#" hidden></a>
-    <details style="margin-top:12px"><summary data-zh="Windows：提示「Windows 已保护你的电脑」">Windows: “Windows protected your PC”</summary><p data-zh="安装程序没有购买代码签名证书，SmartScreen 会这样提醒。点「更多信息」→「仍要运行」。装好后以后的更新在应用里完成，不会再提示。支持 Windows 10 / 11（64 位）。">The installer isn't signed with a paid code-signing certificate, so SmartScreen shows this warning. Click “More info” → “Run anyway”. Later updates happen inside the app without this prompt. Supports Windows 10 / 11 (64-bit).</p></details>
-    <details><summary data-zh="macOS 怎么装">Installing on macOS</summary><p data-zh="打开下载的 dmg，把 Hazel 拖到「应用程序」，双击打开。安装包经过苹果公证，不会再提示「无法验证开发者」。以后的更新在应用里完成。需要 macOS 12 或更新的系统（Intel 和 Apple 芯片都可以）。">Open the downloaded dmg, drag Hazel to Applications, then double-click it. The app is notarized by Apple, so there is no “unverified developer” warning. Later updates happen inside the app. Requires macOS 12 or later (Intel or Apple silicon).</p></details>
-  </section>
-
-  <section class="card android-only" id="dl" aria-live="polite">
-    <div id="state" class="sub" style="margin:0;text-align:center" data-zh="正在读取最新版本…">Checking the latest version…</div>
-    <a id="btn" class="btn" href="#" aria-disabled="true" hidden data-zh="下载安卓版">Download for Android</a>
-    <div id="meta" class="meta" hidden></div>
-  </section>
-
-  <section class="card" id="ios" hidden>
-    <h2>iPhone / iPad <span style="font-weight:400;color:var(--mut);font-size:14px" data-zh="测试版">beta</span></h2>
-    <p id="ios-none" style="margin:0;color:var(--mut);font-size:15px" data-zh="iPhone 版还没好，好了会在这里通知。">The iPhone version isn't ready yet. It will be announced here.</p>
-    <!-- 在 iPhone 上看到的：两步 -->
-    <div id="ios-phone" hidden>
-      <ol class="steps" style="margin-top:4px">
-        <li><b data-zh="登记这台 iPhone（只要一次）">Register this iPhone (once)</b><span data-zh="点下面的按钮 → 提示下载配置描述文件时点「允许」→ 打开「设置」，最上面点「已下载描述文件」→「安装」，输入锁屏密码 → 自动跳回「已收到」页面。然后告诉管理员你登记了。">Tap the button below → tap “Allow” when asked to download a configuration profile → open Settings, tap “Profile Downloaded” at the top → “Install”, enter your passcode → you'll land back on a “Received” page. Then tell the admin you've registered.</span></li>
-      </ol>
-      <a id="ios-enroll" class="btn2" href="/ios/enroll.mobileconfig" style="margin-bottom:16px" data-zh="登记这台 iPhone">Register this iPhone</a>
-      <ol class="steps" style="counter-reset:s 1">
-        <li><b data-zh="安装">Install</b><span id="ios-install-tip" data-zh="管理员登记好、出了新安装包后，回到这个页面点「安装」。">Once the admin has registered your device and published a new build, come back to this page and tap “Install”.</span></li>
-      </ol>
-      <a id="ios-install" class="btn" href="#" aria-disabled="true" data-zh="还没有可以安装的版本">No build available to install yet</a>
-      <div id="ios-meta" class="meta"></div>
-      <details style="margin-top:12px"><summary data-zh="点了「安装」没反应 / 提示「无法安装」">Nothing happens after tapping “Install” / “Unable to Install”</summary><p data-zh="只能在 iPhone 自带的 Safari 里点（微信、QQ、Chrome 里装不了）。提示「无法安装」说明这台 iPhone 还没进这一版的安装包：先登记，等管理员出新包。点安装后回到桌面能看到榛子图标在下载。">This only works in Safari on the iPhone (not in Chrome or in-app browsers). “Unable to Install” means this iPhone isn't included in the current build yet: register first, then wait for the admin to publish a new build. After tapping Install, go to the Home Screen to see the Hazel icon downloading.</p></details>
-      <details><summary data-zh="登记时系统说描述文件没装上">The system says the profile failed to install</summary><p data-zh="正常。这个描述文件只用来读设备号，读完就结束，手机上不会留下任何东西。只要最后跳到了「已收到」页面就行。">That's expected. The profile is only used to read the device ID and then it's done. Nothing is left on the phone. As long as you end up on the “Received” page, it worked.</p></details>
-    </div>
-    <!-- 在电脑上看到的：去 iPhone 上打开 -->
-    <div id="ios-pc" hidden>
-      <p style="margin:0;color:var(--mut);font-size:15px" data-zh="用 &lt;b style=&quot;color:var(--text)&quot;&gt;iPhone 相机扫下面的二维码&lt;/b&gt;，在 &lt;b style=&quot;color:var(--text)&quot;&gt;Safari&lt;/b&gt; 里打开本页，按提示「登记这台 iPhone」，管理员登记好后在同一页面点「安装」。"><b style="color:var(--text)">Scan the QR code below with the iPhone camera</b>, open this page in <b style="color:var(--text)">Safari</b>, and follow “Register this iPhone”. Once the admin has registered it, tap “Install” on the same page.</p>
-      <details id="ios-sideload" style="margin-top:12px" hidden><summary data-zh="备用：在电脑上用 Sideloadly 装">Alternative: install from a computer with Sideloadly</summary>
-        <p data-zh="不想登记的话，可以下载未签名的安装包，用 Sideloadly 以你自己的 Apple ID 签名后装到 iPhone（要数据线；普通 Apple ID 签的 7 天后要重装）。">If you'd rather not register, download the unsigned package and use Sideloadly to sign it with your own Apple ID and install it on the iPhone (needs a cable; with a free Apple ID you have to reinstall after 7 days).</p>
-        <a id="ios-btn" class="btn2" href="#" data-zh="下载 .ipa">Download .ipa</a>
-        <ol style="margin:8px 0 0;padding-left:20px;color:var(--mut);font-size:14px;line-height:1.7">
-          <li data-zh="到 sideloadly.io 下载安装 Sideloadly；用数据线连上 iPhone，手机上点「信任此电脑」。">Download and install Sideloadly from sideloadly.io. Connect the iPhone with a cable and tap “Trust This Computer” on the phone.</li>
-          <li data-zh="打开 Sideloadly，把 .ipa 拖进去，填你的 Apple ID，点 Start。">Open Sideloadly, drag in the .ipa, enter your Apple ID and click Start.</li>
-          <li data-zh="iPhone 上到「设置 → 通用 → VPN 与设备管理」信任你的 Apple ID；iOS 16 以上还要在「设置 → 隐私与安全性」打开「开发者模式」并重启。">On the iPhone, go to Settings → General → VPN & Device Management and trust your Apple ID. On iOS 16 or later, also turn on Developer Mode under Settings → Privacy & Security and restart.</li>
-        </ol>
-      </details>
-    </div>
-  </section>
-
-  <section class="card qrbox" id="qrbox">
-    <h2 data-zh="用手机扫码下载">Scan to download on your phone</h2>
-    <div class="qr" id="qr"></div>
-    <div class="sub" style="margin:0" data-zh="用手机相机或浏览器扫一扫，在手机上打开本页">Scan with your phone's camera to open this page on the phone</div>
-  </section>
-
-
-  <section class="card android-only" id="notes-card" hidden>
-    <h2 data-zh="更新说明">What's new</h2>
-    <p class="notes" id="notes"></p>
-  </section>
-
-  <section class="card android-only">
-    <h2 data-zh="怎么安装安卓版（三步）">Installing on Android (three steps)</h2>
+  <section class="band help">
+    <h2 data-zh="安装时遇到问题">Help with installing</h2>
+    <div>
+    <details class="desk-only"><summary data-zh="Windows：提示「Windows 已保护你的电脑」">Windows: “Windows protected your PC”</summary><p data-zh="安装程序没有购买代码签名证书，SmartScreen 会这样提醒。点「更多信息」→「仍要运行」。装好后以后的更新在应用里完成，不会再提示。支持 Windows 10 / 11（64 位）。">The installer isn't signed with a paid code-signing certificate, so SmartScreen shows this warning. Click “More info” → “Run anyway”. Later updates happen inside the app without this prompt. Supports Windows 10 / 11 (64-bit).</p></details>
+    <details class="desk-only"><summary data-zh="macOS 怎么装">Installing on macOS</summary><p data-zh="打开下载的 dmg，把 Hazel 拖到「应用程序」，双击打开。安装包经过苹果公证，不会再提示「无法验证开发者」。以后的更新在应用里完成。需要 macOS 12 或更新的系统（Intel 和 Apple 芯片都可以）。">Open the downloaded dmg, drag Hazel to Applications, then double-click it. The app is notarized by Apple, so there is no “unverified developer” warning. Later updates happen inside the app. Requires macOS 12 or later (Intel or Apple silicon).</p></details>
+      <details class="android-only" id="android-steps"><summary data-zh="安卓：怎么安装（三步）">Android: installing in three steps</summary>
     <ol class="steps">
       <li><b data-zh="下载">Download</b><span data-zh="点上面的「下载安卓版」，等文件下载完（建议连 Wi-Fi）。">Tap “Download for Android” above and wait for the file to finish (Wi-Fi recommended).</span></li>
       <li><b data-zh="允许「安装未知应用」">Allow “Install unknown apps”</b><span data-zh="第一次安装时，手机会提示「出于安全考虑，不允许安装未知来源应用」。点「设置」，给你正在用的浏览器（或「文件」）打开「允许安装应用」开关，再返回。">The first time, your phone says that for your security it can't install unknown apps from this source. Tap “Settings”, turn on “Allow from this source” for the browser (or Files app) you're using, then go back.</span></li>
       <li><b data-zh="安装">Install</b><span data-zh="从下载通知或「文件 → 下载」中打开榛子 APK，点「安装」。装好后打开榛子，在「本机」选择视频即可播放。">Open the downloaded Hazel APK from your notifications or Files → Downloads. Tap “Install”, then open Hazel and choose a video in Local.</span></li>
     </ol>
     <p style="margin:14px 0 0;color:var(--mut);font-size:14px" data-zh="已经装过的：&lt;b style=&quot;color:var(--text)&quot;&gt;不用再来这里&lt;/b&gt;。应用打开后会自己检查新版本，在应用里点「立即更新」就行。">Already installed? <b style="color:var(--text)">You don't need to come back here.</b> The app checks for new versions itself. Just tap “Update now” in the app.</p>
+      </details>
+      <details class="android-only"><summary data-zh="安卓：提示「应用未安装」或「解析软件包时出现问题」">Android: “App not installed” or “There was a problem parsing the package”</summary><p data-zh="多半是下载没下完整。删掉下载的文件，换到 Wi-Fi 再下载一次；也可以对照下面的 SHA-256 校验。">The download is probably incomplete. Delete the file and download it again over Wi-Fi. You can also compare it with the SHA-256 below.</p></details>
+      <details class="android-only"><summary data-zh="安卓：提示「此应用可能有害」或 Play 保护机制拦截">Android: “This app may be harmful” or blocked by Play Protect</summary><p data-zh="安装包没有上架应用商店，系统会这样提醒。确认是从本页下载的，点「更多详情」→「仍然安装」。">The app isn't distributed through an app store, so the system warns about it. If you downloaded it from this page, tap “More details” → “Install anyway”.</p></details>
+      <details class="android-only"><summary data-zh="安卓：找不到「安装未知应用」开关">Android: can't find the “Install unknown apps” switch</summary><p data-zh="到「设置 → 应用 → 特殊应用权限 → 安装未知应用」，找到刚才下载用的浏览器，打开「允许来自此来源」。不同品牌手机叫法略有不同。">Go to Settings → Apps → Special app access → Install unknown apps, find the browser you downloaded with, and turn on “Allow from this source”. The wording varies slightly between phone brands.</p></details>
+      <details class="android-only"><summary data-zh="安卓：提示和已装的版本冲突、签名不一致">Android: conflict with an installed version / signature mismatch</summary><p data-zh="不同来源的安装包可能使用不同签名，建议先从原渠道更新。卸载可能清除本机设置和历史记录。如果连接过家庭片库，重新连接时可能需要片库的连接码。">A build from a different source may use another signature. Try updating from the original source. Uninstalling can erase local settings and history. If you use a home library, you may need its access code to reconnect.</p></details>
+      <details class="android-only"><summary data-zh="安卓：下载到一半断了">Android: the download was interrupted</summary><p data-zh="重新点下载即可，浏览器一般会接着下。">Just tap download again. Browsers usually resume where they stopped.</p></details>
+      <details class="android-only" id="notes-card" hidden><summary data-zh="这一版更新了什么">What’s new in this version</summary><p class="notes" id="notes"></p></details>
+      <details class="android-only" id="sha-card" hidden><summary data-zh="核对安卓安装包">Verify the Android download</summary>
+        <div class="sha"><div class="row"><span style="color:var(--mut);font-size:.9rem" data-zh="SHA-256，想核对文件是否完整时用">SHA-256, to check that the file is intact</span><button class="link" id="copy" type="button" data-zh="复制">Copy</button></div>
+        <div class="hash" id="sha"></div></div></details>
+    </div>
   </section>
 
-  <section class="card android-only">
-    <h2 data-zh="安卓版常见提示怎么办">Common Android prompts</h2>
-    <details><summary data-zh="提示「应用未安装」或「解析软件包时出现问题」">“App not installed” or “There was a problem parsing the package”</summary><p data-zh="多半是下载没下完整。删掉下载的文件，换到 Wi-Fi 再下载一次；也可以对照下面的 SHA-256 校验。">The download is probably incomplete. Delete the file and download it again over Wi-Fi. You can also compare it with the SHA-256 below.</p></details>
-    <details><summary data-zh="提示「此应用可能有害」或 Play 保护机制拦截">“This app may be harmful” or blocked by Play Protect</summary><p data-zh="安装包没有上架应用商店，系统会这样提醒。确认是从本页下载的，点「更多详情」→「仍然安装」。">The app isn't distributed through an app store, so the system warns about it. If you downloaded it from this page, tap “More details” → “Install anyway”.</p></details>
-    <details><summary data-zh="找不到「安装未知应用」开关">Can't find the “Install unknown apps” switch</summary><p data-zh="到「设置 → 应用 → 特殊应用权限 → 安装未知应用」，找到刚才下载用的浏览器，打开「允许来自此来源」。不同品牌手机叫法略有不同。">Go to Settings → Apps → Special app access → Install unknown apps, find the browser you downloaded with, and turn on “Allow from this source”. The wording varies slightly between phone brands.</p></details>
-    <details><summary data-zh="提示和已装的版本冲突、签名不一致">Conflict with an installed version / signature mismatch</summary><p data-zh="不同来源的安装包可能使用不同签名，建议先从原渠道更新。卸载可能清除本机设置和历史记录。如果连接过家庭片库，重新连接时可能需要片库的连接码。">A build from a different source may use another signature. Try updating from the original source. Uninstalling can erase local settings and history. If you use a home library, you may need its access code to reconnect.</p></details>
-    <details><summary data-zh="下载到一半断了">The download was interrupted</summary><p data-zh="重新点下载即可，浏览器一般会接着下。">Just tap download again. Browsers usually resume where they stopped.</p></details>
-  </section>
-
-  <section class="card android-only" id="sha-card" hidden>
-    <div class="row"><h2 style="margin:0" data-zh="安装包校验">Verify the download</h2><button class="link" id="copy" type="button" data-zh="复制">Copy</button></div>
-    <div style="color:var(--mut);font-size:13.5px;margin-top:4px" data-zh="SHA-256（想核对文件是否完整时用）">SHA-256 (to check that the file is intact)</div>
-    <div class="hash" id="sha"></div>
-  </section>
-
-  </section>
-
-  <div class="minorlinks"><a href="https://hazel.direct/" data-zh="播放器">Player</a><a href="https://get.hazel.direct/support.html" data-zh="技术支持">Support</a><a href="https://get.hazel.direct/privacy.html" data-zh="隐私政策">Privacy</a></div>
-  <footer data-zh="榛子视频播放器 · &lt;span id=&quot;foot-ver&quot;&gt;&lt;/span&gt;">Hazel Video Player · <span id="foot-ver"></span></footer>
-  <p class="oss" data-zh="本软件使用了 FFmpeg 的代码（LGPL 许可），源码可以在&lt;a href=&quot;/open-source&quot;&gt;这里&lt;/a&gt;下载。">This software uses code of FFmpeg licensed under the LGPL; its source can be downloaded <a href="/open-source">here</a>.</p>
-  <p class="credit" data-zh="截图中的视频为演示素材，播放器不附带影片。">Screenshots show sample videos. Hazel does not include films.</p>
+  <footer class="foot"><span>© 2026 AIMESH LLC · <span id="foot-ver"></span></span><nav><a href="https://get.hazel.direct/privacy.html" data-zh="隐私政策">Privacy</a><a href="https://get.hazel.direct/support.html" data-zh="技术支持">Support</a><a href="https://get.hazel.direct/server" data-zh="榛子服务端（可选）">Hazel Server (optional)</a><a href="https://get.hazel.direct/open-source" data-zh="开源许可">Licenses</a></nav>
+    <p data-zh="本软件使用了 FFmpeg 的代码（LGPL 许可），源码可以在&lt;a href=&quot;/open-source&quot;&gt;这里&lt;/a&gt;下载。截图里的影片 © Blender Foundation，CC BY；播放器不附带影片，家庭片库需要选装榛子服务端。">This software uses code of FFmpeg licensed under the LGPL; its source can be downloaded <a href="/open-source">here</a>. Films shown © Blender Foundation, CC BY. Hazel does not include films; the home library needs the optional Hazel Server.</p></footer>
 </main>
 <script type="module" src="app.js"></script>
 </body>

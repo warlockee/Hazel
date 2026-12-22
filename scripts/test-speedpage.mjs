@@ -21,8 +21,9 @@ test("页面用的数字就是从原始测速结果算出来的那一份", () =>
 test("正文里的 {记号} 都有数可填；中文和英文用的是同一批数；没有落在填不到的地方的记号", () => {
   let seen = 0;
   for (const m of main.matchAll(/<(\w+)\b([^>]*\bdata-fill\b[^>]*)>([\s\S]*?)<\/\1>/g)) {
-    const en = /data-en="([^"]*)"/.exec(m[2]);
-    assert.ok(en, "带 data-fill 的都得有英文：" + m[3].slice(0, 30));
+    // 页面默认英文，中文在 data-zh 里
+    const en = /data-zh="([^"]*)"/.exec(m[2]);
+    assert.ok(en, "带 data-fill 的都得有中文：" + m[3].slice(0, 30));
     const zh = tokens(m[3]), e = tokens(unescape(en[1]));
     assert.ok(zh.length > 0, "这一段没有记号，不用 data-fill：" + m[3].slice(0, 30));
     assert.deepEqual([...e].sort(), [...zh].sort(), "中英文的数字对不上：" + m[3].slice(0, 40));
@@ -34,7 +35,7 @@ test("正文里的 {记号} 都有数可填；中文和英文用的是同一批�
 });
 
 test("正文里不手写测出来的数（两位小数的秒数只能来自记号）", () => {
-  const prose = main.replace(/style="[^"]*"/g, "").replace(/\{[\w.-]+\}/g, "");
+  const prose = main.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/style="[^"]*"/g, "").replace(/\{[\w.-]+\}/g, "");
   assert.deepEqual(prose.match(/\d\.\d\d/g) || [], []);
 });
 
