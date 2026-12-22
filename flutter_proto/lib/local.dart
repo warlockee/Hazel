@@ -6,11 +6,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'api.dart' show Film;
+import 'brand.dart';
 import 'package:flutter/material.dart';
 
 import 'desktop/theme.dart';
 import 'native.dart';
 import 'openfile.dart';
+import 'scene.dart';
 import 'profile.dart';
 import 'store.dart';
 import 'lang.dart';
@@ -77,7 +79,6 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final hint = Theme.of(context).hintColor;
     final recent = isDesktop ? Store.i.locals : const <LocalHist>[];
     final vs = videos;
     return Scaffold(
@@ -93,25 +94,29 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
             const SizedBox(height: 4),
             if (Platform.isAndroid) ...[
               if (denied)
-                _empty(hint, L.localPermBody, L.allowVideos, _load)
+                _empty(L.localPermTitle, L.localPermBody, L.allowVideos, _load)
               else if (vs == null)
                 const Padding(padding: EdgeInsets.only(top: 80), child: Center(child: CircularProgressIndicator()))
               else if (vs.isEmpty)
-                _empty(hint, L.localEmpty, L.openFileOrUrl, () => OpenFile.prompt(context))
+                _empty(L.localEmpty, '', L.openFileOrUrl, () => OpenFile.prompt(context))
               else
                 for (final v in vs) _Row(key: ValueKey(v['uri']), v: v, onTap: () => _play('${v['uri']}', fromList: true)),
             ] else ...[
-              const SizedBox(height: 24),
-              Center(
-                child: FilledButton.icon(
-                  onPressed: OpenFile.pick,
-                  style: FilledButton.styleFrom(minimumSize: const Size(240, 52)),
-                  icon: const Icon(Icons.play_circle_outline_rounded),
-                  label: Text(L.openVideoFile),
+              // 有最近播放的：列表优先，不放画
+              if (recent.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: QuietScene(
+                    title: L.localStart,
+                    note: isDesktop ? L.openWithDesktop : L.openWithMobile,
+                    action: FilledButton.icon(onPressed: OpenFile.pick, icon: const Icon(Icons.play_circle_outline_rounded), label: Text(L.openVideoFile)),
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(alignment: Alignment.centerLeft, child: FilledButton.icon(onPressed: OpenFile.pick, icon: const Icon(Icons.play_circle_outline_rounded), label: Text(L.openVideoFile))),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Center(child: Text(isDesktop ? L.openWithDesktop : L.openWithMobile, style: TextStyle(color: hint, fontSize: 13))),
               if (recent.isNotEmpty) ...[
                 const SizedBox(height: 28),
                 Text(L.recentlyPlayed, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
@@ -132,15 +137,9 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
     );
   }
 
-  Widget _empty(Color hint, String text, String action, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(top: 64),
-        child: Column(children: [
-          Icon(Icons.video_library_outlined, size: 48, color: hint),
-          const SizedBox(height: 12),
-          Text(text, textAlign: TextAlign.center, style: TextStyle(color: hint, height: 1.5)),
-          const SizedBox(height: 16),
-          FilledButton(onPressed: onTap, child: Text(action)),
-        ]),
+  Widget _empty(String title, String body, String action, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: QuietScene(title: title, body: body, action: FilledButton(onPressed: onTap, child: Text(action))),
       );
 }
 
@@ -170,12 +169,12 @@ class _Row extends StatelessWidget {
     final thumb = _thumbs.putIfAbsent(id, () => Native.videoThumb(id));
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(Brand.r2),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(Brand.r2),
             child: SizedBox(
               width: 132,
               height: 74,
@@ -192,7 +191,7 @@ class _Row extends StatelessWidget {
                     right: 4,
                     bottom: 5,
                     child: DecoratedBox(
-                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.65), borderRadius: BorderRadius.circular(4)),
+                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.65), borderRadius: BorderRadius.circular(Brand.r1)),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                         child: Text(_clock(dur), style: const TextStyle(color: Colors.white, fontSize: 11)),

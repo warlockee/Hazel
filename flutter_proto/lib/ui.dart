@@ -19,7 +19,15 @@ ThemeData buildTheme(bool dark) {
     brightness: dark ? Brightness.dark : Brightness.light,
     colorScheme: cs,
     scaffoldBackgroundColor: cs.surface,
+    appBarTheme: AppBarTheme(titleTextStyle: Brand.title(26, cs.onSurface)),
     useMaterial3: true,
+    filledButtonTheme: brandFilled(cs.onSurface, cs.surface),
+    outlinedButtonTheme: brandOutlined(cs.onSurface),
+    textButtonTheme: brandText,
+    segmentedButtonTheme: const SegmentedButtonThemeData(style: ButtonStyle(shape: WidgetStatePropertyAll(brandShape))),
+    dialogTheme: const DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(Brand.r3)))),
+    popupMenuTheme: const PopupMenuThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(Brand.r3)))),
+    bottomSheetTheme: const BottomSheetThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Brand.r3)))),
   );
 }
 
@@ -56,7 +64,7 @@ void toast(String msg, {Duration d = const Duration(milliseconds: 1800)}) {
           child: Material(
             color: Colors.transparent,
             child: DecoratedBox(
-              decoration: BoxDecoration(color: const Color(0xE6221A14), borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: const Color(0xE6221A14), borderRadius: BorderRadius.circular(Brand.r2)),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                 child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 14)),
@@ -148,12 +156,12 @@ class FilmTile extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return PrefetchOn(film: film, child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(Brand.r2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         AspectRatio(
           aspectRatio: 16 / 10,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(Brand.r2),
             child: Stack(fit: StackFit.expand, children: [
               Cover(film.cover, width: 220),
               if (film.duration.isNotEmpty)
@@ -169,7 +177,7 @@ class FilmTile extends StatelessWidget {
   }
 
   static Widget _pill(String s) => DecoratedBox(
-        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.65), borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.65), borderRadius: BorderRadius.circular(Brand.r1)),
         child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), child: Text(s, style: const TextStyle(color: Colors.white, fontSize: 11))),
       );
 }

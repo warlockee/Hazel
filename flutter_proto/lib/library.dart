@@ -132,7 +132,7 @@ class _LibraryPageState extends State<LibraryPage> {
               hintText: L.searchHint,
               prefixIcon: const Icon(Icons.search_rounded),
               isDense: true,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(Brand.r2)),
               suffixIcon: q.text.isEmpty
                   ? null
                   : IconButton(
@@ -340,7 +340,7 @@ class _Row extends StatelessWidget {
           child: Row(children: [
             if (index != null) SizedBox(width: 24, child: Text('$index', style: const TextStyle(color: Colors.grey))),
             ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(Brand.r2),
               child: SizedBox(width: 112, height: 70, child: Stack(fit: StackFit.expand, children: [
                 Cover(film.cover, width: 112),
                 if (badge != null)
@@ -374,12 +374,12 @@ class _Card extends StatelessWidget {
       film: film,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(Brand.r2),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           AspectRatio(
             aspectRatio: 16 / 10,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(Brand.r2),
               child: Stack(fit: StackFit.expand, children: [
                 Cover(film.cover, width: 240),
                 if (badge != null) Align(alignment: Alignment.topLeft, child: _Badge(badge!)),
@@ -412,8 +412,8 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.all(10),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(color: Brand.shell, borderRadius: BorderRadius.circular(12)),
-        child: Text(text, style: const TextStyle(color: Brand.night, fontSize: 12, fontWeight: FontWeight.w600)),
+        decoration: BoxDecoration(color: Brand.night.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(Brand.r1)),
+        child: Text(text, style: const TextStyle(color: Brand.kernel, fontSize: 12, fontWeight: FontWeight.w600)),
       );
 }
 
@@ -425,7 +425,7 @@ class _NowCard extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Brand.r2),
         child: SizedBox(
           height: height,
           child: Stack(fit: StackFit.expand, children: [

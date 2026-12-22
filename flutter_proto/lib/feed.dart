@@ -1588,7 +1588,7 @@ class _OverlayState extends State<_Overlay> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: on ? accent.withValues(alpha: 0.62) : Colors.black.withValues(alpha: 0.22),
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(Brand.r2),
             border: Border.all(color: on ? accent.withValues(alpha: 0.8) : Colors.white24),
           ),
           child: Text('${_speedText(v)}x',
@@ -1799,7 +1799,7 @@ class _OverlayState extends State<_Overlay> {
   }
 
   Widget _bubble(String text, double size) => DecoratedBox(
-        decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(Brand.r2)),
         child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: Text(text, style: TextStyle(color: Colors.white, fontSize: size))),
       );
 
@@ -1846,7 +1846,7 @@ class _OverlayState extends State<_Overlay> {
             onTap: () => feed._enterFull(),
             behavior: HitTestBehavior.opaque,
             child: DecoratedBox(
-              decoration: BoxDecoration(color: Brand.night.withValues(alpha: 0.66), borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(color: Brand.night.withValues(alpha: 0.66), borderRadius: BorderRadius.circular(Brand.r2)),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -2196,7 +2196,7 @@ class NetWaitHint extends StatelessWidget {
   const NetWaitHint({super.key});
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(Brand.r2)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -2214,7 +2214,7 @@ class _ErrorCard extends StatelessWidget {
   final VoidCallback onRetry;
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(Brand.r2)),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -2271,11 +2271,11 @@ class _DetailsState extends State<_Details> {
         Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)))),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 120, height: 75, child: Cover(f.cover, width: 120))),
+          ClipRRect(borderRadius: BorderRadius.circular(Brand.r2), child: SizedBox(width: 120, height: 75, child: Cover(f.cover, width: 120))),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(f.title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(f.title, style: Brand.title(22, Colors.white)),
               const SizedBox(height: 4),
               Text([if (f.duration.isNotEmpty) f.duration, if (f.score != null && f.score != 0) L.rating('${f.score}')].join(' · '),
                   style: const TextStyle(color: Colors.white60, fontSize: 12)),
@@ -2497,7 +2497,7 @@ class _VolumeButtonState extends State<_VolumeButton> {
           width: 190,
           height: 40,
           padding: const EdgeInsets.only(left: 12, right: 10),
-          decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(Brand.r2)),
           child: Row(children: [
             SizedBox(width: 38, child: Text('${(v * 100).round()}%', style: const TextStyle(color: Colors.white, fontSize: 13))),
             Expanded(

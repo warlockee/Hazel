@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'brand.dart';
 import 'desktop/theme.dart';
 import 'feed.dart';
 import 'store.dart';
@@ -136,7 +137,7 @@ class _SearchPageState extends State<SearchPage> {
                   hintText: L.searchHint,
                   prefixIcon: const Icon(Icons.search_rounded),
                   isDense: true,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(Brand.r2)),
                 ),
               ),
             ),

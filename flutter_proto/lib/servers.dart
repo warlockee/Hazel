@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'invite.dart';
 import 'profile.dart';
+import 'scene.dart';
 import 'store.dart';
 import 'lang.dart';
 
@@ -64,8 +65,11 @@ class ServerChooser extends StatelessWidget {
         builder: (context, _) {
           final conns = Store.i.conns;
           return ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + bottomInset), children: [
-            Text(conns.isEmpty ? L.serversEmpty : L.serversPick,
-                style: TextStyle(color: hint, height: 1.5)),
+            if (conns.isEmpty) ...[
+              const SizedBox(height: 8),
+              QuietScene(title: L.serversEmptyTitle, body: L.serversEmpty, action: FilledButton.icon(onPressed: onAdd, icon: const Icon(Icons.add_rounded), label: Text(L.addServer))),
+            ] else
+              Text(L.serversPick, style: TextStyle(color: hint, height: 1.5)),
             const SizedBox(height: 12),
             for (final c in conns)
               Card(
@@ -85,9 +89,9 @@ class ServerChooser extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 12),
-            Align(
+            if (conns.isNotEmpty) Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton.tonalIcon(onPressed: onAdd, icon: const Icon(Icons.add_rounded), label: Text(L.addServer)),
+              child: OutlinedButton.icon(onPressed: onAdd, icon: const Icon(Icons.add_rounded), label: Text(L.addServer)),
             ),
           ]);
         },

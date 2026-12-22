@@ -162,7 +162,7 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
                   child: Padding(
                     padding: full ? EdgeInsets.zero : EdgeInsets.fromLTRB(rail == Rail.hidden ? 12 : 0, 0, 12, 12),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(full ? 0 : 13),
+                      borderRadius: BorderRadius.circular(full ? 0 : Brand.r3),
                       child: ColoredBox(
                         color: t.bg,
                         child: Navigator(
@@ -257,7 +257,7 @@ class DeskTitleBar extends StatelessWidget {
         message: tip,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Brand.r2),
           child: Padding(padding: const EdgeInsets.all(7), child: Icon(icon, size: 18, color: Tok.of(context).mut)),
         ),
       );
@@ -309,11 +309,11 @@ class _Sidebar extends StatelessWidget {
           // 搜索入口
           InkWell(
             onTap: () => onTab(1),
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(Brand.r2),
             child: Container(
               height: 38,
               padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 12),
-              decoration: BoxDecoration(color: t.s2, borderRadius: BorderRadius.circular(999), border: Border.all(color: t.line)),
+              decoration: BoxDecoration(color: t.s2, borderRadius: BorderRadius.circular(Brand.r2), border: Border.all(color: t.line)),
               child: compact
                   ? Icon(Icons.search_rounded, size: 18, color: t.dim)
                   : Row(children: [
@@ -322,7 +322,7 @@ class _Sidebar extends StatelessWidget {
                       Expanded(child: Text(L.searchPrompt, style: TextStyle(color: t.dim, fontSize: 13))),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(border: Border.all(color: t.s4), borderRadius: BorderRadius.circular(4)),
+                        decoration: BoxDecoration(border: Border.all(color: t.s4), borderRadius: BorderRadius.circular(Brand.r1)),
                         child: Text('/', style: TextStyle(color: t.dim, fontSize: 11)),
                       ),
                     ]),
@@ -356,10 +356,10 @@ class _Sidebar extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
         color: sel ? t.s2 : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(Brand.r2),
         child: InkWell(
           onTap: tap,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Brand.r2),
           hoverColor: t.s2,
           child: SizedBox(
             height: 40,
@@ -393,7 +393,7 @@ class _Sidebar extends StatelessWidget {
     );
     return InkWell(
       onTap: () => onTab(2),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(Brand.r2),
       child: Padding(
         padding: const EdgeInsets.all(6),
         child: compact

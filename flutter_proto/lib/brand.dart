@@ -26,7 +26,35 @@ abstract final class Brand {
   static const inkMute = Color(0xFF6E5B48);
   /// 封面没加载出来时的底色
   static const coverBlank = Color(0xFF2A2018);
+
+  /// 圆角只有三档：小标签 / 按钮、输入框、封面、列表项 / 面板、弹窗、菜单
+  static const r1 = 4.0, r2 = 8.0, r3 = 12.0;
+
+  /// 大标题的字：只用在页面标题、详情页片名、空页面那一句上；按钮、列表、播放控件不用。
+  /// 宋体里没有的字（少见的繁体等）落到系统自带的宋体
+  static TextStyle title(double size, Color color) => TextStyle(
+        fontFamily: 'Hazel Serif', fontFamilyFallback: const ['Hazel Serif SC', 'Songti SC', 'SimSun', 'serif'],
+        fontSize: size, height: 1.25, fontWeight: FontWeight.w500, color: color,
+      );
 }
+
+/// 实心按钮用中性色（深色界面里浅底深字，浅色界面里反过来），橙色留给进度、选中和收藏
+FilledButtonThemeData brandFilled(Color on, Color bg) => FilledButtonThemeData(
+      style: ButtonStyle(
+        shape: const WidgetStatePropertyAll(brandShape),
+        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? on.withValues(alpha: 0.12) : on),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? on.withValues(alpha: 0.38) : bg),
+        iconColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? on.withValues(alpha: 0.38) : bg),
+        overlayColor: WidgetStatePropertyAll(bg.withValues(alpha: 0.10)),
+      ),
+    );
+const brandShape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(Brand.r2)));
+const _brandShapeStyle = ButtonStyle(shape: WidgetStatePropertyAll(brandShape));
+/// 次要按钮：描边，字和边都是中性色
+OutlinedButtonThemeData brandOutlined(Color on) => OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(shape: brandShape, foregroundColor: on, side: BorderSide(color: on.withValues(alpha: 0.28))),
+    );
+const brandText = TextButtonThemeData(style: _brandShapeStyle);
 
 ColorScheme brandScheme(bool dark) => dark
     ? ColorScheme.fromSeed(seedColor: Brand.shell, brightness: Brightness.dark).copyWith(

@@ -151,6 +151,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localVideos => 'Videos on this device';
 
   @override
+  String get localPermTitle => 'Start with what’s on this device';
+
+  @override
+  String get localStart => 'Open a video and start watching';
+
+  @override
+  String get serversEmptyTitle => 'No library connected yet';
+
+  @override
+  String get pickServerFirst => 'Choose a library first';
+
+  @override
   String get localPermBody =>
       'Allow Hazel to access your videos to see them here.\nYour videos stay on this device and are never uploaded.\nYou can also choose “Open file or URL” to play a video without granting access.';
 

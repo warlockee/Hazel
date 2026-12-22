@@ -30,6 +30,7 @@ import 'netproxy.dart';
 import 'local.dart';
 import 'profile.dart';
 import 'search.dart';
+import 'scene.dart';
 import 'servers.dart';
 import 'store.dart';
 import 'ui.dart';
@@ -200,8 +201,8 @@ class _LandingState extends State<Landing> {
               connect = true;
             }),
           ),
-          _Outside(title: L.search, icon: Icons.search_rounded, text: L.outsideSearch, onRemote: () => setState(() => tab = 0)),
-          _Outside(title: L.tabMe, icon: Icons.person_outline_rounded, text: L.outsideMe, onRemote: () => setState(() => tab = 0)),
+          _Outside(title: L.search, text: L.outsideSearch, onRemote: () => setState(() => tab = 0)),
+          _Outside(title: L.tabMe, text: L.outsideMe, onRemote: () => setState(() => tab = 0)),
           const LocalHome(embedded: true, bottomInset: barH),
         ]),
         Positioned(left: 0, right: 0, bottom: 0, child: _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: false)),
@@ -227,28 +228,17 @@ class _BackToExit {
 
 /// 没进服务器时的「搜索」「我的」：说明要先选服务器，给一个过去的按钮
 class _Outside extends StatelessWidget {
-  const _Outside({required this.title, required this.icon, required this.text, required this.onRemote});
+  const _Outside({required this.title, required this.text, required this.onRemote});
   final String title, text;
-  final IconData icon;
   final VoidCallback onRemote;
 
   @override
   Widget build(BuildContext context) {
-    final hint = Theme.of(context).hintColor;
     return Scaffold(
       appBar: AppBar(title: Text(title), automaticallyImplyLeading: false, actions: [IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)]),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(32, 0, 32, 120),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 48, color: hint),
-            const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center, style: TextStyle(color: hint, height: 1.5)),
-            const SizedBox(height: 16),
-            FilledButton.tonal(onPressed: onRemote, child: Text(L.goToServers)),
-          ]),
-        ),
-      ),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 120), children: [
+        QuietScene(art: false, title: L.pickServerFirst, body: text, action: FilledButton(onPressed: onRemote, child: Text(L.goToServers))),
+      ]),
     );
   }
 }

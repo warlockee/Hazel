@@ -15,6 +15,7 @@ import 'netproxy.dart';
 import 'package:flutter/services.dart';
 
 import 'api.dart';
+import 'brand.dart';
 import 'desktop/state.dart';
 import 'desktop/theme.dart';
 import 'feed.dart';
@@ -376,7 +377,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           GestureDetector(
             onTap: _serverMenu,
             child: DecoratedBox(
-              decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white24)),
+              decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(Brand.r2), border: Border.all(color: Colors.white24)),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -395,7 +396,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           GestureDetector(
           onTap: _showLib,
           child: DecoratedBox(
-            decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white24)),
+            decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(Brand.r2), border: Border.all(color: Colors.white24)),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               child: ListenableBuilder(
@@ -481,9 +482,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     right: 14,
                     child: Material(
                       color: Colors.black45,
-                      shape: const StadiumBorder(side: BorderSide(color: Colors.white24)),
+                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(Brand.r2)), side: BorderSide(color: Colors.white24)),
                       child: InkWell(
-                        customBorder: const StadiumBorder(),
+                        customBorder: brandShape,
                         onTap: () => setDrawer(true),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),

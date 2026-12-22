@@ -145,6 +145,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localVideos => '本机视频';
 
   @override
+  String get localPermTitle => '从这台设备上的视频看起';
+
+  @override
+  String get localStart => '打开一个视频，就开始看';
+
+  @override
+  String get serversEmptyTitle => '还没有连上片库';
+
+  @override
+  String get pickServerFirst => '先选一座片库';
+
+  @override
   String get localPermBody =>
       '允许 Hazel 读取这台设备上的视频后，它们会列在这里。\n视频只在这台设备上播放，不会上传到任何地方。\n不允许也可以用「打开文件或网址」单独选一个来播。';
 

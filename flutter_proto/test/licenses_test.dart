@@ -27,6 +27,9 @@ void main() {
     expect(got['FFmpeg'], contains('GNU LESSER GENERAL PUBLIC LICENSE'));
     expect(got['FFmpeg'], contains('Version 3, 29 June 2007'));
     expect(got['FFmpeg'], contains('GNU GENERAL PUBLIC LICENSE'));
+    for (final f in ['EB Garamond', 'Noto Serif SC']) {
+      expect(got[f], contains('SIL OPEN FONT LICENSE Version 1.1'), reason: f);
+    }
     expect(got['quic-go'], contains('Permission is hereby granted'));
     for (final e in got.entries) {
       expect(e.value.length, greaterThan(300), reason: '${e.key} 的正文太短，像是没取到');
@@ -69,6 +72,7 @@ void main() {
     }
     final tiles = tester.widgetList<ListTile>(find.byType(ListTile)).toList();
     expect((tiles.first.title as Text).data, 'Hazel');
+    await tester.scrollUntilVisible(find.text('FFmpeg'), 100);
     expect(find.text('FFmpeg'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('mpv'), 300);
     expect(find.text('mpv'), findsOneWidget);

@@ -412,7 +412,7 @@ class _StageState extends State<_Stage> {
                 child: Padding(
                   padding: EdgeInsets.all(deskFull.value ? 0 : 0),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(deskFull.value ? 0 : 12),
+                    borderRadius: BorderRadius.circular(deskFull.value ? 0 : Brand.r3),
                     child: ColoredBox(
                       color: deskFull.value ? Colors.black : Tok.video,
                       child: Stack(fit: StackFit.expand, children: [
@@ -546,7 +546,7 @@ class _StageState extends State<_Stage> {
         padding: const EdgeInsets.only(bottom: 12),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(Brand.r3),
           child: SizedBox(
             width: 56,
             child: Column(children: [
@@ -579,7 +579,7 @@ class _StageState extends State<_Stage> {
 const _shadow = [Shadow(blurRadius: 6, color: Colors.black54)];
 
 Widget _bubble(String t) => DecoratedBox(
-      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(Brand.r2)),
       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 15))),
     );
 
@@ -602,7 +602,7 @@ class _ErrorBox extends StatelessWidget {
   final VoidCallback onRetry;
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: const Color(0xE6221A14), borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: const Color(0xE6221A14), borderRadius: BorderRadius.circular(Brand.r2)),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 8),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -694,7 +694,7 @@ Widget _btn(IconData icon, String tip, VoidCallback? onTap, {double size = 24, C
       message: tip,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(Brand.r2),
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: Icon(icon, size: size, color: onTap == null ? Colors.white30 : (color ?? Colors.white)),
@@ -851,7 +851,7 @@ Widget _bubbleSmall(String t) => Container(
       width: 56,
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(vertical: 3),
-      decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(Brand.r1)),
       child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 11)),
     );
 

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.9.37+1009037
+version: 1.9.38+1009038
 
 environment:
   sdk: ^3.14.0
@@ -101,6 +101,16 @@ flutter:
   # App 里另带的原生库的许可文本（scripts/licenses.py 生成），「开源许可」页列出来
   assets:
     - assets/licenses/
+    - assets/art/
+
+  # 页面大标题用的衬线字（和网站一样）：EB Garamond + 思源宋体，都是 OFL；宋体只留 GB2312 和假名
+  fonts:
+    - family: Hazel Serif
+      fonts:
+        - asset: assets/fonts/HazelSerif.ttf
+    - family: Hazel Serif SC
+      fonts:
+        - asset: assets/fonts/HazelSerifSC.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

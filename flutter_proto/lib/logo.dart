@@ -69,8 +69,8 @@ class HazelLockup extends StatelessWidget {
       HazelMark(size: size, play: cs.surface),
       SizedBox(width: size * 0.12),
       Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text('Hazel', style: TextStyle(fontSize: size * 0.62, height: 1.05, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: cs.onSurface)),
-        if (isZh) Text('榛子', style: TextStyle(fontSize: size * 0.28, height: 1.2, fontWeight: FontWeight.w600, letterSpacing: 3, color: cs.secondary)),
+        Text('Hazel', style: Brand.title(size * 0.76, cs.onSurface).copyWith(height: 1.0, letterSpacing: -0.5)),
+        if (isZh) Text('榛子', style: Brand.title(size * 0.28, cs.secondary).copyWith(height: 1.2, letterSpacing: 3)),
       ]),
     ]);
   }

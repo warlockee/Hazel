@@ -365,6 +365,30 @@ abstract class AppLocalizations {
   /// **'本机视频'**
   String get localVideos;
 
+  /// No description provided for @localPermTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'从这台设备上的视频看起'**
+  String get localPermTitle;
+
+  /// No description provided for @localStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开一个视频，就开始看'**
+  String get localStart;
+
+  /// No description provided for @serversEmptyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有连上片库'**
+  String get serversEmptyTitle;
+
+  /// No description provided for @pickServerFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'先选一座片库'**
+  String get pickServerFirst;
+
   /// No description provided for @localPermBody.
   ///
   /// In zh, this message translates to:

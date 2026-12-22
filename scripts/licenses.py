@@ -49,6 +49,11 @@ SUBMODULES = [
 # AndroidX DataStore 里另带一份 Protocol Buffers（BSD-3-Clause）。许可原文一份取自 apache.org（核对指纹），一份取自 protobuf 的仓库
 APACHE = ("https://www.apache.org/licenses/LICENSE-2.0.txt", "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30")
 PROTOBUF = ("https://github.com/protocolbuffers/protobuf", "v3.25.5")
+# 标题用的两款字（assets/fonts，网站的 deploy/web/site/font 也是它们裁出来的）：都是 OFL 1.1，许可原文取自 Google Fonts 仓库（核对指纹）
+FONTS = [
+    ("font-eb-garamond", "EB Garamond", "ebgaramond", "0985066662eb755ed3683ae5482a81a9195b49ce3f7e165cc2388b3dbece7dd7"),
+    ("font-noto-serif-sc", "Noto Serif SC", "notoserifsc", "5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6"),
+]
 # Go 模块的显示名（没列的用模块路径的最后一段）
 GO_NAMES = {"github.com/quic-go/quic-go": "quic-go", "github.com/huin/goupnp": "goupnp", "github.com/jackpal/gateway": "gateway"}
 RULE = "=" * 72
@@ -112,6 +117,14 @@ def write(slug, name, head, files):
     print(f"  {slug}.txt  {len(body) // 1024 + 1} KB")
 
 
+def fonts():
+    for slug, name, d, want in FONTS:
+        url = f"https://raw.githubusercontent.com/google/fonts/main/ofl/{d}/OFL.txt"
+        raw = urllib.request.urlopen(url, timeout=30).read()
+        if hashlib.sha256(raw).hexdigest() != want: sys.exit(f"{url} 的内容变了：看一眼再把指纹换掉")
+        write(slug, name, [f"https://fonts.google.com/specimen/{name.replace(' ', '+')}", "Used for large titles; subset and set to a fixed weight. License: SIL Open Font License 1.1."], [("OFL.txt", raw.decode("utf-8"))])
+
+
 def main():
     pins, (mods, gov) = pinned(), gomods()
     missing = [n for n in pins if n not in PLAYER]
@@ -161,6 +174,7 @@ def main():
     goroot = os.environ.get("GOROOT") or os.path.expanduser("~/.local/opt/go")
     write("go", "Go", [f"The Go runtime and standard library (go {gov} in net/go.mod) - https://go.dev", "Part of Hazel's network core (hazelnet). License: BSD-3-Clause."],
           [("LICENSE", open(os.path.join(goroot, "LICENSE"), encoding="utf-8").read())])
+    fonts()
 
 
 main()
