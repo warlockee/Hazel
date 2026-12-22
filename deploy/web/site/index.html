@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="zh-CN" data-title-en="Hazel · A private media library on your own server">
+<html lang="en" data-title-zh="下载榛子视频播放器">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#16110D">
-<meta name="description" content="Hazel 榛子：放在自己服务器上的私人影库。安卓、iPhone、Windows、macOS。">
-<title>Hazel 榛子 · 放在自己服务器上的私人影库</title>
+<meta name="description" content="Download Hazel Video Player for Android, iPhone, iPad, Windows and Mac. Fast starts, smooth seeking and instant access to your own videos." data-zh="下载适用于安卓、iPhone、iPad、Windows 和 Mac 的榛子视频播放器。快速起播、流畅跳转，随时回到喜欢的那一幕。">
+<title>Download Hazel Video Player</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%23D08A3C'/%3E%3Cg transform='translate%2818 14.4%29 scale%28.82%29'%3E%3Cpath d='M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z' fill='%2316110D'/%3E%3Cpath d='M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z' fill='%23F3E9DC'/%3E%3Cpath d='M100 34l5-18' stroke='%23F3E9DC' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M88 102l36 21-36 21z' fill='%23D08A3C'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root{--bg:#16110D;--card:#221A14;--line:#3A2E24;--text:#F3E9DC;--mut:#B9A792;--pri:#D08A3C;--pri2:#B5732C;--ok:#34d399;--warn:#F0B56A}
@@ -73,13 +73,17 @@ nav .word small{font-size:11px;letter-spacing:3px;margin-top:2px}
 .top{display:grid;grid-template-columns:1.1fr 1fr;gap:36px;align-items:center;padding:40px 0 30px}
 .top h1{font-size:clamp(38px,6vw,66px);line-height:1.06;letter-spacing:-1.2px;margin:0 0 18px}
 .top h1 em{font-style:normal;color:var(--pri)}
-.pitch{font-size:18px;color:#E2D3C0;margin:0 0 24px;max-width:28em}
+.pitch{font-size:clamp(21px,2.3vw,30px);font-weight:600;line-height:1.22;letter-spacing:-.035em;color:var(--text);margin:24px 0 10px;text-wrap:balance}
+.proof{font-size:17.5px;line-height:1.48;margin:0 0 26px;max-width:22em;color:#D5C5B3;text-wrap:balance}
+html:lang(zh) .pitch{letter-spacing:.035em}
+html:lang(zh) .proof{max-width:21em}
+@media(max-width:540px){.proof{font-size:16px}.pitch{font-size:clamp(20px,6vw,25px);margin-top:18px}}
 .ctas{display:flex;flex-wrap:wrap;gap:10px}
 .ctas a{text-decoration:none;font-weight:700;font-size:16.5px;padding:14px 22px;border-radius:14px}
 .ctas .go{background:var(--pri);color:#1E1208}
 .ctas .alt{background:#2B211A;color:var(--text)}
 .plat{color:var(--mut);font-size:14px;margin:16px 0 0}
-.phones{display:flex;justify-content:center;gap:18px}
+.phones{display:flex;align-items:flex-start;justify-content:center;gap:18px}
 .phones img{width:46%;max-width:250px;height:auto;border-radius:26px;border:6px solid #2B211A;box-shadow:0 24px 60px rgba(0,0,0,.5);display:block}
 .phones img+img{margin-top:44px}
 .band{padding:30px 0}
@@ -105,162 +109,173 @@ nav .word small{font-size:11px;letter-spacing:3px;margin-top:2px}
   .navl a:not(.cta){display:none}
   .band>h2,#download>h2{font-size:23px}
 }
+nav .brand{text-decoration:none;color:inherit}
+.navl a.locale{display:inline-block;padding-inline:7px;font-size:14px;white-space:nowrap}
+.minorlinks{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;margin:20px auto;font-size:14px}
+.minorlinks a{color:#F0B56A;text-decoration:none}
+.minorlinks a:hover{text-decoration:underline}
+@media(max-width:820px){.navl a.locale:not(.cta){display:inline-block}}
+@media(max-width:370px){nav,.navl{gap:4px}nav .brand{gap:7px}.navl a{padding-inline:9px}.navl a.locale{padding-inline:5px}.ctas a{padding:12px 15px;font-size:15px}}
+.how span b{font-size:inherit;display:inline;color:var(--text)}
+.top h1{font-size:clamp(36px,6vw,64px)}
+@media(max-width:360px){.top h1{font-size:36px}}
 </style>
 </head>
 <body>
 <main id="app">
   <nav>
-    <a class="brand" href="/" aria-label="Hazel">
+    <a class="brand" href="https://hazel.direct/" aria-label="Hazel">
       <svg class="logo" viewBox="38 10 124 170" aria-hidden="true"><path d="M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z" fill="#D08A3C"/><path d="M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z" fill="#F0B56A"/><path d="M100 34l5-18" stroke="#F0B56A" stroke-width="7" stroke-linecap="round"/><path d="M88 102l36 21-36 21z" fill="#16110D"/></svg>
-      <span class="word"><span style="font-size:24px;font-weight:700;letter-spacing:-.5px">Hazel</span><small data-en="">榛子</small></span>
+      <span class="word"><span style="font-size:24px;font-weight:700;letter-spacing:-.5px">Hazel</span><small data-zh="榛子"></small></span>
     </a>
     <div class="navl">
-      <a data-en="How fast" href="https://hazel.direct/">有多快</a>
-      <a data-en="Set up a server" href="/server">搭服务器</a>
-      <a class="cta" data-en="Download" href="#download">下载</a>
+      <a data-zh="播放实测" href="https://hazel.direct/benchmarks">Benchmarks</a>
+      <a data-zh="技术支持" href="/support.html">Support</a>
+      <a class="locale" data-switch href="?lang=zh" lang="zh-CN" data-zh="English">中文</a>
+      <a class="cta" data-zh="下载" href="#download">Download</a>
     </div>
   </nav>
 
   <section class="top">
     <div>
-      <h1 data-en="Your films,&lt;br&gt;&lt;em&gt;on your own server.&lt;/em&gt;">你的片子，<br><em>放在你自己的服务器上。</em></h1>
-      <p class="pitch" data-en="Hazel turns the films on your home computer or NAS into a private library: press play on your phone, tablet or computer — at home or away. Your films never pass through anyone else’s servers.">Hazel 把家里电脑或 NAS 上的片子变成一座私人影库：手机、平板、电脑上点开就播，在外面也一样。片子不经过任何人的服务器。</p>
+      <h1 data-zh="榛子&lt;br&gt;&lt;em&gt;视频播放器&lt;/em&gt;">Hazel<br><em>Video Player</em></h1>
+      <p class="pitch" data-zh="一眨眼，已入戏。">Blink and you’ll miss the wait.</p>
+      <p class="proof" data-zh="60 项外网直链播放实测，榛子项项最快。">The fastest player in all 60 of our internet playback tests.</p>
       <div class="ctas">
-        <a class="go" data-en="Get Hazel" href="#download">下载 Hazel</a>
-        <a class="alt" data-en="Set up a server" href="/server">搭一台服务器</a>
+        <a class="go" data-zh="下载播放器" href="#download">Get the player</a>
+        <a class="alt" data-zh="查看实测 ↗" href="https://hazel.direct/benchmarks">See the tests ↗</a>
       </div>
-      <p class="plat" data-en="Android · iPhone / iPad · Windows · macOS">安卓 · iPhone / iPad · Windows · macOS</p>
+      <p class="plat" data-zh="安卓 · iPhone / iPad · Windows · macOS">Android · iPhone / iPad · Windows · macOS</p>
     </div>
     <div class="phones">
-      <img src="img/app-player.jpg" width="540" height="1200" alt="Hazel 播放页" data-alt-en="Hazel player">
-      <img src="img/app-library.jpg" width="540" height="1200" alt="Hazel 片库" data-alt-en="Hazel library" loading="lazy">
+      <img src="img/hazel-player-en.jpg" data-src-zh="img/hazel-player-zh.jpg" width="540" height="1170" alt="Playing a local video in Hazel with track and playback controls" data-alt-zh="在榛子中播放本机视频，画面下方是音轨、字幕与播放控件">
+      <img src="img/hazel-local-en.jpg" data-src-zh="img/hazel-local-zh.jpg" width="540" height="1170" alt="The Local tab in Hazel showing videos stored on this device" data-alt-zh="榛子播放器的本机视频列表" loading="lazy">
     </div>
   </section>
 
   <section class="band">
-    <h2 data-en="Why Hazel">为什么用它</h2>
+    <h2 data-zh="播放器功能">In the player</h2>
     <div class="feat">
-      <a href="https://hazel.direct/"><h3 data-en="Press play, it plays">点开就播</h3>
-        <p data-en="Measured side by side with VLC, mpv and Jellyfin: over the internet, Hazel keeps you waiting the least to start a film.">和 VLC、mpv、Jellyfin 放在一起量过：隔着外网点开一部片，Hazel 等得最短。</p>
-        <span class="more" data-en="See the numbers →">看实测数字 →</span></a>
-      <div><h3 data-en="Your films stay yours">片子只在你手里</h3>
-        <p data-en="The server is your own computer or NAS. No account, no cloud library; when you watch, data goes straight between your device and your server.">服务器是你自己的电脑或 NAS。没有账号、没有云端片库，播放时数据在你的设备和你的服务器之间直接走。</p></div>
-      <div><h3 data-en="Watch away from home">在外面也能看</h3>
-        <p data-en="No domain or public address needed: the two ends connect directly and encrypted, with no relay in between.">没有域名、没有公网地址也行：两端加密直连，中间不经任何人中转。</p></div>
-      <div><h3 data-en="One app, four platforms">四个平台，一个样</h3>
-        <p data-en="Android, iPhone / iPad, Windows and macOS share the same player core, the same screens and the same gestures.">安卓、iPhone / iPad、Windows、macOS 用的是同一个播放内核，界面和手势也是一套。</p></div>
-      <div><h3 data-en="Old formats welcome">老格式也不怕</h3>
-        <p data-en="MKV, MP4, AVI, TS, MPG, WMV… the server prepares slow-seeking older formats in the background, so they play smoothly on a phone too.">MKV、MP4、AVI、TS、MPG、WMV……服务器在后台把拖动慢的老格式提前备好，手机上照样顺。</p></div>
-      <a href="/server"><h3 data-en="A server in one command">服务器，一条命令搭好</h3>
-        <p data-en="Runs on Windows, Mac, Linux or Docker, and hands you an invite link as soon as it’s up.">Windows、Mac、Linux、Docker 都能装；跑起来就给你一个邀请链接。</p>
-        <span class="more" data-en="How to set it up →">怎么搭 →</span></a>
+      <div><h3 data-zh="打开文件或直链">Open a file or a link</h3>
+        <p data-zh="本机的 MP4、MKV、MOV、WebM 等视频，选中就能播放。网络视频也可以粘贴直链打开。">Play an MP4, MKV, MOV or WebM file from your device. For a video on the web, paste a direct link.</p></div>
+      <div><h3 data-zh="听原声，看字幕">Catch every word</h3>
+        <p data-zh="切换音轨，选择片中自带的字幕，也可以加载自己的字幕文件。">Switch audio tracks, choose embedded subtitles or open a subtitle file of your own.</p></div>
+      <div><h3 data-zh="掌握节奏">Set the pace</h3>
+        <p data-zh="放慢到半速，或加快到两倍速。想看清某个细节，还可以循环播放一小段。">Slow a scene to half speed, speed it up to 2× or loop a few seconds to see a detail again.</p></div>
+      <div><h3 data-zh="接着上次看">Pick up where you paused</h3>
+        <p data-zh="榛子在这台设备上记住播放进度。再打开时，回到上次停下的那一幕。">Hazel saves your place on this device so you can come back to the scene you left.</p></div>
+      <a href="https://hazel.direct/benchmarks"><h3 data-zh="首帧只需 0.61 秒">First frame in 0.61 seconds</h3>
+        <p data-zh="这是打开视频直链的首帧解码中位数。看看榛子和 VLC、mpv、Jellyfin 在同一网络下的表现。">That’s the median time to decode the first frame from a direct link in our internet test. See how Hazel compares with VLC, mpv and Jellyfin.</p>
+        <span class="more" data-zh="查看实测 →">See benchmarks →</span></a>
+      <a href="/server"><h3 data-zh="家庭片库 · 可选">Home library · Optional</h3>
+        <p data-zh="影片都放在电脑或 NAS 上？选装榛子服务端（Hazel Server），就能在其他设备的播放器里观看。">Prefer to keep your films on a computer or NAS? Add Hazel Server to watch them in the player on another device.</p>
+        <span class="more" data-zh="了解榛子服务端 →">Explore Hazel Server →</span></a>
     </div>
   </section>
 
   <section class="band">
-    <h2 data-en="Three steps">三步用上</h2>
+    <h2 data-zh="播放第一段视频">Play your first video</h2>
     <div class="how">
-      <div><b data-en="Set up a server">搭一台服务器</b><span data-en="&lt;a href=&quot;/server&quot;&gt;Install the Hazel server&lt;/a&gt; on the computer or NAS that holds your films.">在放片子的那台电脑或 NAS 上<a href="/server">装上 Hazel 服务器</a>。</span></div>
-      <div><b data-en="Install the app">装上 App</b><span data-en="Download the version for your device below.">在下面下载你设备上的版本。</span></div>
-      <div><b data-en="Open the invite link">点邀请链接</b><span data-en="Tap the invite link from your server and start watching.">服务器给的邀请链接点一下就连上，开始看。</span></div>
+      <div><b data-zh="安装榛子">Install Hazel</b><span data-zh="在下方选择适合这台设备的播放器版本。">Choose the player for your device below.</span></div>
+      <div><b data-zh="进入本机">Open Local</b><span data-zh="打开榛子，选择&lt;b&gt;本机 → 打开文件或网址&lt;/b&gt;。">In Hazel, go to <b>Local → Open file or URL</b>.</span></div>
+      <div><b data-zh="选择视频">Choose your video</b><span data-zh="点&lt;b&gt;选择本机文件…&lt;/b&gt;打开视频，或粘贴视频直链，点&lt;b&gt;播放&lt;/b&gt;。">Tap <b>Choose a file…</b> or paste a direct video link and press <b>Play</b>.</span></div>
     </div>
   </section>
 
   <section class="band" id="download">
-    <h2 data-en="Download">下载</h2>
-  <div id="inapp" class="card notice" hidden data-en="&lt;b&gt;Switch to your system browser first&lt;/b&gt;&lt;br&gt;Pages opened inside apps such as WeChat or QQ can&#x27;t download the installer. Tap “⋯” at the top right, choose “Open in browser”, then tap the download button below.">
-    <b>请先换到系统浏览器</b><br>微信、QQ 等应用里打开的页面不能直接下载安装包。点右上角「⋯」，选择「在浏览器打开」，再点下面的下载按钮。
-  </div>
+    <h2 data-zh="下载榛子视频播放器">Download Hazel Video Player</h2>
+  <div id="inapp" class="card notice" hidden data-zh="&lt;b&gt;请先换到系统浏览器&lt;/b&gt;&lt;br&gt;微信、QQ 等应用里打开的页面不能直接下载安装包。点右上角「⋯」，选择「在浏览器打开」，再点下面的下载按钮。"><b>Switch to your system browser first</b><br>Pages opened inside apps such as WeChat or QQ can't download the installer. Tap “⋯” at the top right, choose “Open in browser”, then tap the download button below.</div>
 
   <section class="card" id="desk" hidden>
-    <h2 data-en="Desktop">电脑版</h2>
+    <h2 data-zh="电脑版">Desktop</h2>
     <a id="desk-main" class="btn" href="#"></a>
     <div id="desk-main-meta" class="meta"></div>
     <a id="desk-alt" class="btn2" href="#" hidden></a>
-    <details style="margin-top:12px"><summary data-en="Windows: “Windows protected your PC”">Windows：提示「Windows 已保护你的电脑」</summary><p data-en="The installer isn&#x27;t signed with a paid code-signing certificate, so SmartScreen shows this warning. Click “More info” → “Run anyway”. Later updates happen inside the app without this prompt. Supports Windows 10 / 11 (64-bit).">安装程序没有购买代码签名证书，SmartScreen 会这样提醒。点「更多信息」→「仍要运行」。装好后以后的更新在应用里完成，不会再提示。支持 Windows 10 / 11（64 位）。</p></details>
-    <details><summary data-en="Installing on macOS">macOS 怎么装</summary><p data-en="Open the downloaded dmg, drag Hazel to Applications, then double-click it. The app is notarized by Apple, so there is no “unverified developer” warning. Later updates happen inside the app. Requires macOS 12 or later (Intel or Apple silicon).">打开下载的 dmg，把 Hazel 拖到「应用程序」，双击打开。安装包经过苹果公证，不会再提示「无法验证开发者」。以后的更新在应用里完成。需要 macOS 12 或更新的系统（Intel 和 Apple 芯片都可以）。</p></details>
+    <details style="margin-top:12px"><summary data-zh="Windows：提示「Windows 已保护你的电脑」">Windows: “Windows protected your PC”</summary><p data-zh="安装程序没有购买代码签名证书，SmartScreen 会这样提醒。点「更多信息」→「仍要运行」。装好后以后的更新在应用里完成，不会再提示。支持 Windows 10 / 11（64 位）。">The installer isn't signed with a paid code-signing certificate, so SmartScreen shows this warning. Click “More info” → “Run anyway”. Later updates happen inside the app without this prompt. Supports Windows 10 / 11 (64-bit).</p></details>
+    <details><summary data-zh="macOS 怎么装">Installing on macOS</summary><p data-zh="打开下载的 dmg，把 Hazel 拖到「应用程序」，双击打开。安装包经过苹果公证，不会再提示「无法验证开发者」。以后的更新在应用里完成。需要 macOS 12 或更新的系统（Intel 和 Apple 芯片都可以）。">Open the downloaded dmg, drag Hazel to Applications, then double-click it. The app is notarized by Apple, so there is no “unverified developer” warning. Later updates happen inside the app. Requires macOS 12 or later (Intel or Apple silicon).</p></details>
   </section>
 
   <section class="card android-only" id="dl" aria-live="polite">
-    <div id="state" class="sub" style="margin:0;text-align:center" data-en="Checking the latest version…">正在读取最新版本…</div>
-    <a id="btn" class="btn" href="#" aria-disabled="true" hidden data-en="Download for Android">下载安卓版</a>
+    <div id="state" class="sub" style="margin:0;text-align:center" data-zh="正在读取最新版本…">Checking the latest version…</div>
+    <a id="btn" class="btn" href="#" aria-disabled="true" hidden data-zh="下载安卓版">Download for Android</a>
     <div id="meta" class="meta" hidden></div>
   </section>
 
   <section class="card" id="ios" hidden>
-    <h2>iPhone / iPad <span style="font-weight:400;color:var(--mut);font-size:14px" data-en="beta">测试版</span></h2>
-    <p id="ios-none" style="margin:0;color:var(--mut);font-size:15px" data-en="The iPhone version isn&#x27;t ready yet. It will be announced here.">iPhone 版还没好，好了会在这里通知。</p>
+    <h2>iPhone / iPad <span style="font-weight:400;color:var(--mut);font-size:14px" data-zh="测试版">beta</span></h2>
+    <p id="ios-none" style="margin:0;color:var(--mut);font-size:15px" data-zh="iPhone 版还没好，好了会在这里通知。">The iPhone version isn't ready yet. It will be announced here.</p>
     <!-- 在 iPhone 上看到的：两步 -->
     <div id="ios-phone" hidden>
       <ol class="steps" style="margin-top:4px">
-        <li><b data-en="Register this iPhone (once)">登记这台 iPhone（只要一次）</b><span data-en="Tap the button below → tap “Allow” when asked to download a configuration profile → open Settings, tap “Profile Downloaded” at the top → “Install”, enter your passcode → you&#x27;ll land back on a “Received” page. Then tell the admin you&#x27;ve registered.">点下面的按钮 → 提示下载配置描述文件时点「允许」→ 打开「设置」，最上面点「已下载描述文件」→「安装」，输入锁屏密码 → 自动跳回「已收到」页面。然后告诉管理员你登记了。</span></li>
+        <li><b data-zh="登记这台 iPhone（只要一次）">Register this iPhone (once)</b><span data-zh="点下面的按钮 → 提示下载配置描述文件时点「允许」→ 打开「设置」，最上面点「已下载描述文件」→「安装」，输入锁屏密码 → 自动跳回「已收到」页面。然后告诉管理员你登记了。">Tap the button below → tap “Allow” when asked to download a configuration profile → open Settings, tap “Profile Downloaded” at the top → “Install”, enter your passcode → you'll land back on a “Received” page. Then tell the admin you've registered.</span></li>
       </ol>
-      <a id="ios-enroll" class="btn2" href="/ios/enroll.mobileconfig" style="margin-bottom:16px" data-en="Register this iPhone">登记这台 iPhone</a>
+      <a id="ios-enroll" class="btn2" href="/ios/enroll.mobileconfig" style="margin-bottom:16px" data-zh="登记这台 iPhone">Register this iPhone</a>
       <ol class="steps" style="counter-reset:s 1">
-        <li><b data-en="Install">安装</b><span id="ios-install-tip" data-en="Once the admin has registered your device and published a new build, come back to this page and tap “Install”.">管理员登记好、出了新安装包后，回到这个页面点「安装」。</span></li>
+        <li><b data-zh="安装">Install</b><span id="ios-install-tip" data-zh="管理员登记好、出了新安装包后，回到这个页面点「安装」。">Once the admin has registered your device and published a new build, come back to this page and tap “Install”.</span></li>
       </ol>
-      <a id="ios-install" class="btn" href="#" aria-disabled="true" data-en="No build available to install yet">还没有可以安装的版本</a>
+      <a id="ios-install" class="btn" href="#" aria-disabled="true" data-zh="还没有可以安装的版本">No build available to install yet</a>
       <div id="ios-meta" class="meta"></div>
-      <details style="margin-top:12px"><summary data-en="Nothing happens after tapping “Install” / “Unable to Install”">点了「安装」没反应 / 提示「无法安装」</summary><p data-en="This only works in Safari on the iPhone (not in Chrome or in-app browsers). “Unable to Install” means this iPhone isn&#x27;t included in the current build yet: register first, then wait for the admin to publish a new build. After tapping Install, go to the Home Screen to see the Hazel icon downloading.">只能在 iPhone 自带的 Safari 里点（微信、QQ、Chrome 里装不了）。提示「无法安装」说明这台 iPhone 还没进这一版的安装包：先登记，等管理员出新包。点安装后回到桌面能看到榛子图标在下载。</p></details>
-      <details><summary data-en="The system says the profile failed to install">登记时系统说描述文件没装上</summary><p data-en="That&#x27;s expected. The profile is only used to read the device ID and then it&#x27;s done. Nothing is left on the phone. As long as you end up on the “Received” page, it worked.">正常。这个描述文件只用来读设备号，读完就结束，手机上不会留下任何东西。只要最后跳到了「已收到」页面就行。</p></details>
+      <details style="margin-top:12px"><summary data-zh="点了「安装」没反应 / 提示「无法安装」">Nothing happens after tapping “Install” / “Unable to Install”</summary><p data-zh="只能在 iPhone 自带的 Safari 里点（微信、QQ、Chrome 里装不了）。提示「无法安装」说明这台 iPhone 还没进这一版的安装包：先登记，等管理员出新包。点安装后回到桌面能看到榛子图标在下载。">This only works in Safari on the iPhone (not in Chrome or in-app browsers). “Unable to Install” means this iPhone isn't included in the current build yet: register first, then wait for the admin to publish a new build. After tapping Install, go to the Home Screen to see the Hazel icon downloading.</p></details>
+      <details><summary data-zh="登记时系统说描述文件没装上">The system says the profile failed to install</summary><p data-zh="正常。这个描述文件只用来读设备号，读完就结束，手机上不会留下任何东西。只要最后跳到了「已收到」页面就行。">That's expected. The profile is only used to read the device ID and then it's done. Nothing is left on the phone. As long as you end up on the “Received” page, it worked.</p></details>
     </div>
     <!-- 在电脑上看到的：去 iPhone 上打开 -->
     <div id="ios-pc" hidden>
-      <p style="margin:0;color:var(--mut);font-size:15px" data-en="&lt;b style=&quot;color:var(--text)&quot;&gt;Scan the QR code below with the iPhone camera&lt;/b&gt;, open this page in &lt;b style=&quot;color:var(--text)&quot;&gt;Safari&lt;/b&gt;, and follow “Register this iPhone”. Once the admin has registered it, tap “Install” on the same page.">用 <b style="color:var(--text)">iPhone 相机扫下面的二维码</b>，在 <b style="color:var(--text)">Safari</b> 里打开本页，按提示「登记这台 iPhone」，管理员登记好后在同一页面点「安装」。</p>
-      <details id="ios-sideload" style="margin-top:12px" hidden><summary data-en="Alternative: install from a computer with Sideloadly">备用：在电脑上用 Sideloadly 装</summary>
-        <p data-en="If you&#x27;d rather not register, download the unsigned package and use Sideloadly to sign it with your own Apple ID and install it on the iPhone (needs a cable; with a free Apple ID you have to reinstall after 7 days).">不想登记的话，可以下载未签名的安装包，用 Sideloadly 以你自己的 Apple ID 签名后装到 iPhone（要数据线；普通 Apple ID 签的 7 天后要重装）。</p>
-        <a id="ios-btn" class="btn2" href="#" data-en="Download .ipa">下载 .ipa</a>
+      <p style="margin:0;color:var(--mut);font-size:15px" data-zh="用 &lt;b style=&quot;color:var(--text)&quot;&gt;iPhone 相机扫下面的二维码&lt;/b&gt;，在 &lt;b style=&quot;color:var(--text)&quot;&gt;Safari&lt;/b&gt; 里打开本页，按提示「登记这台 iPhone」，管理员登记好后在同一页面点「安装」。"><b style="color:var(--text)">Scan the QR code below with the iPhone camera</b>, open this page in <b style="color:var(--text)">Safari</b>, and follow “Register this iPhone”. Once the admin has registered it, tap “Install” on the same page.</p>
+      <details id="ios-sideload" style="margin-top:12px" hidden><summary data-zh="备用：在电脑上用 Sideloadly 装">Alternative: install from a computer with Sideloadly</summary>
+        <p data-zh="不想登记的话，可以下载未签名的安装包，用 Sideloadly 以你自己的 Apple ID 签名后装到 iPhone（要数据线；普通 Apple ID 签的 7 天后要重装）。">If you'd rather not register, download the unsigned package and use Sideloadly to sign it with your own Apple ID and install it on the iPhone (needs a cable; with a free Apple ID you have to reinstall after 7 days).</p>
+        <a id="ios-btn" class="btn2" href="#" data-zh="下载 .ipa">Download .ipa</a>
         <ol style="margin:8px 0 0;padding-left:20px;color:var(--mut);font-size:14px;line-height:1.7">
-          <li data-en="Download and install Sideloadly from sideloadly.io. Connect the iPhone with a cable and tap “Trust This Computer” on the phone.">到 sideloadly.io 下载安装 Sideloadly；用数据线连上 iPhone，手机上点「信任此电脑」。</li>
-          <li data-en="Open Sideloadly, drag in the .ipa, enter your Apple ID and click Start.">打开 Sideloadly，把 .ipa 拖进去，填你的 Apple ID，点 Start。</li>
-          <li data-en="On the iPhone, go to Settings → General → VPN &amp; Device Management and trust your Apple ID. On iOS 16 or later, also turn on Developer Mode under Settings → Privacy &amp; Security and restart.">iPhone 上到「设置 → 通用 → VPN 与设备管理」信任你的 Apple ID；iOS 16 以上还要在「设置 → 隐私与安全性」打开「开发者模式」并重启。</li>
+          <li data-zh="到 sideloadly.io 下载安装 Sideloadly；用数据线连上 iPhone，手机上点「信任此电脑」。">Download and install Sideloadly from sideloadly.io. Connect the iPhone with a cable and tap “Trust This Computer” on the phone.</li>
+          <li data-zh="打开 Sideloadly，把 .ipa 拖进去，填你的 Apple ID，点 Start。">Open Sideloadly, drag in the .ipa, enter your Apple ID and click Start.</li>
+          <li data-zh="iPhone 上到「设置 → 通用 → VPN 与设备管理」信任你的 Apple ID；iOS 16 以上还要在「设置 → 隐私与安全性」打开「开发者模式」并重启。">On the iPhone, go to Settings → General → VPN & Device Management and trust your Apple ID. On iOS 16 or later, also turn on Developer Mode under Settings → Privacy & Security and restart.</li>
         </ol>
       </details>
     </div>
   </section>
 
   <section class="card qrbox" id="qrbox">
-    <h2 data-en="Scan to download on your phone">用手机扫码下载</h2>
+    <h2 data-zh="用手机扫码下载">Scan to download on your phone</h2>
     <div class="qr" id="qr"></div>
-    <div class="sub" style="margin:0" data-en="Scan with your phone&#x27;s camera to open this page on the phone">用手机相机或浏览器扫一扫，在手机上打开本页</div>
+    <div class="sub" style="margin:0" data-zh="用手机相机或浏览器扫一扫，在手机上打开本页">Scan with your phone's camera to open this page on the phone</div>
   </section>
 
 
   <section class="card android-only" id="notes-card" hidden>
-    <h2 data-en="What&#x27;s new">更新说明</h2>
+    <h2 data-zh="更新说明">What's new</h2>
     <p class="notes" id="notes"></p>
   </section>
 
   <section class="card android-only">
-    <h2 data-en="Installing on Android (three steps)">怎么安装安卓版（三步）</h2>
+    <h2 data-zh="怎么安装安卓版（三步）">Installing on Android (three steps)</h2>
     <ol class="steps">
-      <li><b data-en="Download">下载</b><span data-en="Tap “Download for Android” above and wait for the file to finish (Wi-Fi recommended).">点上面的「下载安卓版」，等文件下载完（建议连 Wi-Fi）。</span></li>
-      <li><b data-en="Allow “Install unknown apps”">允许「安装未知应用」</b><span data-en="The first time, your phone says that for your security it can&#x27;t install unknown apps from this source. Tap “Settings”, turn on “Allow from this source” for the browser (or Files app) you&#x27;re using, then go back.">第一次安装时，手机会提示「出于安全考虑，不允许安装未知来源应用」。点「设置」，给你正在用的浏览器（或「文件」）打开「允许安装应用」开关，再返回。</span></li>
-      <li><b data-en="Install">安装</b><span data-en="Tap “Open” on the download notification, or find the Hazel package (Hazel-…apk) under Files / Downloads, then tap “Install”. Open Hazel, then tap the invite link from the admin or enter the access code.">在下载完成的提示里点「打开」，或到「文件 / 下载」里点榛子的安装包（Hazel-…apk），再点「安装」。装好后打开榛子，点管理员发来的邀请链接，或输入连接码即可。</span></li>
+      <li><b data-zh="下载">Download</b><span data-zh="点上面的「下载安卓版」，等文件下载完（建议连 Wi-Fi）。">Tap “Download for Android” above and wait for the file to finish (Wi-Fi recommended).</span></li>
+      <li><b data-zh="允许「安装未知应用」">Allow “Install unknown apps”</b><span data-zh="第一次安装时，手机会提示「出于安全考虑，不允许安装未知来源应用」。点「设置」，给你正在用的浏览器（或「文件」）打开「允许安装应用」开关，再返回。">The first time, your phone says that for your security it can't install unknown apps from this source. Tap “Settings”, turn on “Allow from this source” for the browser (or Files app) you're using, then go back.</span></li>
+      <li><b data-zh="安装">Install</b><span data-zh="从下载通知或「文件 → 下载」中打开榛子 APK，点「安装」。装好后打开榛子，在「本机」选择视频即可播放。">Open the downloaded Hazel APK from your notifications or Files → Downloads. Tap “Install”, then open Hazel and choose a video in Local.</span></li>
     </ol>
-    <p style="margin:14px 0 0;color:var(--mut);font-size:14px" data-en="Already installed? &lt;b style=&quot;color:var(--text)&quot;&gt;You don&#x27;t need to come back here.&lt;/b&gt; The app checks for new versions itself. Just tap “Update now” in the app.">已经装过的：<b style="color:var(--text)">不用再来这里</b>。应用打开后会自己检查新版本，在应用里点「立即更新」就行。</p>
+    <p style="margin:14px 0 0;color:var(--mut);font-size:14px" data-zh="已经装过的：&lt;b style=&quot;color:var(--text)&quot;&gt;不用再来这里&lt;/b&gt;。应用打开后会自己检查新版本，在应用里点「立即更新」就行。">Already installed? <b style="color:var(--text)">You don't need to come back here.</b> The app checks for new versions itself. Just tap “Update now” in the app.</p>
   </section>
 
   <section class="card android-only">
-    <h2 data-en="Common Android prompts">安卓版常见提示怎么办</h2>
-    <details><summary data-en="“App not installed” or “There was a problem parsing the package”">提示「应用未安装」或「解析软件包时出现问题」</summary><p data-en="The download is probably incomplete. Delete the file and download it again over Wi-Fi. You can also compare it with the SHA-256 below.">多半是下载没下完整。删掉下载的文件，换到 Wi-Fi 再下载一次；也可以对照下面的 SHA-256 校验。</p></details>
-    <details><summary data-en="“This app may be harmful” or blocked by Play Protect">提示「此应用可能有害」或 Play 保护机制拦截</summary><p data-en="The app isn&#x27;t distributed through an app store, so the system warns about it. If you downloaded it from this page, tap “More details” → “Install anyway”.">安装包没有上架应用商店，系统会这样提醒。确认是从本页下载的，点「更多详情」→「仍然安装」。</p></details>
-    <details><summary data-en="Can&#x27;t find the “Install unknown apps” switch">找不到「安装未知应用」开关</summary><p data-en="Go to Settings → Apps → Special app access → Install unknown apps, find the browser you downloaded with, and turn on “Allow from this source”. The wording varies slightly between phone brands.">到「设置 → 应用 → 特殊应用权限 → 安装未知应用」，找到刚才下载用的浏览器，打开「允许来自此来源」。不同品牌手机叫法略有不同。</p></details>
-    <details><summary data-en="Conflict with an installed version / signature mismatch">提示和已装的版本冲突、签名不一致</summary><p data-en="This happens if you installed a build from another source before. Uninstall it first, then install again (you&#x27;ll need to re-enter the access code).">以前装过别的来源打的包就会这样。先卸载那个再装（连接码需要重新输入）。</p></details>
-    <details><summary data-en="The download was interrupted">下载到一半断了</summary><p data-en="Just tap download again. Browsers usually resume where they stopped.">重新点下载即可，浏览器一般会接着下。</p></details>
+    <h2 data-zh="安卓版常见提示怎么办">Common Android prompts</h2>
+    <details><summary data-zh="提示「应用未安装」或「解析软件包时出现问题」">“App not installed” or “There was a problem parsing the package”</summary><p data-zh="多半是下载没下完整。删掉下载的文件，换到 Wi-Fi 再下载一次；也可以对照下面的 SHA-256 校验。">The download is probably incomplete. Delete the file and download it again over Wi-Fi. You can also compare it with the SHA-256 below.</p></details>
+    <details><summary data-zh="提示「此应用可能有害」或 Play 保护机制拦截">“This app may be harmful” or blocked by Play Protect</summary><p data-zh="安装包没有上架应用商店，系统会这样提醒。确认是从本页下载的，点「更多详情」→「仍然安装」。">The app isn't distributed through an app store, so the system warns about it. If you downloaded it from this page, tap “More details” → “Install anyway”.</p></details>
+    <details><summary data-zh="找不到「安装未知应用」开关">Can't find the “Install unknown apps” switch</summary><p data-zh="到「设置 → 应用 → 特殊应用权限 → 安装未知应用」，找到刚才下载用的浏览器，打开「允许来自此来源」。不同品牌手机叫法略有不同。">Go to Settings → Apps → Special app access → Install unknown apps, find the browser you downloaded with, and turn on “Allow from this source”. The wording varies slightly between phone brands.</p></details>
+    <details><summary data-zh="提示和已装的版本冲突、签名不一致">Conflict with an installed version / signature mismatch</summary><p data-zh="不同来源的安装包可能使用不同签名，建议先从原渠道更新。卸载可能清除本机设置和历史记录。如果连接过家庭片库，重新连接时可能需要片库的连接码。">A build from a different source may use another signature. Try updating from the original source. Uninstalling can erase local settings and history. If you use a home library, you may need its access code to reconnect.</p></details>
+    <details><summary data-zh="下载到一半断了">The download was interrupted</summary><p data-zh="重新点下载即可，浏览器一般会接着下。">Just tap download again. Browsers usually resume where they stopped.</p></details>
   </section>
 
   <section class="card android-only" id="sha-card" hidden>
-    <div class="row"><h2 style="margin:0" data-en="Verify the download">安装包校验</h2><button class="link" id="copy" type="button" data-en="Copy">复制</button></div>
-    <div style="color:var(--mut);font-size:13.5px;margin-top:4px" data-en="SHA-256 (to check that the file is intact)">SHA-256（想核对文件是否完整时用）</div>
+    <div class="row"><h2 style="margin:0" data-zh="安装包校验">Verify the download</h2><button class="link" id="copy" type="button" data-zh="复制">Copy</button></div>
+    <div style="color:var(--mut);font-size:13.5px;margin-top:4px" data-zh="SHA-256（想核对文件是否完整时用）">SHA-256 (to check that the file is intact)</div>
     <div class="hash" id="sha"></div>
   </section>
 
   </section>
 
-  <footer data-en="Hazel · &lt;span id=&quot;foot-ver&quot;&gt;&lt;/span&gt;">榛子 Hazel · <span id="foot-ver"></span></footer>
-  <p class="oss" data-en="This software uses code of FFmpeg licensed under the LGPL; its source can be downloaded &lt;a href=&quot;/open-source&quot;&gt;here&lt;/a&gt;.">本软件使用了 FFmpeg 的代码（LGPL 许可），源码可以在<a href="/open-source">这里</a>下载。</p>
-  <p class="credit" data-en="Screenshots show open films by the Blender Foundation (CC BY): Big Buck Bunny, Sintel, Tears of Steel, Caminandes.">截图里的影片是 Blender 基金会的开放影片（CC BY）：Big Buck Bunny、Sintel、Tears of Steel、Caminandes。</p>
+  <div class="minorlinks"><a href="https://hazel.direct/" data-zh="播放器">Player</a><a href="https://get.hazel.direct/support.html" data-zh="技术支持">Support</a><a href="https://get.hazel.direct/privacy.html" data-zh="隐私政策">Privacy</a></div>
+  <footer data-zh="榛子视频播放器 · &lt;span id=&quot;foot-ver&quot;&gt;&lt;/span&gt;">Hazel Video Player · <span id="foot-ver"></span></footer>
+  <p class="oss" data-zh="本软件使用了 FFmpeg 的代码（LGPL 许可），源码可以在&lt;a href=&quot;/open-source&quot;&gt;这里&lt;/a&gt;下载。">This software uses code of FFmpeg licensed under the LGPL; its source can be downloaded <a href="/open-source">here</a>.</p>
+  <p class="credit" data-zh="截图中的视频为演示素材，播放器不附带影片。">Screenshots show sample videos. Hazel does not include films.</p>
 </main>
 <script type="module" src="app.js"></script>
 </body>

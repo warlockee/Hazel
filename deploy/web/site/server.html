@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="zh-CN" data-title-en="Hazel · Set up a server">
+<html lang="en" data-title-zh="榛子服务端 · 榛子视频播放器的可选配套服务">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#16110D">
 <meta name="robots" content="noindex">
-<title>Hazel 榛子 · 搭服务器</title>
+<meta name="description" content="Connect Hazel Video Player to films stored on another computer or NAS with Hazel Server. Local playback needs only the player." data-zh="通过可选的榛子服务端，让榛子视频播放器访问另一台电脑或 NAS 上的片库。播放本机视频只需安装播放器。">
+<title>Hazel Server · Optional companion to Hazel Video Player</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%23D08A3C'/%3E%3Cg transform='translate%2818 14.4%29 scale%28.82%29'%3E%3Cpath d='M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z' fill='%2316110D'/%3E%3Cpath d='M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z' fill='%23F3E9DC'/%3E%3Cpath d='M100 34l5-18' stroke='%23F3E9DC' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M88 102l36 21-36 21z' fill='%23D08A3C'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root{--bg:#16110D;--card:#221A14;--line:#3A2E24;--text:#F3E9DC;--mut:#B9A792;--pri:#D08A3C;--pri2:#B5732C;--ok:#34d399;--warn:#F0B56A}
@@ -60,63 +61,70 @@ footer{color:#8E7D6B;font-size:12.5px;text-align:center;margin-top:24px}
 .oss a{color:inherit}
 [hidden]{display:none!important}
 @media (min-width:640px){.btn{font-size:17px;padding:14px}}
+.quietnav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 22px;font-size:14px}
+.quietnav a{display:inline-block;color:#F0B56A;font-weight:500;background:none;margin:0;padding:6px 0;text-decoration:none}
+.quietnav a:hover,.minorlinks a:hover{text-decoration:underline}
+.sub{font-size:16px;color:#E2D3C0;margin:15px 0 18px}
+.brand .word{font-size:clamp(23px,5.9vw,32px);letter-spacing:-.5px;line-height:1.15}
+.word small{letter-spacing:.1px;font-size:14px;font-weight:500;line-height:1.4}
 </style>
 </head>
 <body>
 <main id="app">
+  <nav class="quietnav"><a href="/#download" data-zh="← 下载榛子视频播放器">← Get Hazel Video Player</a><a class="locale" data-switch href="?lang=zh" lang="zh-CN" data-zh="English">中文</a></nav>
   <div class="brand">
     <svg class="logo" viewBox="38 10 124 170" aria-hidden="true"><path d="M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z" fill="#D08A3C"/><path d="M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z" fill="#F0B56A"/><path d="M100 34l5-18" stroke="#F0B56A" stroke-width="7" stroke-linecap="round"/><path d="M88 102l36 21-36 21z" fill="#16110D"/></svg>
-    <h1 class="word"><span style="font-size:34px;letter-spacing:-.5px">Hazel</span><small data-en="">榛子</small></h1>
+    <h1 class="word"><span data-zh="榛子服务端">Hazel Server</span><small data-zh="榛子视频播放器的可选配套服务">Optional companion to Hazel Video Player</small></h1>
   </div>
-  <p class="sub" data-en="Turn a folder of videos into your own private media library · Windows / Mac / Linux">把放影片的文件夹变成自己的私人片库 · Windows / Mac / Linux</p>
+  <p class="sub" data-zh="榛子视频播放器可以独立播放本机视频。如果影片放在另一台电脑或 NAS 上，可在存放影片的设备上安装榛子服务端，随后用手机、平板或电脑上的播放器观看。">Hazel plays videos on your device on its own. If your films are on another computer or NAS, install Hazel Server there to watch them in the player from your phone, tablet or computer.</p>
 
   <section class="card">
-    <h2 data-en="Three steps">三步</h2>
+    <h2 data-zh="连接家庭片库">Connect your home library</h2>
     <ol class="steps">
-      <li><b data-en="Install the server">装上服务器</b><span data-en="Pick your system below. It asks one thing: which folder holds your videos — an internal drive, an external drive or a NAS share all work.">在下面选你的系统。只问一件事：影片放在哪个文件夹——电脑硬盘、移动硬盘、NAS 上的共享目录都行。</span></li>
-      <li><b data-en="Scan to connect">扫码连上</b><span data-en="When it finishes, the setup page opens. Scan its QR code with your phone camera and follow the prompts; the app connects by itself.">装完会打开设置页。用手机相机扫上面的二维码，按提示装好 App 就连上了。</span></li>
-      <li><b data-en="Watch away from home">出门在外也能看</b><span data-en="No router setup and no domain needed. Connected devices reach the server at your home directly; your videos never pass through a relay.">不用设置路由器，不用域名。连上的设备在外面直接连回你家里的服务器，影片不经过任何中转。</span></li>
+      <li><b data-zh="安装榛子服务端">Install Hazel Server</b><span data-zh="根据存放影片的电脑系统，在下方选择服务端版本。安装时选择影片所在的文件夹，可以是本机硬盘、外置硬盘或 NAS 共享目录。">Choose a server download below for the computer that holds your videos. Select a folder on an internal drive, external drive or NAS share.</span></li>
+      <li><b data-zh="连接播放器">Connect the player</b><span data-zh="用播放设备扫描设置页上的二维码，或在播放设备上打开邀请链接，按提示连接这座片库。">Scan the QR code on the setup page or open its invitation on the device where you use Hazel. Follow the prompts to connect this library.</span></li>
+      <li><b data-zh="在榛子里播放">Press play in Hazel</b><span data-zh="在榛子视频播放器里打开已连接的片库，选择视频即可播放。想在外面观看，可以在设置页检查远程连接状态。">Open the connected library in Hazel Video Player and choose a video. For access away from home, check the remote connection status on the setup page.</span></li>
     </ol>
   </section>
 
   <section class="card" id="win">
     <h2>Windows</h2>
-    <a id="win-btn" class="btn" href="#" aria-disabled="true" data-en="Download for Windows">下载 Windows 版服务器</a>
+    <a id="win-btn" class="btn" href="#" aria-disabled="true" data-zh="下载 Windows 版榛子服务端">Get Hazel Server for Windows</a>
     <div id="win-meta" class="meta"></div>
-    <p style="margin:12px 0 0;color:var(--mut);font-size:14px" data-en="Windows 10 / 11 (64-bit). Run the installer and pick your media folder; it then starts with Windows. To change the folder or stop it, open Hazel Server from the Start menu again.">Windows 10 / 11（64 位）。双击安装，选好影片文件夹；以后开机自动运行。想换文件夹或停止：在开始菜单里再点一次 Hazel Server。</p>
-    <details style="margin-top:10px"><summary data-en="“Windows protected your PC”">提示「Windows 已保护你的电脑」</summary><p data-en="The installer isn&amp;#x27;t signed with a Microsoft-recognised certificate yet, so Windows shows this the first time: click “More info”, then “Run anyway”.">安装程序还没有微软认可的签名，第一次运行会有这个提示：点「更多信息」，再点「仍要运行」。</p></details>
+    <p style="margin:12px 0 0;color:var(--mut);font-size:14px" data-zh="Windows 10 / 11（64 位）。双击安装，选好影片文件夹；以后开机自动运行。想换文件夹或停止：在开始菜单里再点一次 Hazel Server。">Windows 10 / 11 (64-bit). Run the installer and pick your media folder; it then starts with Windows. To change the folder or stop it, open Hazel Server from the Start menu again.</p>
+    <details style="margin-top:10px"><summary data-zh="提示「Windows 已保护你的电脑」">“Windows protected your PC”</summary><p data-zh="安装程序还没有微软认可的签名，第一次运行会有这个提示：点「更多信息」，再点「仍要运行」。">The installer isn&#x27;t signed with a Microsoft-recognised certificate yet, so Windows shows this the first time: click “More info”, then “Run anyway”.</p></details>
   </section>
 
   <section class="card" id="mac">
     <h2>Mac</h2>
-    <a id="mac-btn" class="btn" href="#" aria-disabled="true" data-en="Download for Mac">下载 Mac 版服务器</a>
+    <a id="mac-btn" class="btn" href="#" aria-disabled="true" data-zh="下载 Mac 版榛子服务端">Get Hazel Server for Mac</a>
     <div id="mac-meta" class="meta"></div>
-    <p style="margin:12px 0 0;color:var(--mut);font-size:14px" data-en="macOS 11 or later, Apple silicon and Intel. Open the download, drag Hazel Server into Applications, open it and pick your media folder; it then starts when you log in. To change the folder or stop it, open Hazel Server again.">macOS 11 及以上，Apple 芯片和 Intel 都能用。打开下载的文件，把 Hazel Server 拖进「应用程序」再打开它，选好影片文件夹；以后登录时自动运行。想换文件夹或停止：再打开一次 Hazel Server。</p>
+    <p style="margin:12px 0 0;color:var(--mut);font-size:14px" data-zh="macOS 11 及以上，Apple 芯片和 Intel 都能用。打开下载的文件，把 Hazel Server 拖进「应用程序」再打开它，选好影片文件夹；以后登录时自动运行。想换文件夹或停止：再打开一次 Hazel Server。">macOS 11 or later, Apple silicon and Intel. Open the download, drag Hazel Server into Applications, open it and pick your media folder; it then starts when you log in. To change the folder or stop it, open Hazel Server again.</p>
   </section>
 
   <section class="card" id="linux">
     <h2>Linux</h2>
-    <p style="margin:0;font-size:14.5px" data-en="Run this in a terminal (replace the path at the end with your media folder):">在终端里运行这一行（把最后的路径换成你放影片的文件夹）：</p>
-    <div class="hash" id="cmd" style="font-size:13px;color:var(--text)" data-en="curl -fsSL https://get.hazel.direct/install.sh | sh -s -- /path/to/your/videos">curl -fsSL https://get.hazel.direct/install.sh | sh -s -- /放影片的文件夹</div>
-    <div class="row" style="margin-top:6px"><div id="linux-meta" class="meta" style="margin:0;justify-content:flex-start"></div><button class="link" id="copy" type="button" data-en="Copy">复制</button></div>
-    <p style="margin:12px 0 0;color:var(--mut);font-size:14px" data-en="x64 and arm64 (Raspberry Pi 4 / 5 and similar). Self-contained, no Docker needed; on systems with systemd it starts at boot. Run it again to upgrade, or end it with --uninstall to remove it.">x64 和 arm64（树莓派 4 / 5 等）。自带运行环境，不需要 Docker；有 systemd 的系统会登记成开机自启。再运行一次就是升级，末尾换成 --uninstall 是卸载。</p>
-    <details style="margin-top:10px"><summary data-en="Docker (Synology, Unraid and other NAS systems)">用 Docker（群晖、飞牛、Unraid 等 NAS）</summary>
+    <p style="margin:0;font-size:14.5px" data-zh="在终端里运行这一行（把最后的路径换成你放影片的文件夹）：">Run this in a terminal (replace the path at the end with your media folder):</p>
+    <div class="hash" id="cmd" style="font-size:13px;color:var(--text)" data-zh="curl -fsSL https://get.hazel.direct/install.sh | sh -s -- /放影片的文件夹">curl -fsSL https://get.hazel.direct/install.sh | sh -s -- /path/to/your/videos</div>
+    <div class="row" style="margin-top:6px"><div id="linux-meta" class="meta" style="margin:0;justify-content:flex-start"></div><button class="link" id="copy" type="button" data-zh="复制">Copy</button></div>
+    <p style="margin:12px 0 0;color:var(--mut);font-size:14px" data-zh="x64 和 arm64（树莓派 4 / 5 等）。自带运行环境，不需要 Docker；有 systemd 的系统会登记成开机自启。再运行一次就是升级，末尾换成 --uninstall 是卸载。">x64 and arm64 (Raspberry Pi 4 / 5 and similar). Self-contained, no Docker needed; on systems with systemd it starts at boot. Run it again to upgrade, or end it with --uninstall to remove it.</p>
+    <details style="margin-top:10px"><summary data-zh="用 Docker（群晖、飞牛、Unraid 等 NAS）">Docker (Synology, Unraid and other NAS systems)</summary>
       <div class="hash" style="font-size:12.5px;color:var(--text)">docker run -d --name hazel --restart unless-stopped -p 17680:8080 -p 17681:17681/udp -p 17681:17681 -v /path/to/videos:/media:ro -v hazel-data:/data ghcr.io/warlockee/hazel-server</div>
-      <p data-en="Then open http://&amp;lt;this machine&amp;#x27;s IP&amp;gt;:17680/setup in a browser on the same network. See the &lt;a href=&quot;https://github.com/warlockee/Hazel/blob/main/docs/install.md&quot; style=&quot;color:var(--pri)&quot;&gt;install guide&lt;/a&gt; for NAS-specific steps.">然后在同一网络的浏览器里打开 http://这台机器的IP:17680/setup 。各家 NAS 的图形界面怎么填见<a href="https://github.com/warlockee/Hazel/blob/main/docs/install.md" style="color:var(--pri)">安装说明</a>。</p>
+      <p data-zh="然后在同一网络的浏览器里打开 http://这台机器的IP:17680/setup 。各家 NAS 的图形界面怎么填见&lt;a href=&quot;https://github.com/warlockee/Hazel/blob/main/docs/install.md&quot; style=&quot;color:var(--pri)&quot;&gt;安装说明&lt;/a&gt;。">Then open http://&lt;this machine&#x27;s IP&gt;:17680/setup in a browser on the same network. See the <a href="https://github.com/warlockee/Hazel/blob/main/docs/install.md" style="color:var(--pri)">install guide</a> for NAS-specific steps.</p>
     </details>
   </section>
 
   <section class="card">
-    <h2 data-en="Questions">常见问题</h2>
-    <details><summary data-en="Are my videos uploaded anywhere?">我的影片会被上传吗？</summary><p data-en="No. Your videos stay on your own machine and are sent only to your own devices while they play. Our service just helps the two ends find each other (it exchanges addresses); no video data ever passes through it.">不会。影片一直在你自己的机器上，只在你的设备播放时直接传给那台设备。我们的服务只帮两端互相找到对方（交换地址），不经手任何视频数据。</p></details>
-    <details><summary data-en="It doesn&amp;#x27;t connect away from home">出门在外连不上怎么办？</summary><p data-en="The setup page and the app (Me → Devices) show the remote-access status and the reason. Most home networks work out of the box. In a few cases (both the server&amp;#x27;s and the phone&amp;#x27;s network change ports on every connection) it can&amp;#x27;t get through: plug the server into your main router, turn on UPnP there, or forward port 17681 (UDP and TCP) to this machine.">设置页和 App 里的「我的 → 设备管理」会显示远程访问的状态和原因。绝大多数家庭网络开箱即用；少数情况（服务器和手机两边的网络都“每次连接换端口”）打不通：把服务器接到主路由器下、在路由器上打开 UPnP，或者把端口 17681（UDP 和 TCP）转发给这台机器。</p></details>
-    <details><summary data-en="Does the computer have to stay on?">这台电脑要一直开着吗？</summary><p data-en="Yes. Nothing plays while it is off or asleep, so turn off automatic sleep in your system settings.">要。它关机或睡眠时就看不了，建议在系统设置里关掉自动睡眠。</p></details>
-    <details><summary data-en="How do I add my family?">怎么给家人用？</summary><p data-en="In an app that is already connected, open Me → Devices → Invite a device and send them the QR code or link. You can revoke any device in the same place at any time.">在已经连上的 App 里打开「我的 → 设备管理 → 邀请新设备」，把生成的二维码或链接发给对方。随时可以在同一个地方撤销某台设备。</p></details>
+    <h2 data-zh="常见问题">Questions</h2>
+    <details><summary data-zh="我的影片会被上传吗？">Are my videos uploaded anywhere?</summary><p data-zh="不会。影片一直在你自己的机器上，只在你的设备播放时直接传给那台设备。我们的服务只帮两端互相找到对方（交换地址），不经手任何视频数据。">No. Your videos stay on your own machine and are sent only to your own devices while they play. Our service just helps the two ends find each other (it exchanges addresses); no video data ever passes through it.</p></details>
+    <details><summary data-zh="出门在外连不上怎么办？">It doesn&#x27;t connect away from home</summary><p data-zh="设置页和 App 里的「我的 → 设备管理」会显示远程访问的状态和原因。绝大多数家庭网络开箱即用；少数情况（服务器和手机两边的网络都“每次连接换端口”）打不通：把服务器接到主路由器下、在路由器上打开 UPnP，或者把端口 17681（UDP 和 TCP）转发给这台机器。">The setup page and the app (Me → Devices) show the remote-access status and the reason. Most home networks work out of the box. In a few cases (both the server&#x27;s and the phone&#x27;s network change ports on every connection) it can&#x27;t get through: plug the server into your main router, turn on UPnP there, or forward port 17681 (UDP and TCP) to this machine.</p></details>
+    <details><summary data-zh="装了服务端的电脑需要一直开着吗？">Does the computer running Hazel Server have to stay on?</summary><p data-zh="从这座片库播放时，需要让电脑保持开机并处于唤醒状态。电脑休眠会暂时断开片库，本机视频仍可正常播放。">Keep it awake while streaming from that library. If it goes to sleep, the library becomes unavailable. Hazel can still play videos stored on your device.</p></details>
+    <details><summary data-zh="怎么给家人用？">How do I add my family?</summary><p data-zh="在已经连上的 App 里打开「我的 → 设备管理 → 邀请新设备」，把生成的二维码或链接发给对方。随时可以在同一个地方撤销某台设备。">In an app that is already connected, open Me → Devices → Invite a device and send them the QR code or link. You can revoke any device in the same place at any time.</p></details>
   </section>
 
-  <a class="btn2" href="/" data-en="← Download the player app">← 下载播放器 App</a>
-  <footer data-en="Hazel · server &lt;span id=&quot;foot-ver&quot;&gt;&lt;/span&gt;">榛子 Hazel · 服务器 <span id="foot-ver"></span></footer>
-  <p class="oss" data-en="The server packages include FFmpeg (a GPL build, run as a separate program). Where it comes from, and the open-source software in the apps: &lt;a href=&quot;/open-source&quot;&gt;open-source notices&lt;/a&gt;.">服务器安装包里带了 FFmpeg（GPL 版，作为独立的程序运行）。它的出处，以及 App 里用到的开源软件，见<a href="/open-source">开源说明</a>。</p>
+  <a class="btn2" href="/" data-zh="← 下载榛子视频播放器">← Download Hazel Video Player</a>
+  <footer data-zh="榛子服务端 · &lt;span id=&quot;foot-ver&quot;&gt;&lt;/span&gt;">Hazel Server · <span id="foot-ver"></span></footer>
+  <p class="oss" data-zh="榛子服务端安装包里带了 FFmpeg（GPL 版，作为独立的程序运行）。它的出处，以及 App 里用到的开源软件，见&lt;a href=&quot;/open-source&quot;&gt;开源说明&lt;/a&gt;。">Hazel Server packages include FFmpeg (a GPL build, run as a separate program). Where it comes from, and the open-source software in the apps: <a href="/open-source">open-source notices</a>.</p>
 </main>
 <script type="module" src="server.js"></script>
 </body>

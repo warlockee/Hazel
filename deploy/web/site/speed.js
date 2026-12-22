@@ -31,7 +31,7 @@ const FILES = {
   "mpeg2.mpg": ["MPEG-2 · MPG", ""],
   "wmv2.wmv": ["WMV", ""],
 };
-// Hazel 服务器事先备过的格式（nas-backend/server.mjs 的 canRaw 不放行的那些）：「配 Hazel 服务器」播的是备好的那一份
+// 榛子服务端事先备过的格式（nas-backend/server.mjs 的 canRaw 不放行的那些）：「配榛子服务端」播的是备好的那一份
 const PREPARED = new Set(["av1.mp4", "vp9.webm", "h264-ts.ts", "mpeg4.avi", "mpeg2.mpg", "wmv2.wmv"]);
 const WHO = {
   "vlc-file": "VLC", "vlc-fast-file": t("VLC，快速跳转", "VLC, fast seek"),
@@ -44,12 +44,12 @@ const WHO = {
 };
 const SERIES = [
   ["r", "rival", t("最快的对手", "Fastest rival")],
-  ["a", "app-file", t("Hazel，同一个文件", "Hazel, same file")],
-  ["h", "app", t("Hazel 配 Hazel 服务器", "Hazel with a Hazel server")],
+  ["a", "app-file", t("榛子 · 视频直链", "Hazel · Direct link")],
+  ["h", "app", t("榛子 + 榛子服务端", "Hazel + Hazel Server")],
 ];
 const PATHS = {
-  "app-file": t("Hazel，同一个文件", "Hazel, same file"),
-  "app": t("配 Hazel 服务器", "With a Hazel server"),
+  "app-file": t("榛子 · 视频直链", "Hazel · Direct link"),
+  "app": t("配榛子服务端", "With Hazel Server"),
   "app-pre": t("同左，已提前取", "Same, prefetched"),
   "app-tun": t("远程直连", "Remote access"),
   "app-pre-tun": t("远程直连，已提前取", "Remote access, prefetched"),
@@ -138,7 +138,7 @@ function draw() {
   table.append(thead, body);
 }
 
-// 第一屏的回放：三项指标各两条，按量到的秒数真的走那么久（Hazel 那条先到头）。数字是十种文件的中位数
+// 先列直链，再列服务端与对照组。按十种文件的中位数回放。
 let rnet = "wan";
 function race() {
   press($("r-net"), rnet);
@@ -150,13 +150,17 @@ function race() {
     const mid = D.cells[rnet][k].mid;
     lanes.append(h("div", "what", label));
     lanes.lastChild.style.margin = "16px 0 -8px";
-    for (const [cls, who, v] of [["hz", "Hazel", mid.app], ["", t("最快的对手", "Fastest rival"), mid.rival]]) {
+    for (const [cls, who, v] of [
+      ["direct", t("榛子 · 视频直链", "Hazel · Direct link"), mid["app-file"]],
+      ["hz", t("榛子 + 榛子服务端", "Hazel + Hazel Server"), mid.app],
+      ["", t("最快的对手", "Fastest rival"), mid.rival]
+    ]) {
       const lane = h("div", "lane " + cls), nm = h("div", "nm"), track = h("div", "track"), fill = h("i");
       nm.append(h("span", "", who), h("b", "", s2(v) + unit));
       track.append(fill);
       lane.append(nm, track);
       lanes.append(lane);
-      rows.push([lane, fill, v, Math.max(mid.app, mid.rival)]);
+      rows.push([lane, fill, v, Math.max(mid["app-file"], mid.app, mid.rival)]);
     }
   }
   requestAnimationFrame(() => requestAnimationFrame(() => {

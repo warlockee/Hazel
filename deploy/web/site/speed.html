@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="zh-CN" data-title-en="Hazel · Press play. It’s already playing.">
+<html lang="en" data-title-zh="榛子视频播放器 · 网络播放实测">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#16110D">
-<meta name="description" content="Hazel 榛子：放在自己服务器上的私人影库。点开、拖动、接着看各要等多久——和 VLC、mpv、Jellyfin 放在一起量过。">
-<title>Hazel 榛子 · 点开，就已经在放了</title>
+<meta name="description" content="Compare Hazel Video Player, VLC, mpv and Jellyfin on startup, seeking and resume. See direct video links and optional Hazel Server results separately." data-zh="比较榛子视频播放器与 VLC、mpv、Jellyfin 的网络起播、跳转与续播用时。分别列出视频直链与选配榛子服务端的结果。">
+<title>Hazel Video Player · Network Playback Benchmarks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%23D08A3C'/%3E%3Cg transform='translate%2818 14.4%29 scale%28.82%29'%3E%3Cpath d='M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z' fill='%2316110D'/%3E%3Cpath d='M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z' fill='%23F3E9DC'/%3E%3Cpath d='M100 34l5-18' stroke='%23F3E9DC' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M88 102l36 21-36 21z' fill='%23D08A3C'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 /* 图表的三种颜色（对手 = 退到后面的灰，Hazel = 同一个琥珀色的两档）在这张卡片的底色上过了色觉检查：两两分得开、对比度够 */
@@ -169,162 +169,169 @@ details.more>*:last-child{margin-bottom:16px}
   .band>h2{font-size:23px}
 }
 @media (prefers-reduced-motion:reduce){.track i{transition:none!important}}
+nav .brand{text-decoration:none;color:inherit}
+.navl a.locale{display:inline-block;padding-inline:7px;font-size:14px;white-space:nowrap}
+.minorlinks{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;margin:20px auto;font-size:14px}
+.minorlinks a{color:#F0B56A;text-decoration:none}
+.minorlinks a:hover{text-decoration:underline}
+@media(max-width:820px){.navl a.locale:not(.cta){display:inline-block}}
+@media(max-width:370px){nav,.navl{gap:4px}nav .brand{gap:7px}.navl a{padding-inline:9px}.navl a.locale{padding-inline:5px}.ctas a{padding:12px 15px;font-size:15px}}
+.eyebrow{color:var(--pri);font-weight:600;font-size:14.5px;letter-spacing:.45px;margin:0 0 15px}
+.top h1{font-size:clamp(39px,6vw,66px)}
+.lane.direct .track i{background:var(--c-alone)}
+.lane.direct .nm span{font-weight:700;color:var(--text)}
+.lane{margin:10px 0 0}
+.lane .nm{gap:6px;line-height:1.25}
+.race .cap{font-size:13px}
+.tile,.race,.top>div{min-width:0}
+@media(max-width:480px){.race{padding:16px}.lane .nm{font-size:13px}.tile{padding:16px}.top h1{font-size:clamp(34px,9.6vw,45px)}}
 </style>
 </head>
 <body>
 <main id="app">
   <nav>
-    <a class="brand" href="https://get.hazel.direct/" aria-label="Hazel">
+    <a class="brand" href="https://hazel.direct/" aria-label="Hazel">
       <svg class="logo" viewBox="38 10 124 170" aria-hidden="true"><path d="M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z" fill="#D08A3C"/><path d="M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z" fill="#F0B56A"/><path d="M100 34l5-18" stroke="#F0B56A" stroke-width="7" stroke-linecap="round"/><path d="M88 102l36 21-36 21z" fill="#16110D"/></svg>
-      <h1 class="word" style="font-size:inherit"><span style="font-size:24px;letter-spacing:-.5px">Hazel</span><small data-en="">榛子</small></h1>
+      <span class="word" style="font-size:inherit;font-weight:700"><span style="font-size:24px;letter-spacing:-.5px">Hazel</span><small data-zh="榛子"></small></span>
     </a>
     <div class="navl">
-      <a data-en="Why it’s fast" href="#why">为什么快</a>
-      <a data-en="All the data" href="#data">全部数据</a>
-      <a data-en="Set up a server" href="https://get.hazel.direct/server">搭服务器</a>
-      <a class="cta" data-en="Download" href="https://get.hazel.direct/">下载</a>
+      <a data-zh="测试方式" href="#why">Test setup</a>
+      <a data-zh="完整数据" href="#data">Results</a>
+      <a class="locale" data-switch href="?lang=zh" lang="zh-CN" data-zh="English">中文</a>
+      <a class="cta" data-zh="下载" href="https://get.hazel.direct/">Download</a>
     </div>
   </nav>
 
   <section class="top" id="top">
     <div>
-      <h1 data-en="Press play.&lt;br&gt;&lt;em&gt;It’s already playing.&lt;/em&gt;">点开，<br><em>就已经在放了。</em></h1>
-      <p class="pitch" data-fill data-en="Hazel is a private media library on your own server. Over the internet, a film shows its first frame in &lt;b&gt;{wan.first.app} s&lt;/b&gt; — on the same link, the fastest of VLC, mpv and Jellyfin takes {wan.first.rival} s.">Hazel 是放在你自己服务器上的私人影库。隔着外网点开一部片，<b>{wan.first.app} 秒</b>出画面——同一条网络上，VLC、mpv、Jellyfin 里最快的要 {wan.first.rival} 秒。</p>
+      <p class="eyebrow" data-zh="榛子视频播放器 · 播放实测">Hazel Video Player · Benchmarks</p>
+      <h1 data-zh="从按下播放，&lt;br&gt;&lt;em&gt;到看见画面。&lt;/em&gt;">From play<br><em>to picture.</em></h1>
+      <p class="pitch" data-fill data-zh="榛子视频播放器打开视频直链，首帧解码只需 &lt;b&gt;{wan.first.app-file}&amp;nbsp;秒&lt;/b&gt;。选配榛子服务端（Hazel Server），用时缩短至 &lt;b&gt;{wan.first.app}&amp;nbsp;秒&lt;/b&gt;。">Hazel Video Player decodes the first frame in <b>{wan.first.app-file}&nbsp;seconds</b> from a direct link. With the optional Hazel Server, that drops to <b>{wan.first.app}&nbsp;seconds</b>.</p>
       <div class="ctas">
-        <a class="go" data-en="Get Hazel" href="https://get.hazel.direct/">下载 Hazel</a>
-        <a class="alt" data-en="Set up a server" href="https://get.hazel.direct/server">搭一台服务器</a>
+        <a class="go" data-zh="下载播放器" href="https://get.hazel.direct/">Get the player</a>
+        <a class="alt" data-zh="查看完整数据" href="#data">See full results</a>
       </div>
     </div>
     <div class="race" id="race" aria-live="off">
-      <h2 data-en="From “play” to picture, replayed at real speed">从点开到出画面，按真实用时回放</h2>
+      <h2 data-zh="按实测用时回放">Playback times, replayed at actual speed</h2>
       <div class="seg" id="r-net" role="group" aria-label="网络 / Network"></div>
       <div id="lanes"></div>
-      <button class="again" id="again" type="button" data-en="↻ Replay">↻ 再放一遍</button>
-      <p class="cap" data-en="Median of 10 file formats; “rival” = the fastest configuration of VLC, mpv or Jellyfin.">十种文件的中位数；对手 = VLC、mpv、Jellyfin 各种配置里最快的那个。</p>
+      <button class="again" id="again" type="button" data-zh="↻ 再放一遍">↻ Replay</button>
+      <p class="cap" data-zh="模拟网络下 10 种格式的中位数，计时到解码完成。最快对手取每个文件在 VLC、mpv、Jellyfin 各测试配置中用时最短的一组。">Medians across 10 formats on simulated networks, timed through decoding. The fastest rival is the quickest tested configuration of VLC, mpv or Jellyfin for each file.</p>
     </div>
   </section>
 
   <section class="band">
+    <h2 data-zh="60 项外网直链播放实测，榛子项项最快。">The fastest player in all 60 of our internet playback tests.</h2>
+    <p class="lede" data-zh="10 种格式、2 种模拟广域网条件，每种都测起播、跳转、续播。榛子直接播放原文件，未使用榛子服务端或预取。每项都与 VLC、mpv、Jellyfin 中最快的有效结果比较。下方三项是直链播放的中位数。">We compared startup, seeking and resume across 10 formats and two simulated internet connections. Hazel played the original files from direct links without prefetching or Hazel Server. Each result beat the fastest valid result from VLC, mpv or Jellyfin. The three times below are direct-link medians.</p>
     <div class="tiles">
       <div class="tile">
-        <div class="tl" data-en="Seeking">拖动进度条</div>
-        <div class="tv" data-fill data-en="{wan.seek.app}&lt;small&gt;s&lt;/small&gt;">{wan.seek.app}<small>秒</small></div>
-        <div class="ts" data-fill data-en="fastest rival: {wan.seek.rival} s">对手里最快的 {wan.seek.rival} 秒</div>
+        <div class="tl" data-zh="外网 · 跳转">Seek · Internet</div>
+        <div class="tv" data-fill data-zh="{wan.seek.app-file}&lt;small&gt;秒&lt;/small&gt;">{wan.seek.app-file}<small>s</small></div>
+        <div class="ts" data-fill data-zh="对手里最快的 {wan.seek.rival} 秒">fastest rival: {wan.seek.rival} s</div>
       </div>
       <div class="tile">
-        <div class="tl" data-en="Resuming where you stopped">接着上次看</div>
-        <div class="tv" data-fill data-en="{wan.resume.app}&lt;small&gt;s&lt;/small&gt;">{wan.resume.app}<small>秒</small></div>
-        <div class="ts" data-fill data-en="fastest rival: {wan.resume.rival} s">对手里最快的 {wan.resume.rival} 秒</div>
+        <div class="tl" data-zh="外网 · 续播">Resume · Internet</div>
+        <div class="tv" data-fill data-zh="{wan.resume.app-file}&lt;small&gt;秒&lt;/small&gt;">{wan.resume.app-file}<small>s</small></div>
+        <div class="ts" data-fill data-zh="对手里最快的 {wan.resume.rival} 秒">fastest rival: {wan.resume.rival} s</div>
       </div>
       <div class="tile">
-        <div class="tl" data-en="Across an ocean, first frame">隔着一个大洋点开</div>
-        <div class="tv" data-fill data-en="{far.first.app}&lt;small&gt;s&lt;/small&gt;">{far.first.app}<small>秒</small></div>
-        <div class="ts" data-fill data-en="fastest rival: {far.first.rival} s">对手里最快的 {far.first.rival} 秒</div>
+        <div class="tl" data-zh="跨洋 · 首帧">First frame · Across an ocean</div>
+        <div class="tv" data-fill data-zh="{far.first.app-file}&lt;small&gt;秒&lt;/small&gt;">{far.first.app-file}<small>s</small></div>
+        <div class="ts" data-fill data-zh="对手里最快的 {far.first.rival} 秒">fastest rival: {far.first.rival} s</div>
       </div>
     </div>
   </section>
 
   <section class="band" id="why">
-    <h2 data-en="Why it’s fast">为什么快</h2>
-    <p class="lede" data-en="Decoding is the same code mpv uses. The difference is in how the data is fetched and how the server prepares it.">解码用的是和 mpv 同一份代码。快出来的部分，在数据怎么取、服务器怎么备。</p>
+    <h2 data-zh="测试方式">What we tested</h2>
+    <p class="lede" data-zh="榛子使用 mpv 解码。这里分别测了视频直链和选配榛子服务端的网络播放表现。播放本机文件无需服务器，不在这次测试范围内。">Hazel uses mpv for decoding. We tested direct video links and the optional Hazel Server for home libraries. Local files play without a server and are outside this test.</p>
     <div class="why">
-      <div><h3 data-en="Fetching starts when your finger lands">手指落下，就开始取</h3>
-        <p data-fill data-en="Before you lift your finger, the opening of the film is already on its way. Films opened this way show a picture in &lt;b&gt;{wan.first.app-pre} s&lt;/b&gt; — and in {far.first.app-pre} s across an ocean.">你还没松手，片头已经在路上了。这样点开的片子 <b>{wan.first.app-pre} 秒</b>出画面，隔着大洋也是 {far.first.app-pre} 秒。</p></div>
-      <div><h3 data-en="The server gets files ready ahead of time">服务器把片子事先备好</h3>
-        <p data-en="MP4 is served in a shape that starts with a single request; picture and sound untouched. Slow-seeking older formats — TS, AVI, MPG, WMV — are prepared in the background, before you press play.">MP4 换成一次请求就能起播的形状，画面和声音不动。TS、AVI、MPG、WMV 这些拖动慢的老格式，在后台提前备好——在你点开之前。</p></div>
-      <div><h3 data-en="Direct, even without a domain or public address">没有域名、没有公网地址，也能直连</h3>
-        <p data-fill data-en="The two ends connect directly and encrypted after NAT hole punching, with no relay in between. This path starts in &lt;b&gt;{wan.first.app-tun} s&lt;/b&gt; — as fast as with a domain.">两端打洞后加密直连，中间不经任何人中转。这条路点开 <b>{wan.first.app-tun} 秒</b>，和有域名时一样快。</p></div>
-      <div><h3 data-en="Not slow as a plain player either">只当播放器用，也不慢</h3>
-        <p data-fill data-en="Without a Hazel server, playing the same file from the same ordinary web server as the rivals: {wan.first.app-file} s to start, {wan.seek.app-file} s to seek (fastest rival: {wan.first.rival} / {wan.seek.rival} s).">不配 Hazel 服务器，和对手播同一台普通服务器上的同一个文件：点开 {wan.first.app-file} 秒、拖动 {wan.seek.app-file} 秒（对手里最快的 {wan.first.rival} / {wan.seek.rival} 秒）。</p></div>
+      <div><h3 data-zh="视频直链 · 仅用播放器">Direct link · Player only</h3>
+        <p data-fill data-zh="通过普通 HTTP 服务器播放原文件，榛子起播用时 &lt;b&gt;{wan.first.app-file} 秒&lt;/b&gt;，跳转用时 {wan.seek.app-file} 秒。最快对手分别用时 {wan.first.rival} 秒和 {wan.seek.rival} 秒。">Using the original file on a standard HTTP server, Hazel started in <b>{wan.first.app-file} s</b> and sought in {wan.seek.app-file} s. The fastest rival took {wan.first.rival} s and {wan.seek.rival} s respectively.</p></div>
+      <div><h3 data-zh="家庭片库 · 提前读取">Home library · Prefetching</h3>
+        <p data-fill data-zh="在已连接的片库中按下片名，榛子可以在手指抬起前读取片头。开启预取后，模拟外网首帧用时 &lt;b&gt;{wan.first.app-pre} 秒&lt;/b&gt;，模拟跨洋网络用时 {far.first.app-pre} 秒。">When you touch a title in a connected library, Hazel can start fetching the video before you lift your finger. With prefetching, the first frame took <b>{wan.first.app-pre} s</b> on the internet test and {far.first.app-pre} s on the longer connection.</p></div>
+      <div><h3 data-zh="家庭片库 · 文件预处理">Home library · File preparation</h3>
+        <p data-zh="榛子服务端可以在保留画面和声音的前提下整理 MP4，让播放器只需一次请求就能起播。TS、AVI、MPG、WMV 等格式也可以在后台提前处理。">Hazel Server prepares MP4 files so playback can start with one request without changing the picture or sound. It also prepares formats such as TS, AVI, MPG and WMV in advance.</p></div>
+      <div><h3 data-zh="家庭片库 · 远程访问">Home library · Remote access</h3>
+        <p data-fill data-zh="播放器可通过 NAT 穿透与榛子服务端加密直连。使用这条连接时，首帧用时 &lt;b&gt;{wan.first.app-tun} 秒&lt;/b&gt;。">Hazel can connect directly to Hazel Server over an encrypted link using NAT traversal. With this connection the first frame took <b>{wan.first.app-tun} s</b>.</p></div>
     </div>
   </section>
 
   <section class="band" id="data">
-    <h2 data-en="Measured, format by format">每种文件，都量过</h2>
-    <p class="lede" data-fill data-en="2 networks × 10 file formats × 5 ways of using Hazel × 3 measures = &lt;b&gt;{cells}&lt;/b&gt; cases. Cases where Hazel was slower than the fastest rival: &lt;b&gt;{behind}&lt;/b&gt;. In the {server.cells} of them that use a Hazel server, the fastest rival waits at least {least.server}× as long.">两种网络 × 10 种文件 × Hazel 的 5 种用法 × 3 项指标，一共 <b>{cells}</b> 格。Hazel 比对手里最快的那个慢的：<b>{behind}</b> 格。用到 Hazel 服务器的 {server.cells} 格里，对手最快的那个最少也要等 {least.server} 倍的时间。</p>
+    <h2 data-zh="每种文件，都量过">Measured, format by format</h2>
+    <p class="lede" data-fill data-zh="2 种网络、10 种文件格式、5 种播放配置、3 项指标，共 &lt;b&gt;{cells}&lt;/b&gt; 组对比。榛子慢于最快对手的有 &lt;b&gt;{behind}&lt;/b&gt; 组。另行标注的 &lt;b&gt;{server.cells}&lt;/b&gt; 组使用了榛子服务端，在这些测试中，最快对手的用时至少为榛子的 {least.server} 倍。">We tested 2 networks, 10 file formats, 5 playback configurations and 3 measures, for <b>{cells}</b> comparisons. Hazel was slower than the fastest rival in <b>{behind}</b>. The <b>{server.cells}</b> comparisons using Hazel Server are shown separately. In those tests, the fastest rival took at least {least.server}× as long.</p>
   <div class="filters" id="filters">
     <div class="seg" id="f-net" role="group" aria-label="网络 / Network"></div>
     <div class="seg" id="f-key" role="group" aria-label="指标 / Measure"></div>
   </div>
 
 <section class="card">
-    <h2 data-en="Seconds of waiting, by file format">每种文件要等几秒</h2>
+    <h2 data-zh="每种文件要等几秒">Seconds of waiting, by file format</h2>
     <p class="what" id="what"></p>
     <ul class="legend">
-      <li><i style="background:var(--c-rival)"></i><span data-en="Fastest of VLC, mpv, Jellyfin">VLC、mpv、Jellyfin 里最快的</span></li>
-      <li><i style="background:var(--c-alone)"></i><span data-en="Hazel, same file on the same plain server">Hazel 播同一台普通服务器上的同一个文件</span></li>
-      <li><i style="background:var(--c-hazel)"></i><span data-en="Hazel with a Hazel server">Hazel 配 Hazel 服务器</span></li>
+      <li><i style="background:var(--c-rival)"></i><span data-zh="VLC、mpv、Jellyfin 里最快的">Fastest of VLC, mpv, Jellyfin</span></li>
+      <li><i style="background:var(--c-alone)"></i><span data-zh="榛子 · 原文件直链">Hazel · Direct link to the original file</span></li>
+      <li><i style="background:var(--c-hazel)"></i><span data-zh="榛子 + 榛子服务端">Hazel + Hazel Server</span></li>
     </ul>
     <div class="plot" id="plot" role="list"></div>
-    <p class="cap" data-en="Shorter is faster. Every bar is the median of 5 runs. † Hazel server converted this format to H.264 ahead of time (TS was only re-wrapped, not re-encoded); “with a Hazel server” plays that prepared copy, the other two bars play the original file.">条越短越快。每一条是 5 次的中位数。† 这种文件 Hazel 服务器事先转成了 H.264（TS 只换了容器，画面没有重新编码）；「配 Hazel 服务器」播的是转好的那一份，另外两条播的是原文件。</p>
+    <p class="cap" data-zh="用时越短越快。每条取五次测试的中位数。† 榛子服务端提前将这些文件转为 H.264，其中 TS 只更换容器。其余两条使用原文件。">Shorter is faster. Each bar is the median of five runs. † Hazel Server prepared these files in advance, converting them to H.264 or, for TS, changing the container only. The other two bars use the original file.</p>
   </section>
-    <details class="more"><summary data-en="All the numbers (seconds)">全部数字（秒）</summary>
+    <details class="more"><summary data-zh="全部数字（秒）">All the numbers (seconds)</summary>
 <div class="tw"><table id="table"></table></div>
-    <p class="cap" data-en="“Prefetched”: the app had already fetched the start of the video (and, for resuming, the part you stopped at) before you let go of the title. “Remote access”: the path the app takes when the server has no domain or public address — an encrypted direct connection between the two ends after NAT hole punching, with no relay in between.">「已提前取」：手指还没松开，App 已经把片头（续播时还有上次看到的那一段）取回来了。「远程直连」：服务器没有域名、没有公网地址时 App 走的路——打洞之后两端直接相连的加密通道，中间不经过中转。</p>
-  
+    <p class="cap" data-zh="「已提前取」：手指还没松开，App 已经把片头（续播时还有上次看到的那一段）取回来了。「远程直连」：服务器没有域名、没有公网地址时 App 走的路——打洞之后两端直接相连的加密通道，中间不经过中转。">“Prefetched”: the app had already fetched the start of the video (and, for resuming, the part you stopped at) before you let go of the title. “Remote access”: the path the app takes when the server has no domain or public address — an encrypted direct connection between the two ends after NAT hole punching, with no relay in between.</p>
+
     </details>
   </section>
 
   <section class="band">
-    <h2 data-en="Where Hazel doesn’t win">我们没赢的地方</h2>
-    <p class="lede" data-en="Numbers are only worth trusting if the losses are on the page too.">数字只有连输的也摆出来才可信。</p>
+    <h2 data-zh="我们没赢的地方">Where Hazel doesn’t win</h2>
+    <p class="lede" data-zh="数字只有连输的也摆出来才可信。">Numbers are only worth trusting if the losses are on the page too.</p>
     <div class="honest">
-      <p data-fill data-en="&lt;b&gt;On a home network, Hazel is not ahead.&lt;/b&gt; There every player needs only a few hundredths of a second, and the rivals’ tuned configurations are the quicker ones: Hazel was behind in {lan.behind} of {lan.cells} readings, by {lan.worst} ms at most."><b>在家里的局域网上，Hazel 不领先。</b>那里每个播放器都只要几十毫秒，替对手调过的几组还更快一点：{lan.cells} 个读数里 Hazel 有 {lan.behind} 个更慢，最多慢 {lan.worst} 毫秒。</p>
-      <p data-en="&lt;b&gt;This is a test bench, not your phone.&lt;/b&gt; The network is emulated and decoding is in software. Real devices add time to start the hardware decoder and put the picture on screen — for every player."><b>这是测速机，不是你的手机。</b>网络是模拟的，解码是软件的。真机上还有启动硬件解码、画面上屏的时间——每个播放器都有这一段。</p>
+      <p data-fill data-zh="&lt;b&gt;局域网的表现。&lt;/b&gt;以上 60 项是广域网测试。另测局域网时，直链播放的 20 项起播和跳转对比中，榛子均落后于最快对手。合计五种播放配置，{lan.cells} 个读数里 Hazel 有 {lan.behind} 个更慢，最多慢 {lan.worst} 毫秒。"><b>Local network results.</b> The 60 results above cover wide-area connections. On the separate LAN test, Hazel using a direct link trailed the fastest rival in all 20 startup and seek comparisons. Across all five Hazel configurations, the player trailed in {lan.behind} of {lan.cells} readings, by {lan.worst} ms at most.</p>
+      <p data-zh="&lt;b&gt;这是测速机，不是你的手机。&lt;/b&gt;网络是模拟的，解码是软件的。真机上还有启动硬件解码、画面上屏的时间——每个播放器都有这一段。"><b>This is a test bench, not your phone.</b> The network is emulated and decoding is in software. Real devices add time to start the hardware decoder and put the picture on screen — for every player.</p>
     </div>
   </section>
 
   <section class="band">
-    <h2 data-en="How it was measured, and what it doesn’t show">怎么量的，和这些数字不说明什么</h2>
-    <details class="more"><summary data-en="How this was measured">怎么量的</summary>
+    <h2 data-zh="怎么量的，和这些数字不说明什么">How it was measured, and what it doesn’t show</h2>
+    <details class="more"><summary data-zh="怎么量的">How this was measured</summary>
 <ul class="pts">
-      <li data-en="&lt;b&gt;One machine, one set of files.&lt;/b&gt; The players, the servers and the rivals all run in Docker on the same machine. One 10-minute 1080p clip is encoded into 10 kinds of file.">
-        <b>同一台机器，同一批文件。</b>播放器、服务器、对手都跑在同一台机器的 Docker 里。同一段 10 分钟的 1080p 画面做成 10 种文件。</li>
-      <li data-en="&lt;b&gt;The network is emulated&lt;/b&gt; with Linux tc netem. “Internet”: 60 ms round trip, 20 Mbit/s down. “Across an ocean”: 200 ms round trip, 10 Mbit/s down.">
-        <b>网络是模拟的</b>（Linux 的 tc netem）。外网：往返 60 毫秒、下行 20Mbit。跨洋：往返 200 毫秒、下行 10Mbit。</li>
-      <li data-fill data-en="&lt;b&gt;The rivals run as they come, and again in configurations tuned for speed.&lt;/b&gt; VLC {v.vlc}: defaults; fast seek on; and fast seek with its network cache cut from the default 1 s to 300 ms and to 100 ms. mpv {v.mpv}: defaults; seeking to keyframes (which is how Hazel seeks); its built-in low-latency profile; and with the same player settings Hazel uses. Jellyfin {v.jellyfin}: the original file as its server streams it, played by mpv. They play the file from an ordinary web server (nginx); Jellyfin plays from its own server. For every case, Hazel is compared with whichever of these 9 configurations was fastest.">
-        <b>对手用装好就有的默认设置，再加上替它们往快里调的几组。</b>VLC {v.vlc}：默认；打开「快速跳转」；再把网络缓冲从默认的 1 秒缩到 300 毫秒、100 毫秒。mpv {v.mpv}：默认；跳到关键帧（Hazel 也是这么跳的）；它自带的低延迟配置；照 Hazel 用的那套播放设置调。Jellyfin {v.jellyfin}：它的服务器给出的原文件，用 mpv 播。它们播的是一台普通网页服务器（nginx）上的文件，Jellyfin 播它自己的服务器。每一格都拿这 9 组里最快的那个来和 Hazel 比。</li>
-      <li data-fill data-en="&lt;b&gt;Hazel is measured as its playback path, without its screens:&lt;/b&gt; the app&#x27;s own networking code, compiled as a command-line program, feeding the app&#x27;s player core (mpv {v.mpv} with FFmpeg {v.ffmpeg}) with the app&#x27;s settings. Decoding is the same code as mpv&#x27;s; what differs is how the data is fetched and how the server prepares it.">
-        <b>量的是 Hazel 的播放链路，不带界面：</b>App 里负责取数据的那段代码原样编译成命令行程序，接上 App 用的播放内核（mpv {v.mpv} + FFmpeg {v.ffmpeg}）和 App 的设置。解码和 mpv 是同一份代码；不同的是数据怎么取、服务器怎么备。</li>
-      <li data-en="&lt;b&gt;Three measures.&lt;/b&gt; First frame: from the “open” command to the first picture. Seek: three jumps per playback, averaged; Hazel lands on keyframes, and so do the rivals&#x27; fast-seek settings. Resume: from “open” to the picture at the position you stopped at (6:03 into the clip).">
-        <b>三项指标。</b>首帧：下命令打开，到第一帧画面出来。拖动：每次播放跳三次取平均；Hazel 落在关键帧上，对手的「快速跳转」那一组也是。续播：下命令打开，到上次看到的位置（6 分 03 秒）出画面。</li>
-      <li data-en="&lt;b&gt;What a Hazel server does beforehand.&lt;/b&gt; MP4 files are served in a shape that needs one request to start and one to seek; the picture and sound are untouched. Formats that seek badly or that phones can&#x27;t decode in hardware (TS, AVI, MPG, WMV, AV1, VP9) are prepared in the background: TS is re-wrapped, the others are converted to H.264. That work is done before you press play, so it isn&#x27;t part of the waiting time.">
-        <b>Hazel 服务器事先做了什么。</b>MP4 换成「起播一次请求、拖动一次请求」的形状给出去，画面和声音不动。拖动慢、或者手机硬解不了的格式（TS、AVI、MPG、WMV、AV1、VP9）在后台提前备好：TS 只换容器，其余转成 H.264。这些都在你点开之前做完，不算在等待时间里。</li>
+      <li data-zh="&lt;b&gt;同一台机器，同一批文件。&lt;/b&gt;播放器、服务器、对手都跑在同一台机器的 Docker 里。同一段 10 分钟的 1080p 画面做成 10 种文件。"><b>One machine, one set of files.</b> The players, the servers and the rivals all run in Docker on the same machine. One 10-minute 1080p clip is encoded into 10 kinds of file.</li>
+      <li data-zh="&lt;b&gt;网络是模拟的&lt;/b&gt;（Linux 的 tc netem）。外网：往返 60 毫秒、下行 20Mbit。跨洋：往返 200 毫秒、下行 10Mbit。"><b>The network is emulated</b> with Linux tc netem. “Internet”: 60 ms round trip, 20 Mbit/s down. “Across an ocean”: 200 ms round trip, 10 Mbit/s down.</li>
+      <li data-fill data-zh="&lt;b&gt;对手用装好就有的默认设置，再加上替它们往快里调的几组。&lt;/b&gt;VLC {v.vlc}：默认；打开「快速跳转」；再把网络缓冲从默认的 1 秒缩到 300 毫秒、100 毫秒。mpv {v.mpv}：默认；跳到关键帧（Hazel 也是这么跳的）；它自带的低延迟配置；照 Hazel 用的那套播放设置调。Jellyfin {v.jellyfin}：它的服务器给出的原文件，用 mpv 播。它们播的是一台普通网页服务器（nginx）上的文件，Jellyfin 播它自己的服务器。每一格都拿这 9 组里最快的那个来和 Hazel 比。"><b>The rivals run as they come, and again in configurations tuned for speed.</b> VLC {v.vlc}: defaults; fast seek on; and fast seek with its network cache cut from the default 1 s to 300 ms and to 100 ms. mpv {v.mpv}: defaults; seeking to keyframes (which is how Hazel seeks); its built-in low-latency profile; and with the same player settings Hazel uses. Jellyfin {v.jellyfin}: the original file as its server streams it, played by mpv. They play the file from an ordinary web server (nginx); Jellyfin plays from its own server. For every case, Hazel is compared with whichever of these 9 configurations was fastest.</li>
+      <li data-fill data-zh="&lt;b&gt;量的是 Hazel 的播放链路，不带界面：&lt;/b&gt;App 里负责取数据的那段代码原样编译成命令行程序，接上 App 用的播放内核（mpv {v.mpv} + FFmpeg {v.ffmpeg}）和 App 的设置。解码和 mpv 是同一份代码；不同的是数据怎么取、服务器怎么备。"><b>Hazel is measured as its playback path, without its screens:</b> the app's own networking code, compiled as a command-line program, feeding the app's player core (mpv {v.mpv} with FFmpeg {v.ffmpeg}) with the app's settings. Decoding is the same code as mpv's; what differs is how the data is fetched and how the server prepares it.</li>
+      <li data-zh="&lt;b&gt;三项指标。&lt;/b&gt;首帧：下命令打开，到第一帧画面出来。拖动：每次播放跳三次取平均；Hazel 落在关键帧上，对手的「快速跳转」那一组也是。续播：下命令打开，到上次看到的位置（6 分 03 秒）出画面。"><b>Three measures.</b> First frame: from the “open” command to the first picture. Seek: three jumps per playback, averaged; Hazel lands on keyframes, and so do the rivals' fast-seek settings. Resume: from “open” to the picture at the position you stopped at (6:03 into the clip).</li>
+      <li data-zh="&lt;b&gt;榛子服务端事先做了什么。&lt;/b&gt;MP4 换成「起播一次请求、拖动一次请求」的形状给出去，画面和声音不动。拖动慢、或者手机硬解不了的格式（TS、AVI、MPG、WMV、AV1、VP9）在后台提前备好：TS 只换容器，其余转成 H.264。这些都在你点开之前做完，不算在等待时间里。"><b>How Hazel Server prepares files.</b> MP4 files are served in a shape that needs one request to start and one to seek; the picture and sound are untouched. Formats that seek badly or that phones can't decode in hardware (TS, AVI, MPG, WMV, AV1, VP9) are prepared in the background: TS is re-wrapped, the others are converted to H.264. That work is done before you press play, so it isn't part of the waiting time.</li>
     </ul>
     </details>
-    <details class="more"><summary data-en="What these numbers don&#x27;t show">这些数字不说明什么</summary>
+    <details class="more"><summary data-zh="这些数字不说明什么">What these numbers don't show</summary>
 <ul class="pts">
-      <li data-en="&lt;b&gt;Not a phone.&lt;/b&gt; The test machine decodes in software and draws nothing on a screen. On a real device, starting the hardware decoder and showing the picture take extra time — for every player — and that part isn&#x27;t measured here.">
-        <b>不是真机。</b>测速机上是软件解码、不上屏。真机上启动硬件解码器、把画面送上屏幕还要花时间——每个播放器都有这一段——这里没有量。</li>
-      <li data-en="&lt;b&gt;Plain HTTP.&lt;/b&gt; Starting and seeking over HTTPS haven&#x27;t been measured yet. The remote-access path is encrypted.">
-        <b>都是 HTTP。</b>HTTPS 下的首帧和拖动还没有量。远程直连那条路是加密的。</li>
-      <li data-en="&lt;b&gt;An idealised network.&lt;/b&gt; Fixed delay and bandwidth, no packet loss, no jitter.">
-        <b>网络是理想化的。</b>延迟和带宽固定，没有丢包、没有抖动。</li>
-      <li data-en="&lt;b&gt;Only these tunings were tried.&lt;/b&gt; A shorter network cache for VLC, mpv&#x27;s low-latency profile, and mpv with Hazel&#x27;s player settings — the list above is all of it; other ways of tuning them were not measured. Where a configuration could not play a file, or could not seek in it, that case is scored against the fastest of the others.">
-        <b>替对手调的只有这几组。</b>缩短 VLC 的网络缓冲、mpv 自带的低延迟配置、照 Hazel 的播放设置调 mpv——上面列的就是全部，别的调法没有量。某一组放不出某种文件、或者在里面跳不了的时候，那一格拿其余几组里最快的来比。</li>
-      <li data-en="&lt;b&gt;Three rivals.&lt;/b&gt; Plex, Emby, Infuse and Kodi were not measured. Jellyfin was measured playing original files only, not transcoding.">
-        <b>只比了三家。</b>Plex、Emby、Infuse、Kodi 没有量。Jellyfin 只量了直接播原文件，没有量它转码的那条路。</li>
-      <li data-en="&lt;b&gt;A 10-minute clip.&lt;/b&gt; Two-hour films were not measured.">
-        <b>样片只有 10 分钟。</b>两小时的长片没有量。</li>
-      <li data-fill data-en="&lt;b&gt;Versions move on.&lt;/b&gt; Measured on {date} with the versions listed above. Newer releases of any of these players may do better.">
-        <b>版本会变。</b>{date} 量的，对手是上面写的版本。它们更新以后可能更快。</li>
+      <li data-zh="&lt;b&gt;不是真机。&lt;/b&gt;测速机上是软件解码、不上屏。真机上启动硬件解码器、把画面送上屏幕还要花时间——每个播放器都有这一段——这里没有量。"><b>Not a phone.</b> The test machine decodes in software and draws nothing on a screen. On a real device, starting the hardware decoder and showing the picture take extra time — for every player — and that part isn't measured here.</li>
+      <li data-zh="&lt;b&gt;都是 HTTP。&lt;/b&gt;HTTPS 下的首帧和拖动还没有量。远程直连那条路是加密的。"><b>Plain HTTP.</b> Starting and seeking over HTTPS haven't been measured yet. The remote-access path is encrypted.</li>
+      <li data-zh="&lt;b&gt;网络是理想化的。&lt;/b&gt;延迟和带宽固定，没有丢包、没有抖动。"><b>An idealised network.</b> Fixed delay and bandwidth, no packet loss, no jitter.</li>
+      <li data-zh="&lt;b&gt;替对手调的只有这几组。&lt;/b&gt;缩短 VLC 的网络缓冲、mpv 自带的低延迟配置、照 Hazel 的播放设置调 mpv——上面列的就是全部，别的调法没有量。某一组放不出某种文件、或者在里面跳不了的时候，那一格拿其余几组里最快的来比。"><b>Only these tunings were tried.</b> A shorter network cache for VLC, mpv's low-latency profile, and mpv with Hazel's player settings — the list above is all of it; other ways of tuning them were not measured. Where a configuration could not play a file, or could not seek in it, that case is scored against the fastest of the others.</li>
+      <li data-zh="&lt;b&gt;只比了三家。&lt;/b&gt;Plex、Emby、Infuse、Kodi 没有量。Jellyfin 只量了直接播原文件，没有量它转码的那条路。"><b>Three rivals.</b> Plex, Emby, Infuse and Kodi were not measured. Jellyfin was measured playing original files only, not transcoding.</li>
+      <li data-zh="&lt;b&gt;样片只有 10 分钟。&lt;/b&gt;两小时的长片没有量。"><b>A 10-minute clip.</b> Two-hour films were not measured.</li>
+      <li data-fill data-zh="&lt;b&gt;版本会变。&lt;/b&gt;{date} 量的，对手是上面写的版本。它们更新以后可能更快。"><b>Versions move on.</b> Measured on {date} with the versions listed above. Newer releases of any of these players may do better.</li>
     </ul>
     </details>
-    <details class="more"><summary data-en="Run it yourself">自己重跑</summary>
-<p class="lede" data-en="The test harness, the script that makes the sample files and the raw results behind this page are public: &lt;a href=&quot;https://github.com/warlockee/Hazel/tree/main/scripts/bench&quot;&gt;scripts/bench&lt;/a&gt;. The engineering notes (in Chinese) explain why each number is what it is and what is still slow: &lt;a href=&quot;https://github.com/warlockee/Hazel/blob/main/docs/perf.md&quot;&gt;docs/perf.md&lt;/a&gt;. If you think a comparison here is unfair, &lt;a href=&quot;https://github.com/warlockee/Hazel/issues&quot;&gt;tell us&lt;/a&gt; and we&#x27;ll rerun it.">测速工具、生成样片的脚本和这一页背后的原始结果都是公开的：<a href="https://github.com/warlockee/Hazel/tree/main/scripts/bench">scripts/bench</a>。每个数字为什么是这样、哪里还慢，写在工程记录里：<a href="https://github.com/warlockee/Hazel/blob/main/docs/perf.md">docs/perf.md</a>。觉得哪里比得不公平，<a href="https://github.com/warlockee/Hazel/issues">告诉我们</a>，我们重跑。</p>
-  
+    <details class="more"><summary data-zh="自己重跑">Run it yourself</summary>
+<p class="lede" data-zh="测速工具、生成样片的脚本和这一页背后的原始结果都是公开的：&lt;a href=&quot;https://github.com/warlockee/Hazel/tree/main/scripts/bench&quot;&gt;scripts/bench&lt;/a&gt;。每个数字为什么是这样、哪里还慢，写在工程记录里：&lt;a href=&quot;https://github.com/warlockee/Hazel/blob/main/docs/perf.md&quot;&gt;docs/perf.md&lt;/a&gt;。觉得哪里比得不公平，&lt;a href=&quot;https://github.com/warlockee/Hazel/issues&quot;&gt;告诉我们&lt;/a&gt;，我们重跑。">The test harness, the script that makes the sample files and the raw results behind this page are public: <a href="https://github.com/warlockee/Hazel/tree/main/scripts/bench">scripts/bench</a>. The engineering notes (in Chinese) explain why each number is what it is and what is still slow: <a href="https://github.com/warlockee/Hazel/blob/main/docs/perf.md">docs/perf.md</a>. If you think a comparison here is unfair, <a href="https://github.com/warlockee/Hazel/issues">tell us</a> and we'll rerun it.</p>
+
     </details>
   </section>
 
   <section class="end">
-    <h2 data-en="Install it and press play yourself.">装上，自己点一部试试。</h2>
+    <h2 data-zh="用自己的视频，试试榛子。">Try Hazel with a video of your own.</h2>
     <div class="ctas">
-      <a class="go" data-en="Get Hazel" href="https://get.hazel.direct/">下载 Hazel</a>
-      <a class="alt" data-en="Set up a server" href="https://get.hazel.direct/server">搭一台服务器</a>
+      <a class="go" data-zh="下载播放器" href="https://get.hazel.direct/">Get the player</a>
+      <a class="alt" data-zh="使用指南" href="https://get.hazel.direct/support.html">Player guide</a>
     </div>
   </section>
-  <p class="fine" data-en="VLC, mpv and Jellyfin are the names of their own projects, used here only to say what was compared. This comparison is not affiliated with or endorsed by them.">VLC、mpv、Jellyfin 是各自项目的名字，这里只用来说明比的是谁。这份对比和它们没有关系，也没有经过它们认可。</p>
-  <footer>Hazel</footer>
+  <p class="fine" data-zh="VLC、mpv、Jellyfin 是各自项目的名字，这里只用来说明比的是谁。这份对比和它们没有关系，也没有经过它们认可。">VLC, mpv and Jellyfin are the names of their own projects, used here only to say what was compared. This comparison is not affiliated with or endorsed by them.</p>
+  <div class="minorlinks"><a href="https://hazel.direct/" data-zh="播放器">Player</a><a href="https://get.hazel.direct/support.html" data-zh="技术支持">Support</a><a href="https://get.hazel.direct/privacy.html" data-zh="隐私政策">Privacy</a><a href="https://get.hazel.direct/server" data-zh="榛子服务端（可选）">Hazel Server (optional)</a></div>
+  <footer data-zh="榛子视频播放器">Hazel Video Player</footer>
 </main>
 <script type="module" src="speed.js"></script>
 </body>

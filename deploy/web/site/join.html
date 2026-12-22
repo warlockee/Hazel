@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="zh-CN" data-title-en="Connect to a library · Hazel">
+<html lang="en" data-title-zh="家庭片库邀请 · 榛子视频播放器">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>连接片库 · Hazel 榛子</title>
+<meta name="description" content="Use an invitation to connect Hazel Video Player to a home library. Local videos play without an invitation." data-zh="在榛子视频播放器中使用邀请连接家庭片库。本机播放无需邀请。">
+<title>Home library invitation · Hazel Video Player</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%23D08A3C'/%3E%3Cg transform='translate%2818 14.4%29 scale%28.82%29'%3E%3Cpath d='M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z' fill='%2316110D'/%3E%3Cpath d='M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z' fill='%23F3E9DC'/%3E%3Cpath d='M100 34l5-18' stroke='%23F3E9DC' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M88 102l36 21-36 21z' fill='%23D08A3C'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 body{margin:0;background:#16110D;color:#F3E9DC;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:max(24px,env(safe-area-inset-top)) 20px 40px}
@@ -21,40 +22,44 @@ code{font-size:18px;letter-spacing:1px;color:#F3E9DC}
 .qr{width:220px;height:220px;margin:12px auto 0}
 .qr svg{width:100%;height:100%;border-radius:8px}
 [hidden]{display:none!important}
+.quietnav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 22px;font-size:14px}
+.quietnav a{display:inline-block;color:#F0B56A;font-weight:500;background:none;margin:0;padding:6px 0;text-decoration:none}
+.quietnav a:hover,.minorlinks a:hover{text-decoration:underline}
 </style>
 </head>
 <body>
 <main>
-<div style="display:flex;align-items:center;gap:10px"><svg width="29" height="40" viewBox="38 10 124 170" aria-hidden="true"><path d="M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z" fill="#D08A3C"/><path d="M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z" fill="#F0B56A"/><path d="M100 34l5-18" stroke="#F0B56A" stroke-width="7" stroke-linecap="round"/><path d="M88 102l36 21-36 21z" fill="#16110D"/></svg><b style="font-size:20px">Hazel</b><span style="color:#F0B56A;letter-spacing:3px;font-weight:600">榛子</span></div>
+  <nav class="quietnav"><a href="/#download" data-zh="← 下载榛子视频播放器">← Get Hazel Video Player</a><a class="locale" data-switch href="?lang=zh" lang="zh-CN" data-zh="English">中文</a></nav>
+<div style="display:flex;align-items:center;gap:10px"><svg width="29" height="40" viewBox="38 10 124 170" aria-hidden="true"><path d="M100 44c36 0 58 34 58 70 0 36-26 62-58 62s-58-26-58-62c0-36 22-70 58-70z" fill="#D08A3C"/><path d="M46 82c8-30 30-48 54-48s46 18 54 48c-14-8-28-3-36-12-6 8-30 8-36 0-8 9-22 4-36 12z" fill="#F0B56A"/><path d="M100 34l5-18" stroke="#F0B56A" stroke-width="7" stroke-linecap="round"/><path d="M88 102l36 21-36 21z" fill="#16110D"/></svg><b style="font-size:20px">Hazel</b><span style="color:#F0B56A;letter-spacing:3px;font-weight:600" data-zh="榛子"></span></div>
 <div id="bad" hidden>
-  <h1 data-en="This invite link is incomplete">邀请链接不完整</h1>
-  <p data-en="Copy the whole link the admin sent you and open it again, or ask the admin to create a new one.">请把管理员发来的链接完整复制过来再打开，或者直接让管理员重新生成一个。</p>
-  <a class="btn alt" href="/" data-en="Go to the download page">去下载页</a>
+  <h1 data-zh="邀请链接不完整">This invite link is incomplete</h1>
+  <p data-zh="要连接这座家庭片库，请打开管理员发来的完整邀请链接。要播放设备上的视频，直接打开榛子视频播放器的「本机」即可，无需邀请。">To connect this home library, open the full invitation from its owner. To play videos on your device, open Local in Hazel Video Player. You don’t need an invitation.</p>
+  <a class="btn alt" href="/support.html" data-zh="播放器使用指南">Player guide</a>
 </div>
 <div id="ok" hidden>
-  <h1 data-en="Connect to a library">连接到片库</h1>
-  <p data-en="You&#x27;ve been invited to connect to &lt;b id=&quot;host&quot;&gt;&lt;/b&gt;.">有人邀请你连接到 <b id="host"></b>。</p>
+  <h1 data-zh="在榛子播放器中添加家庭片库">Add a home library to Hazel</h1>
+  <p data-zh="你收到了来自 &lt;b id=&quot;host&quot;&gt;&lt;/b&gt; 的片库邀请。此邀请仅用于在榛子视频播放器里访问这座片库。">You’ve been invited to connect Hazel Video Player to <b id="host"></b>. This invitation is only for accessing that library.</p>
   <div id="phone" hidden>
-    <a class="btn" id="open" data-en="Open in the app">在 App 里打开</a>
-    <p data-en="Don&#x27;t have the app yet? &lt;a href=&quot;/&quot; style=&quot;color:#F0B56A&quot;&gt;Install it from the download page&lt;/a&gt;, then come back to this page and tap the button above.">还没装 App？<a href="/" style="color:#F0B56A">先去下载页安装</a>，装好后回到这一页再点上面的按钮。</p>
+    <a class="btn" id="open" data-zh="在榛子视频播放器中打开">Open in Hazel Video Player</a>
+    <p data-zh="还没安装播放器？&lt;a href=&quot;/#download&quot; style=&quot;color:#F0B56A&quot;&gt;下载榛子&lt;/a&gt;后回到这里，连接片库。">Need the player? <a href="/#download" style="color:#F0B56A">Download Hazel</a>, then return here to connect the library.</p>
   </div>
   <div id="desk" hidden>
     <div class="card">
-      <p style="margin-top:0" data-en="&lt;b&gt;On a phone:&lt;/b&gt; scan this code with the phone&#x27;s camera."><b>手机上用：</b>用手机相机扫这个码。</p>
+      <p style="margin-top:0" data-zh="&lt;b&gt;手机上用：&lt;/b&gt;用手机相机扫这个码。"><b>On a phone:</b> scan this code with the phone's camera.</p>
       <div class="qr" id="qr"></div>
     </div>
     <div class="card">
-      <p style="margin-top:0" data-en="&lt;b&gt;On a computer:&lt;/b&gt; install the desktop app, then click the button below. If it doesn&#x27;t open, copy the link and use “Paste invite link” on the app&#x27;s first screen."><b>电脑上用：</b>装好电脑版以后点下面的按钮；打不开的话复制链接，在 App 首屏点「粘贴邀请链接」。</p>
-      <a class="btn" id="open-desk" data-en="Open in the desktop app">在电脑版里打开</a>
-      <button class="btn alt" id="copy" type="button" data-en="Copy invite link">复制邀请链接</button>
+      <p style="margin-top:0" data-zh="&lt;b&gt;电脑上用：&lt;/b&gt;装好电脑版以后点下面的按钮；打不开的话复制链接，在「远端 → 添加服务器」中点「粘贴邀请链接」。"><b>On a computer:</b> install the desktop app, then click the button below. If it doesn't open, copy the link and use “Paste invite link” under Servers → Add server.</p>
+      <a class="btn" id="open-desk" data-zh="在电脑版里打开">Open in the desktop app</a>
+      <button class="btn alt" id="copy" type="button" data-zh="复制邀请链接">Copy invite link</button>
     </div>
   </div>
   <div class="card">
-    <p style="margin-top:0" data-en="Or enter these on the app&#x27;s first screen:">也可以在 App 首屏手动填写：</p>
-    <div class="kv"><span data-en="Server">服务器</span><b id="server"></b></div>
-    <div class="kv"><span data-en="Access code">连接码</span><code id="code"></code></div>
+    <p style="margin-top:0" data-zh="也可以在「远端 → 添加服务器」中手动填写：">Or enter these under Servers → Add server:</p>
+    <div class="kv"><span data-zh="服务器">Server</span><b id="server"></b></div>
+    <div class="kv"><span data-zh="连接码">Access code</span><code id="code"></code></div>
   </div>
-  <p style="font-size:13px" data-en="This link works like a key, so don&#x27;t forward it to people you don&#x27;t know. The details in the link are read only in your browser and are never sent to this site.">这个链接相当于钥匙，别转发给不认识的人。链接里的信息只在你的浏览器里读取，不会发到本站。</p>
+  <p style="font-size:13px" data-zh="这个链接相当于钥匙，别转发给不认识的人。链接里的信息只在你的浏览器里读取，不会发到本站。">This link works like a key, so don't forward it to people you don't know. The details in the link are read only in your browser and are never sent to this site.</p>
 </div>
 </main>
 <script type="module" src="join.js"></script>
