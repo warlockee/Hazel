@@ -388,6 +388,58 @@ html.gallery-on,html.gallery-on body{overflow:hidden;overscroll-behavior:none}
 .wallFeature .intro>p{max-width:none;margin-top:14px;font-size:.94rem}
 .wallFeature .prints{gap:12px}.wallFeature .wallFoot{margin-top:16px}
 @media(max-width:930px){.wallFeature{display:block}.wallFeature .prints{margin-top:22px}}
+/* A subtitled scene. Native radio buttons keep the preview usable offline. */
+.page .dialogue{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(0,1fr);column-gap:6.25%;align-items:center;border-top:1px solid var(--rule);padding-block:clamp(45px,5vw,82px);scroll-margin-block:24px}
+.dialogue .lines{grid-column:2;grid-row:1}
+.dialogue .lines h2{font:400 clamp(31px,3.28vw,51px)/1.07 var(--serif);color:var(--fg);letter-spacing:-.034em;margin:15px 0 17px;text-wrap:balance}
+#zh .dialogue .lines h2{line-height:1.36;letter-spacing:.01em;font-size:clamp(30px,2.92vw,45px)}
+.dialogue .lines p:not(.kicker){font-size:clamp(15px,1.08vw,17px);line-height:1.67;color:var(--second);max-width:39ch;text-wrap:pretty}
+#zh .dialogue .lines p:not(.kicker){max-width:23em;line-height:1.85}
+.dialogue .lines details{margin-top:15px;border:0;padding:0}
+.dialogue .lines summary{display:flex;align-items:center;gap:.55em;line-height:1.4;min-height:42px;cursor:pointer;padding:0;border:0;list-style:none;color:var(--accent);font:inherit;font-weight:500;font-size:.95rem}
+.dialogue .lines summary::-webkit-details-marker{display:none}
+.dialogue .lines summary::after{content:"";display:inline-block;width:7px;height:7px;transform:translateY(-2px) rotate(45deg);border:solid currentColor;border-width:0 1.4px 1.4px 0}
+.dialogue .lines details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.dialogue .lines details p:not(.kicker){font-size:.89rem;margin:.4em 0 .15em}
+.dialogue summary:focus-visible,.scene-picker input:focus-visible+label{outline:2px solid var(--accent);outline-offset:3px}
+.scene-picker{position:relative;grid-column:1;grid-row:1;display:flex;flex-wrap:wrap;gap:0 4px;justify-content:flex-end;align-items:center;min-width:0}
+.scene-picker .demo-note{margin-right:auto;font-size:.84rem;color:var(--second);letter-spacing:.02em}
+.scene-picker .still{box-sizing:border-box;position:relative;isolation:isolate;display:grid;align-items:end;order:-1;width:100%;aspect-ratio:2.16;margin:0 0 12px;overflow:hidden;background:#082334;box-shadow:0 12px 38px var(--shade);container-type:inline-size}
+.scene-picker img,.scene-picker .still:after{position:absolute;width:100%;height:100%;inset:0;z-index:-2;object-fit:cover;object-position:66% 50%}
+.scene-picker .still:after{content:"";z-index:-1;background:linear-gradient(transparent 54%,#07111c99)}
+.scene-picker label{display:grid;place-items:center;font:500 .91rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",Arial,sans-serif;color:var(--second);padding:0 .69em;min-width:43px;box-sizing:border-box;min-height:43px;cursor:pointer;white-space:nowrap;position:relative}
+.scene-picker label:hover,.scene-picker input:checked+label{color:var(--accent)}
+.scene-picker input:checked+label:after{position:absolute;content:"";inset:auto .65em 3px;height:2px;background:currentColor}
+.scene-picker .cue{grid-area:1/1;text-align:center;display:grid;justify-items:center;align-content:end;margin:0 4% 4.7%;font:600 clamp(16px,3.55cqw,30px)/1.32 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",Arial,sans-serif;color:#fff;text-shadow:0 0 4px #000,0 0 8px #000,0 1px 2px #000}
+.cue span{display:none}
+.scene-picker input[value=original]:checked~.still .original,.scene-picker input[value=chinese]:checked~.still .translation,.scene-picker input[value=both]:checked~.still .cue span{display:block}
+.scene-picker input[value=both]:checked~.still .original{font-size:max(13px,.72em);font-weight:400;color:#ffffffde;margin-top:.13em}
+@media (prefers-reduced-motion:no-preference){
+ .cue span{animation:hazel-line-in .23s ease-out}
+ @keyframes hazel-line-in{from{opacity:0}to{opacity:1}}
+}
+@media(max-width:960px){
+ .page .dialogue{column-gap:4%;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr)}
+ .scene-picker .still{aspect-ratio:1.72}
+ .scene-picker .demo-note{font-size:.79rem}
+ .scene-picker label{padding:0 .49em;font-size:.87rem}
+}
+@media(max-width:810px){
+ .page .dialogue{display:flex;flex-direction:column;align-items:stretch;gap:18px;padding-block:38px}
+ .dialogue .lines h2,#zh .dialogue .lines h2{font-size:clamp(29px,5.3vw,36px);margin:12px 0}
+ .dialogue .lines p:not(.kicker),#zh .dialogue .lines p:not(.kicker){max-width:52ch}
+ .dialogue .lines details{margin-top:4px}
+ .scene-picker .still{aspect-ratio:2.09;margin-bottom:8px}
+}
+@media(max-width:530px){
+ .scene-picker{gap:0 2px;justify-content:space-between}
+ .scene-picker .still{aspect-ratio:1.68}
+ .scene-picker .demo-note{margin:0;font-size:.78rem}
+ .scene-picker label{min-width:41px;padding:0 .28em}
+ .scene-picker input:checked+label:after{inset-inline:.35em}
+}
+@media(max-width:407px){.scene-picker .demo-note{font-size:.75rem}.scene-picker label{font-size:.82rem;min-width:38px;padding:0 .18em}}
+@media(forced-colors:active){.scene-picker input:checked+label{outline:2px solid SelectedItem}.scene-picker .cue span{background:Canvas;color:CanvasText}}
 </style><link rel="stylesheet" href="type.css"><script src="./site-language.js"></script><script defer src="./player-preview.js"></script><script defer src="./gallery-view.js"></script></head><body><input type="checkbox" id="scheme" aria-label="Toggle light and dark"><script src="theme.js"></script><div class="page" id="en" lang="en-US">
 <header class="mastnav frame"><a href="#en" class="wordmark" aria-label="Hazel"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
   <!-- 榛子 Hazel 标志：榛子（壳帽 + 果实），果实上镂空一个播放键 -->
@@ -419,6 +471,19 @@ html.gallery-on,html.gallery-on body{overflow:hidden;overscroll-behavior:none}
 <div class="readout"><div><b>0.61<small>s</small></b><p>First frame</p></div><div><b>0.23<small>s</small></b><p>Keyframe seek</p></div><div><b>0.69<small>s</small></b><p>Resume</p></div><div class="method">Direct-link medians, five runs per file. Original files via HTTP, no Hazel Server or prefetch. Simulated 60 ms round trip and 20 Mbps downstream. Software decoding, excluding screen presentation. Results vary by device, file and connection.</div></div></div></section>
 <section class="frame inside"><h2 class="kicker">Inside Hazel</h2>
 <div class="cases" role="group" aria-label="Play, seek and resume"><input type="radio" name="gallery-en" id="figure-en1" aria-label="Play" checked><label for="figure-en1"><em>01</em><b>Play</b><span>Open a file or a video link and go straight into the film.</span></label><figure><p class="mobile-desc">Open a file or a video link and go straight into the film.</p><img loading="lazy" decoding="async" src="./img/app-open-en.webp" width="1600" height="720" alt="A film playing full screen in Hazel, with the controls along the bottom"><figcaption>Hazel for Android · Films © Blender Foundation, CC BY</figcaption></figure><input type="radio" name="gallery-en" id="figure-en2" aria-label="Seek"><label for="figure-en2"><em>02</em><b>Seek</b><span>Miss a glance? Drag the playhead back to see it again.</span></label><figure><p class="mobile-desc">Miss a glance? Drag the playhead back to see it again.</p><img loading="lazy" decoding="async" src="./img/app-seek-en.webp" width="1600" height="720" alt="Dragging across the picture to jump forward, with the target time shown"><figcaption>Hazel for Android · Films © Blender Foundation, CC BY</figcaption></figure><input type="radio" name="gallery-en" id="figure-en3" aria-label="Resume"><label for="figure-en3"><em>03</em><b>Resume</b><span>Come back tomorrow. Hazel remembers your place on this device.</span></label><figure><p class="mobile-desc">Come back tomorrow. Hazel remembers your place on this device.</p><img loading="lazy" decoding="async" src="./img/app-resume-en.webp" width="1080" height="486" alt="Watch history, showing where each film was left"><figcaption>Hazel for Android · Films © Blender Foundation, CC BY</figcaption></figure></div></section>
+<section class="frame dialogue" id="subtitles" aria-labelledby="sub-title-en">
+<div class="lines"><p class="kicker">Automatic subtitles</p><h2 id="sub-title-en">No subtitles?<br>Hazel can write them.</h2>
+<p>Choose Subtitles and keep watching. Your Hazel Server transcribes the dialogue. With translation enabled, you can read the original and Chinese together.</p><details><summary>How it works</summary><p>Enable speech recognition on your Hazel Server. Open a film from that library, choose Subtitles and select the spoken language. When processing finishes, choose Original or, if a translation is available, Chinese or Both.</p><p>Generation is unavailable for local files and direct links. The standard Docker image doesn’t include speech recognition.</p></details></div>
+<div class="scene-picker" role="group" aria-label="Try a subtitle layout">
+<span class="demo-note">Preview</span>
+<input class="sr" name="sub-mode-en" id="en-sub-off" type="radio" value="off"><label for="en-sub-off">Off</label>
+<input class="sr" name="sub-mode-en" id="en-sub-original" type="radio" value="original"><label for="en-sub-original">Original</label>
+<input class="sr" name="sub-mode-en" id="en-sub-chinese" type="radio" value="chinese"><label for="en-sub-chinese">Chinese</label>
+<input class="sr" name="sub-mode-en" id="en-sub-both" type="radio" value="both" checked><label for="en-sub-both">Both</label>
+<div class="still">
+  <img loading="lazy" decoding="async" alt="A lighthouse shines over a rocky coast at dusk." width="1921" height="819" src="./img/hazel-beacon.webp">
+  <div class="cue" aria-live="polite" aria-atomic="true"><span class="translation" lang="zh-CN">那盏灯，是为你留的。</span><span class="original" lang="en">I left the light on for you.</span></div>
+</div></div></section>
 <section class="frame wallFeature" id="gallery"><div class="intro"><div><p class="kicker">In development　/　Gallery</p><h2>Between films, a painting.</h2></div><p>When Hazel is idle, your screen becomes a frame: thirty paintings after Van Gogh, each in daylight and moonlight. It isn’t in today’s download yet. Here are three to look at.</p></div>
 <div class="prints"><a class="frameWall frame-0" href="./img/hazel-gallery-13-day.webp" data-gallery data-night="./img/hazel-gallery-13-night.webp" data-title="Almond Blossom" aria-label="View Almond Blossom full screen"><span></span><small><i>13</i>Almond Blossom</small></a><a class="frameWall frame-1" href="./img/hazel-gallery-03-day.webp" data-gallery data-night="./img/hazel-gallery-03-night.webp" data-title="Café Terrace" aria-label="View Café Terrace full screen"><span></span><small><i>03</i>Café Terrace</small></a><a class="frameWall frame-2" href="./img/hazel-gallery-06-day.webp" data-gallery data-night="./img/hazel-gallery-06-night.webp" data-title="Fishing Boats at Saintes-Maries" aria-label="View Fishing Boats at Saintes-Maries full screen"><span></span><small><i>06</i>Fishing Boats at Saintes-Maries</small></a></div><div class="wallFoot"><div class="wallActions"><a href="./img/hazel-gallery-13-day.webp" class="artOpen" data-gallery><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>View full screen</a><label class="tone" for="scheme" title="Toggle light and dark" aria-label="Toggle light and dark"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.2 2.2M17.6 17.6l2.2 2.2M4.2 19.8l2.2-2.2M17.6 6.4l2.2-2.2"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M19.8 15.4A9 9 0 0 1 8 3.7a8.9 8.9 0 1 0 11.8 11.7Z"/></svg>Switch the light</label></div><p>AI-assisted, after Van Gogh’s originals</p></div></section>
 <section class="frame bottom"><h2 class="large">Ready when you are.</h2><a href="https://get.hazel.direct/?lang=en" class="download">Download Hazel<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 2v14m-6-6 6 6 6-6M4 17v4h16v-4"/></svg></a></section></main>
@@ -453,6 +518,19 @@ html.gallery-on,html.gallery-on body{overflow:hidden;overscroll-behavior:none}
 <div class="readout"><div><b>0.61<small>秒</small></b><p>首帧解码</p></div><div><b>0.23<small>秒</small></b><p>关键帧跳转</p></div><div><b>0.69<small>秒</small></b><p>断点续播</p></div><div class="method">10 个样片，每个测 5 次，取中位数。模拟网络往返 60 毫秒、下行 20 Mbps，HTTP 直连原文件，未使用榛子服务端或预取。采用软件解码，不含真机上屏耗时。实际表现因设备、文件和网络而异。</div></div></div></section>
 <section class="frame inside"><h2 class="kicker">在榛子里看电影</h2>
 <div class="cases" role="group" aria-label="打开、跳转和续播"><input type="radio" name="gallery-zh" id="figure-zh1" aria-label="打开" checked><label for="figure-zh1"><em>01</em><b>打开</b><span>打开本机视频或一条视频直链，第一帧就在眼前。</span></label><figure><p class="mobile-desc">打开本机视频或一条视频直链，第一帧就在眼前。</p><img loading="lazy" decoding="async" src="./img/app-open-zh.webp" width="1600" height="720" alt="榛子全屏播放影片，控制条在画面下方"><figcaption>榛子安卓版 · 影片 © Blender Foundation，CC BY</figcaption></figure><input type="radio" name="gallery-zh" id="figure-zh2" aria-label="跳转"><label for="figure-zh2"><em>02</em><b>跳转</b><span>那个没看清的眼神，往回一拖，再看一遍。</span></label><figure><p class="mobile-desc">那个没看清的眼神，往回一拖，再看一遍。</p><img loading="lazy" decoding="async" src="./img/app-seek-zh.webp" width="1600" height="720" alt="在画面上横向拖动跳转，中间显示要跳到的时间"><figcaption>榛子安卓版 · 影片 © Blender Foundation，CC BY</figcaption></figure><input type="radio" name="gallery-zh" id="figure-zh3" aria-label="续播"><label for="figure-zh3"><em>03</em><b>续播</b><span>今晚没看完的，明天在这台设备上接着看。</span></label><figure><p class="mobile-desc">今晚没看完的，明天在这台设备上接着看。</p><img loading="lazy" decoding="async" src="./img/app-resume-zh.webp" width="1080" height="486" alt="观看历史，每部影片标着看到哪里"><figcaption>榛子安卓版 · 影片 © Blender Foundation，CC BY</figcaption></figure></div></section>
+<section class="frame dialogue" id="subtitles-zh" aria-labelledby="sub-title-zh">
+<div class="lines"><p class="kicker">自动生成字幕</p><h2 id="sub-title-zh">电影没字幕？<br>让榛子听写。</h2>
+<p>点「生成字幕」，电影照常播放。榛子在你的服务器上听写对白。装好翻译组件，原文和中文还能同屏。</p><details><summary>怎样使用</summary><p>在自己的榛子服务端安装语音识别组件，再从片库打开影片，进入「字幕」选择对白语言。处理完成后即可选原文字幕，支持翻译时还可选中文或双语。</p><p>仅适用于已配置的服务端片库。本机文件和普通视频直链无法生成字幕。默认 Docker 镜像不含识别组件。</p></details></div>
+<div class="scene-picker" role="group" aria-label="试选字幕显示方式">
+<span class="demo-note">字幕示例</span>
+<input class="sr" name="sub-mode-zh" id="zh-sub-off" type="radio" value="off"><label for="zh-sub-off">关闭</label>
+<input class="sr" name="sub-mode-zh" id="zh-sub-original" type="radio" value="original"><label for="zh-sub-original">原文</label>
+<input class="sr" name="sub-mode-zh" id="zh-sub-chinese" type="radio" value="chinese"><label for="zh-sub-chinese">中文</label>
+<input class="sr" name="sub-mode-zh" id="zh-sub-both" type="radio" value="both" checked><label for="zh-sub-both">双语</label>
+<div class="still">
+  <img loading="lazy" decoding="async" alt="暮色中，灯塔照亮海岸。" width="1921" height="819" src="./img/hazel-beacon.webp">
+  <div class="cue" aria-live="polite" aria-atomic="true"><span class="translation" lang="zh-CN">那盏灯，是为你留的。</span><span class="original" lang="en">I left the light on for you.</span></div>
+</div></div></section>
 <section class="frame wallFeature" id="gallery-zh"><div class="intro"><div><p class="kicker">正在开发　/　光阴集</p><h2>银幕闲时，留一幅画。</h2></div><p>榛子闲下来，屏幕便成了画框。取意梵高的三十幅画，各有晨光和月夜两种光线。现在的安装包里还没有这个功能，先在这里看三幅。</p></div>
 <div class="prints"><a class="frameWall frame-0" href="./img/hazel-gallery-13-day.webp" data-gallery data-night="./img/hazel-gallery-13-night.webp" data-title="杏花" aria-label="全屏赏画，杏花"><span></span><small><i>13</i>杏花</small></a><a class="frameWall frame-1" href="./img/hazel-gallery-03-day.webp" data-gallery data-night="./img/hazel-gallery-03-night.webp" data-title="露天咖啡座" aria-label="全屏赏画，露天咖啡座"><span></span><small><i>03</i>露天咖啡座</small></a><a class="frameWall frame-2" href="./img/hazel-gallery-06-day.webp" data-gallery data-night="./img/hazel-gallery-06-night.webp" data-title="圣玛丽海滩上的渔船" aria-label="全屏赏画，圣玛丽海滩上的渔船"><span></span><small><i>06</i>圣玛丽海滩上的渔船</small></a></div><div class="wallFoot"><div class="wallActions"><a href="./img/hazel-gallery-13-day.webp" class="artOpen" data-gallery><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>全屏赏画</a><label class="tone" for="scheme" title="切换明暗" aria-label="切换明暗"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.2 2.2M17.6 17.6l2.2 2.2M4.2 19.8l2.2-2.2M17.6 6.4l2.2-2.2"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M19.8 15.4A9 9 0 0 1 8 3.7a8.9 8.9 0 1 0 11.8 11.7Z"/></svg>切换晨光与月夜</label></div><p>AI 辅助创作，取意梵高原作</p></div></section>
 <section class="frame bottom"><h2 class="large">打开榛子，接着看。</h2><a href="https://get.hazel.direct/?lang=zh" class="download">下载榛子<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 2v14m-6-6 6 6 6-6M4 17v4h16v-4"/></svg></a></section></main>

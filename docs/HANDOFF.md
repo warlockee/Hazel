@@ -131,6 +131,7 @@ ssh alien-hub 'cd /data/hazel/deploy && docker compose exec -T hazel ls -t /data
 
 - 目录 `/data/hazel`：`deploy/compose.yml`（服务 `hazel`，镜像 `hazel-server`，NAS 用 cifs 卷挂载）、`deploy/.env`、`nas-backend/`（`deploy-server.sh` 同步过去的代码）、`old/`（以前的备份）。数据卷 `hazel_data`：设备清单 `codes.json`、会话签名密钥、崩溃报告 `diag/`、iPhone 登记名单、转码缓存（上限 20GB，按最近使用淘汰）。
 - 只监听 `192.168.68.112:17680`；`media.infer.ing` 由 Cloudflare Tunnel 回源到这个地址。
+- 官网和下载站的网页由 Cloudflare Worker `hazel-direct-web` 给出：`node deploy/web/worker/build.mjs` 打包 → `node --experimental-vm-modules --test scripts/test-webworker.mjs` → 发布 → `node scripts/test-site.mjs`。改了标题文字先重跑 `deploy/web/fonts.py`。源站（下一条）只管安装包、清单、安装脚本，网页是兜底。
 - 下载站 `/data/hazel-web`（compose 项目 `hazel-web`，nginx，`192.168.68.112:17690`，`get.hazel.direct`）。`releases/` 由发版脚本维护，`deploy/web/deploy.sh` 不碰。
 - 演示服务器 `/data/hazel-demo`（compose 项目 `hazel-demo`，`deploy/demo/compose.yml`，`192.168.68.112:17685`，`demo.hazel.direct`）：给应用商店审核用，片库是 Blender 的 4 部开放短片，和正式片库完全分开。镜像和正式服务端共用，`deploy-server.sh` 之后要 `docker compose up -d` 一下才换到新镜像。
 - 应用商店版：`--dart-define=HAZEL_STORE=true`（不查更新）；安卓再加 gradle 属性 `hazelStore=true`（去掉「安装未知应用」权限）。

@@ -125,34 +125,19 @@ test("搭服务器页 /server：HTML、server.js 带版本号；清单四个平�
   }
 });
 
-test("宣传页 hazel.direct：首页就是速度页，不缓存、speed.js 带版本号，线上的数字就是仓库里那一份；下载站的 /speed 转过去，下载站首页有入口", async () => {
-  const site = (process.env.SPEED_URL || "https://hazel.direct").replace(/\/$/, "");
-  const r = await fetch(site + "/", { redirect: "manual" });
-  assert.equal(r.status, 200);
-  assert.match(r.headers.get("content-type"), /text\/html/);
-  assert.match(r.headers.get("cache-control"), /no-cache/);
-  assert.match(r.headers.get("content-security-policy"), /default-src 'none'/);
-  const html = await r.text();
-  assert.ok(/src="speed\.js\?v=[0-9a-f]{10}"/.test(html), "speed.js 带内容哈希");
-  assert.ok(html.includes("这些数字不说明什么") && html.includes("What these numbers don&#x27;t show"), "「不说明什么」那一节中英文都在");
-  assert.ok(html.includes("我们没赢的地方"), "输的地方写在页面上");
-  for (const f of ["speed.js", "speed-data.js", "lang.js"]) {
-    const s = await fetch(`${site}/${f}`);
-    assert.equal(s.status, 200, f);
-    assert.match(s.headers.get("content-type"), /javascript/);
-    assert.equal(await s.text(), readFileSync(new URL(`../deploy/web/site/${f}`, import.meta.url), "utf8"), `线上的 ${f} 和仓库里的不一样：重新部署下载站`);
+test("官网和下载站的网页：线上的就是仓库里这一份（脚本样式多带一个版本号），不缓存、能用自带字体", async () => {
+  const at = (f) => readFileSync(new URL(`../deploy/web/site/${f}`, import.meta.url), "utf8");
+  const web = (process.env.HOME_URL || "https://hazel.direct").replace(/\/$/, "");
+  const pages = { [web + "/"]: "home.html", [web + "/benchmarks"]: "speed.html", [web + "/speed"]: "speed.html", [web.replace("://", "://www.") + "/"]: "home.html" };
+  for (const [u, f] of Object.entries(pages)) {
+    const r = await fetch(u); assert.equal(r.status, 200, u);
+    assert.match(r.headers.get("cache-control"), /no-cache/); assert.match(r.headers.get("content-security-policy"), /font-src 'self'/);
+    assert.equal((await r.text()).replace(/\?v=[0-9a-f]{10}"/g, '"'), at(f), `${u} 和仓库里的 ${f} 不一样：重新发 Worker`);
   }
-  // 宣传页上别的地址一律送回下载站（不在两个域名上各放一份）
-  const other = await fetch(site + "/server", { redirect: "manual" });
-  assert.equal(other.status, 302);
-  assert.equal(other.headers.get("location"), "https://get.hazel.direct/server");
-  const old = await get("/speed");
-  assert.equal(old.status, 301);
-  assert.equal(old.headers.get("location"), "https://hazel.direct/");
-  const home = await (await get("/")).text();
-  assert.ok(home.includes('href="https://hazel.direct/"'), "下载站首页有到宣传页的入口");
-  assert.ok(home.includes('id="download"') && home.includes('src="img/app-player.jpg"'), "下载站首页：产品展示 + 下载");
-  assert.equal((await get("/img/app-player.jpg")).headers.get("content-type"), "image/jpeg");
+  for (const [p, f] of Object.entries({ "/": "index.html", "/server": "server.html", "/join": "join.html", "/open-source": "open-source.html", "/support.html": "support.html" }))
+    assert.equal((await (await get(p)).text()).replace(/\?v=[0-9a-f]{10}"/g, '"'), at(f), `下载站 ${p} 和仓库里的 ${f} 不一样`);
+  for (const f of ["speed.js", "speed-data.js", "lang.js", "theme.js", "paper.css"]) assert.equal(await (await fetch(`${web}/${f}`)).text(), at(f), f);
+  assert.equal((await fetch(`${web}/font/hazel-han.woff2`)).headers.get("content-type"), "font/woff2");
 });
 
 test("开源说明页 /open-source：FFmpeg 的声明、表里的版本就是编译脚本里钉住的、源码包能下且大小对得上；两个下载页都有入口", async () => {

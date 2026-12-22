@@ -8,6 +8,7 @@ han = set("，。、：；？！「」《》（）·　0123456789")
 for f in ("home", "index", "speed", "server", "join", "open-source", "ios-registered"):
     s = open(f"{SITE}/{f}.html", encoding="utf-8").read()
     for tag in re.findall(r"<(?:h1|h2|h3)\b.*?</(?:h1|h2|h3)>", s, re.S): han |= set(html.unescape(tag))
+    for t in re.findall(r'class="frameWall.*?</a>', s, re.S): han |= set(html.unescape(re.sub(r"<[^>]*>", "", t[t.index(">") + 1:])))
     for t in re.findall(r'class="cases".*?</section>|class="(?:tagline|readout)".*?</(?:p|section)>', s, re.S): han |= set(html.unescape(t))
 han = {c for c in han if ord(c) > 0x2FFF or c == "·"}
 def make(src, chars, wght, out):

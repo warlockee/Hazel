@@ -30,3 +30,7 @@ docs/API.md
 AGENTS.md
 
 /release-out/
+
+# 官网 Worker 打出来的包
+deploy/web/worker/dist/
+deploy/web/worker/dist.json
