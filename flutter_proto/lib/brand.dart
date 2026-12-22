@@ -36,6 +36,9 @@ abstract final class Brand {
         fontFamily: 'Hazel Serif', fontFamilyFallback: const ['Hazel Serif SC', 'Songti SC', 'SimSun', 'serif'],
         fontSize: size, height: 1.25, fontWeight: FontWeight.w500, color: color,
       );
+
+  /// 片名：全 App 一个大小。比页面标题小一截——播放页上它压在画面上，大了抢戏，长片名还会占掉两大行
+  static TextStyle film(Color color) => title(18, color);
 }
 
 /// 实心按钮用中性色（深色界面里浅底深字，浅色界面里反过来），橙色留给进度、选中和收藏

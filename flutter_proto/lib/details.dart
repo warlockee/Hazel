@@ -102,7 +102,7 @@ class _DetailsPanelState extends State<DetailsPanel> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const SizedBox(height: 6),
-                      Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Brand.title(22, Colors.white)),
+                      Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Brand.film(Colors.white)),
                       if (meta.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 12))),
                     ]),
                   ),
@@ -146,7 +146,7 @@ class _DetailsPanelState extends State<DetailsPanel> {
                             ),
                           ),
                         const SizedBox(height: 14),
-                        Text(L.relatedFilms, style: Brand.title(19, Colors.white)),
+                        Text(L.relatedFilms, style: Brand.title(16, Colors.white)),
                         if (related == null)
                           const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
                         else if (related!.isEmpty)

@@ -564,7 +564,7 @@ class _StageState extends State<_Stage> {
             if (vis) {
               final scale = MediaQuery.textScalerOf(context);
               final title = TextPainter(
-                text: TextSpan(text: widget.film.title, style: DefaultTextStyle.of(context).style.merge(Brand.title(24, Colors.white))),
+                text: TextSpan(text: widget.film.title, style: DefaultTextStyle.of(context).style.merge(Brand.film(Colors.white))),
                 maxLines: 2, textDirection: TextDirection.ltr, textScaler: scale,
               )..layout(maxWidth: math.max(0, box.maxWidth - _infoLeft - _infoRight));
               bottom = _infoBottom + title.height + (widget.film.category.isEmpty ? 0 : 4 + scale.scale(13) * 1.5) + 8;
@@ -628,7 +628,7 @@ class _StageState extends State<_Stage> {
   Widget _info(BuildContext context) {
     final f = widget.film;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Brand.title(24, Colors.white).copyWith(shadows: _shadow)),
+      Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Brand.film(Colors.white).copyWith(shadows: _shadow)),
       if (!f.local && f.category.isNotEmpty) ...[
         const SizedBox(height: 4),
         Text(f.category, style: const TextStyle(color: Colors.white70, fontSize: 13, shadows: _shadow)),

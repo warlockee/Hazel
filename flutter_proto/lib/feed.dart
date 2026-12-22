@@ -1995,7 +1995,7 @@ class _OverlayState extends State<_Overlay> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             // 本地文件的名字已经在左上角了
-            if (!f.local) Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Brand.title(26, Colors.white).copyWith(shadows: const [Shadow(blurRadius: 8)])),
+            if (!f.local) Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Brand.film(Colors.white).copyWith(shadows: const [Shadow(blurRadius: 8)])),
             if (!f.local && f.category.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
