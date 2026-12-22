@@ -273,7 +273,7 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     const order = [SubMode.off, SubMode.both, SubMode.zh, SubMode.orig];
     final m = order[(order.indexOf(Store.i.subMode) + 1) % order.length];
     Store.i.setSubMode(m);
-    showFlash(L.subtitlesIs({SubMode.off: L.off, SubMode.both: L.subBoth, SubMode.zh: L.subChinese, SubMode.orig: L.subOriginal}[m] ?? ''));
+    showFlash(L.subtitlesIs(subModeName(m)));
   }
 
   bool _onKey(KeyEvent e) {
@@ -559,7 +559,6 @@ class _StageState extends State<_Stage> {
   Widget _rail(BuildContext context) {
     final f = widget.film;
     final fav = Store.i.isFav(f.id);
-    final subOn = Store.i.subMode != SubMode.off && subs?.ready == true;
     final n = feed.widget.films.length;
     return Padding(
       padding: const EdgeInsets.only(right: 14),
@@ -571,13 +570,14 @@ class _StageState extends State<_Stage> {
               style: const TextStyle(color: Colors.white70, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()])),
         ),
         _roundBtn(Icons.keyboard_arrow_down_rounded, L.nextTip, feed.index + 1 < n ? feed.next : null),
-        if (!f.local) ...[
         const SizedBox(height: 18),
+        // 和手机上一样的四个、一样的顺序
+        if (!f.local) ...[
         _railItem(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, feed.toggleFav, color: fav ? Brand.kernel : null),
-        if (subs?.caps != null)
-          _railItem(Icons.subtitles_rounded, L.subtitles, () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
-        _railItem(Icons.info_outline_rounded, L.details, feed.toggleDetails),
+        _railItem(Icons.video_library_outlined, L.related, feed.toggleDetails, color: feed.details ? Brand.kernel : null),
         ],
+        _railItem(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
+        _railItem(Icons.more_horiz_rounded, L.more, () => showMoreMenu(context, s, subs, onLock: feed.lock)),
       ]),
     );
   }
@@ -607,11 +607,10 @@ class _StageState extends State<_Stage> {
     final f = widget.film;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Brand.title(24, Colors.white).copyWith(shadows: _shadow)),
-      const SizedBox(height: 4),
-      if (!f.local) InkWell(
-        onTap: feed.toggleDetails,
-        child: Text([if (f.category.isNotEmpty) f.category, L.detailsMore].join(' · '), style: const TextStyle(color: Colors.white70, fontSize: 13, shadows: _shadow)),
-      ),
+      if (!f.local && f.category.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        Text(f.category, style: const TextStyle(color: Colors.white70, fontSize: 13, shadows: _shadow)),
+      ],
     ]);
   }
 }
@@ -674,7 +673,7 @@ class _Controls extends StatelessWidget {
   Widget _build(BuildContext context, bool narrow) {
     final c = slot.ctl;
     return Stack(children: [
-      // 底色只是好看，不接鼠标。往上淡出去的那一截盖在片名下面的「详情 ›」上——以前整条（连这一截）都接鼠标，那一行就点不到
+      // 底色只是好看，不接鼠标：往上淡出去的那一截盖着别的东西，不能挡住点击
       const Positioned.fill(
         child: IgnorePointer(
           child: DecoratedBox(
@@ -869,6 +868,10 @@ class _SeekBarState extends State<_SeekBar> {
                         Container(height: h, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
                         Container(width: w * buf, height: h, decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(2))),
                         Container(width: w * played, height: h, decoration: BoxDecoration(color: Tok.seek, borderRadius: BorderRadius.circular(2))),
+                        // A / B 点的记号
+                        if (dur > 0)
+                          for (final t in [widget.slot.loopA, widget.slot.loopB].whereType<double>())
+                            Positioned(left: w * (t / dur).clamp(0.0, 1.0) - 1.5, child: Container(width: 3, height: 12, decoration: BoxDecoration(color: Brand.kernel, borderRadius: BorderRadius.circular(2)))),
                         if (hover || dragFrac != null)
                           Positioned(left: w * played - 6, child: Container(width: 12, height: 12, decoration: const BoxDecoration(color: Tok.seek, shape: BoxShape.circle))),
                         if ((hoverX != null || dragFrac != null) && dur > 0)

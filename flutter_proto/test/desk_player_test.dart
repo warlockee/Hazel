@@ -1,4 +1,4 @@
-// 桌面版播放页：画面上叠着好几层（控制条、右侧一列、片名和它下面的「详情」），互相压着的地方点不点得到。
+// 桌面版播放页：画面上叠着好几层（控制条、右侧一列、片名），互相压着的地方点不点得到。
 // 每条对应一个真出过的问题。假的播放器后端和服务器借用 slot_test.dart 里的。
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +11,7 @@ import 'package:hazel/details.dart';
 import 'package:hazel/feed.dart';
 import 'package:hazel/lang.dart';
 import 'package:hazel/store.dart';
+import 'package:hazel/subtitles.dart';
 import 'package:hazel/ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart' show VideoPlayer;
@@ -79,23 +80,45 @@ void main() {
 
   bool sheetOpen() => find.byType(DetailsPanel).evaluate().isNotEmpty;
 
-  testWidgets('片名下面的「详情 ›」点得到——它就在底部控制条往上淡出的那一截底下，那一截不该接鼠标', (t) async {
-    await open(t, const Size(1280, 800));
-    final link = find.textContaining(L.detailsMore);
-    expect(link, findsOneWidget);
-    await t.tap(link, warnIfMissed: false);
-    await settle(t);
-    expect(sheetOpen(), isTrue, reason: '点了「详情 ›」没反应');
-    await close(t);
+  testWidgets('右侧一列：收藏、相关、AB 循环、更多，从上到下就这四个；窗口矮的时候也都点得到（不伸到控制条底下去）', (t) async {
+    for (final window in const [Size(1280, 800), Size(900, 400)]) {
+      await open(t, window);
+      final y = [for (final l in [L.favorite, L.related, L.abLoop, L.more]) t.getCenter(find.text(l)).dy];
+      expect(y, [...y]..sort(), reason: '顺序不对');
+      expect(find.text(L.subtitles), findsNothing, reason: '字幕在「更多」里');
+
+      // AB 循环：按一下设 A，按钮上的字跟着变
+      await t.tap(find.text(L.abLoop), warnIfMissed: false);
+      await settle(t);
+      expect(find.text(L.abSetB), findsOneWidget, reason: '点了「AB 循环」没反应');
+
+      await t.tap(find.text(L.more), warnIfMissed: false);
+      await settle(t, 8);
+      expect(find.text(L.lockControls), findsOneWidget, reason: '点了「更多」没反应');
+      await t.tapAt(const Offset(5, 5));
+      await settle(t, 8);
+
+      await t.tap(find.text(L.related), warnIfMissed: false);
+      await settle(t);
+      expect(sheetOpen(), isTrue, reason: '点了「相关」没反应');
+      await close(t);
+    }
   });
 
-  testWidgets('窗口矮的时候，右侧一列最下面的「详情」也点得到——那一列不伸到控制条底下去', (t) async {
-    await open(t, const Size(900, 400));
-    final item = find.text(L.details);
-    expect(item, findsOneWidget);
-    await t.tap(item, warnIfMissed: false);
+  testWidgets('「更多」里：字幕排第一，写着现在的模式；点了打开字幕菜单', (t) async {
+    final subs = Subs(api, 7, 0);
     await settle(t);
-    expect(sheetOpen(), isTrue, reason: '点了右侧的「详情」没反应');
+    subs.caps = const {}; // 服务器支持字幕
+    final slot = Slot(api, film);
+    await t.pumpWidget(MaterialApp(home: Builder(builder: (c) => TextButton(onPressed: () => showMoreMenu(c, slot, subs, onLock: () {}, onLandscape: () {}), child: const Text('开')))));
+    await t.tap(find.text('开'));
+    await settle(t, 8);
+    final y = [for (final l in [L.subtitles, L.lockControls, L.landscape]) t.getCenter(find.text(l)).dy];
+    expect(y, [...y]..sort());
+    await t.tap(find.text(L.subtitles));
+    await settle(t, 8);
+    expect(find.text(L.lockControls), findsNothing, reason: '「更多」该收起来了');
+    expect(find.byType(BottomSheet), findsOneWidget, reason: '字幕菜单没打开');
     await close(t);
   });
 
@@ -120,7 +143,7 @@ void main() {
     }
     await settle(t);
     final wide = t.getSize(find.byType(VideoPlayer)).width, n = fake.pauses;
-    await t.tap(find.text(L.details));
+    await t.tap(find.text(L.related));
     await settle(t, 8);
     final panel = t.getRect(find.byType(DetailsPanel)), video = t.getRect(find.byType(VideoPlayer));
     expect(video.right, lessThanOrEqualTo(panel.left), reason: '面板盖住了画面');

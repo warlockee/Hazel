@@ -640,12 +640,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inQueue => '已在待播';
 
   @override
-  String get details => '详情';
-
-  @override
-  String get detailsMore => '详情 ›';
-
-  @override
   String get videoUnavailable => '视频暂时无法加载';
 
   @override
@@ -792,7 +786,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get unlockControls => '解除锁定';
 
   @override
-  String get related => '相关推荐';
+  String get related => '相关';
+
+  @override
+  String get relatedFilms => '相关推荐';
 
   @override
   String get noRelated => '没有同类的片子';

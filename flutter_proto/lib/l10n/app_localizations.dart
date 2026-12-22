@@ -1349,18 +1349,6 @@ abstract class AppLocalizations {
   /// **'已在待播'**
   String get inQueue;
 
-  /// No description provided for @details.
-  ///
-  /// In zh, this message translates to:
-  /// **'详情'**
-  String get details;
-
-  /// No description provided for @detailsMore.
-  ///
-  /// In zh, this message translates to:
-  /// **'详情 ›'**
-  String get detailsMore;
-
   /// No description provided for @videoUnavailable.
   ///
   /// In zh, this message translates to:
@@ -1640,8 +1628,14 @@ abstract class AppLocalizations {
   /// No description provided for @related.
   ///
   /// In zh, this message translates to:
-  /// **'相关推荐'**
+  /// **'相关'**
   String get related;
+
+  /// No description provided for @relatedFilms.
+  ///
+  /// In zh, this message translates to:
+  /// **'相关推荐'**
+  String get relatedFilms;
 
   /// No description provided for @noRelated.
   ///

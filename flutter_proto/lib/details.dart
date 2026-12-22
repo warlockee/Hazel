@@ -146,7 +146,7 @@ class _DetailsPanelState extends State<DetailsPanel> {
                             ),
                           ),
                         const SizedBox(height: 14),
-                        Text(L.related, style: Brand.title(19, Colors.white)),
+                        Text(L.relatedFilms, style: Brand.title(19, Colors.white)),
                         if (related == null)
                           const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
                         else if (related!.isEmpty)

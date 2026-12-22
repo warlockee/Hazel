@@ -670,12 +670,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inQueue => 'In Up Next';
 
   @override
-  String get details => 'Details';
-
-  @override
-  String get detailsMore => 'Details ›';
-
-  @override
   String get videoUnavailable => 'This video can\'t be loaded right now';
 
   @override
@@ -827,6 +821,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get related => 'Related';
+
+  @override
+  String get relatedFilms => 'Related';
 
   @override
   String get noRelated => 'No similar videos';

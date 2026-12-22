@@ -174,6 +174,8 @@ class SubtitleText extends StatelessWidget {
 }
 
 /// 字幕菜单（底部弹出）：已生成 → 选显示模式 / 重新生成 / 删除；生成中 → 进度、取消；没有 → 选语言、生成
+String subModeName(SubMode m) => switch (m) { SubMode.off => L.off, SubMode.both => L.subBoth, SubMode.zh => L.subChinese, SubMode.orig => L.subOriginal };
+
 Future<void> showSubtitleMenu(BuildContext context, Subs subs) => showModalBottomSheet(
       context: context,
       constraints: isDesktop ? const BoxConstraints(maxWidth: 520) : null,

@@ -652,6 +652,9 @@ class Slot extends ChangeNotifier {
   DateTime _loopJumpAt = DateTime(0);
   bool _loopPending = false;
 
+  /// 「AB 循环」按钮上的字：再按一下会发生什么
+  String get loopLabel => loopA == null ? L.abLoop : loopB == null ? L.abSetB : L.abClear;
+
   /// 按一下设 A，再按设 B（开始循环），第三下取消。返回给界面的提示
   String cycleLoop() {
     String msg;
@@ -1926,7 +1929,6 @@ class _OverlayState extends State<_Overlay> {
     final st = Store.i;
     final f = widget.film;
     final fav = st.isFav(f.id);
-    final subOn = subs?.ready == true && st.subMode != SubMode.off;
     final c = s.ctl;
     final wide = c != null && s.ready && c.value.aspectRatio > 1.2;
     return [
@@ -1994,26 +1996,21 @@ class _OverlayState extends State<_Overlay> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             // 本地文件的名字已经在左上角了
             if (!f.local) Text(f.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Brand.title(26, Colors.white).copyWith(shadows: const [Shadow(blurRadius: 8)])),
-            if (!f.local) GestureDetector(
-              onTap: feed.openDetails,
-              child: Padding(
+            if (!f.local && f.category.isNotEmpty)
+              Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text('${f.category.isEmpty ? '' : '${f.category} · '}${L.detailsMore}', style: const TextStyle(color: Colors.white70, fontSize: 13, shadows: _shadowIcon)),
+                child: Text(f.category, style: const TextStyle(color: Colors.white70, fontSize: 13, shadows: _shadowIcon)),
               ),
-            ),
             _bar(),
             const SizedBox(height: 6),
-            // 一排操作，放在画面外面：收藏、字幕、音轨、更多（「待播」只在片库和详情里加：正在放的片旁边放一个「待播」，容易被当成「下一部放什么」）
+            // 一排操作，放在画面外面：收藏、相关、AB 循环、更多——横屏和桌面也是这四个、这个顺序（「待播」只在片库和详情里加：正在放的片旁边放一个「待播」，容易被当成「下一部放什么」）
             Row(children: [
               if (!f.local) ...[
-                _actBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, () {
-                  st.toggleFav(f.id);
-                  toast(st.isFav(f.id) ? L.favorited : L.unfavorited);
-                }, color: fav ? Brand.kernel : null),
+                _actBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, _toggleFav, color: fav ? Brand.kernel : null),
+                _actBtn(Icons.video_library_outlined, L.related, feed.openDetails),
               ],
-              if (subs?.caps != null) _actBtn(Icons.subtitles_outlined, L.subtitles, () => showSubtitleMenu(context, subs!), color: subOn ? Brand.kernel : null),
-              if (s.showTracks) _actBtn(Icons.graphic_eq_rounded, L.tracks, () => showTrackMenu(context, s)),
-              _actBtn(Icons.more_horiz_rounded, L.more, _moreMenu, color: s.loopA != null ? Brand.kernel : null),
+              _actBtn(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
+              _actBtn(Icons.more_horiz_rounded, L.more, _moreMenu),
             ]),
           ]),
         ),
@@ -2036,46 +2033,34 @@ class _OverlayState extends State<_Overlay> {
         ),
       );
 
-  /// 「更多」：不常用的几样——AB 循环、锁定操作、横屏
-  void _moreMenu() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: Icon(Icons.repeat_rounded, color: s.loopA != null ? Brand.kernel : null),
-            title: Text(_abLabel),
-            onTap: () {
-              Navigator.pop(sheet);
-              toast(s.cycleLoop());
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.lock_outline_rounded),
-            title: Text(L.lockControls),
-            onTap: () {
-              Navigator.pop(sheet);
-              feed.setState(() => feed.locked = true);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.screen_rotation_rounded),
-            title: Text(L.landscape),
-            onTap: () {
-              Navigator.pop(sheet);
-              feed._enterFull();
-            },
-          ),
-          const SizedBox(height: 8),
-        ]),
-      ),
-    );
+  void _toggleFav() {
+    final st = Store.i, id = widget.film.id;
+    st.toggleFav(id);
+    toast(st.isFav(id) ? L.favorited : L.unfavorited);
+  }
+
+  /// 「更多」：字幕、音轨、锁定操作，竖屏时还有横屏
+  void _moreMenu() => showMoreMenu(context, s, subs, onLock: () => feed.setState(() => feed.locked = true), onLandscape: widget.fullscreen ? null : feed._enterFull);
+
+  /// 横屏底栏右边的一个按钮；on：橙色，text：图标旁边带字
+  Widget _fullBtn(IconData icon, String label, VoidCallback onTap, {bool on = false, bool text = false}) {
+    final color = on ? Brand.kernel : Colors.white;
+    void tap() {
+      onTap();
+      _autoHide();
+    }
+
+    return text
+        ? TextButton.icon(onPressed: tap, icon: Icon(icon, size: 20, color: color), label: Text(label, style: TextStyle(color: color, fontSize: 13)))
+        : IconButton(onPressed: tap, icon: Icon(icon, color: color), tooltip: label, visualDensity: VisualDensity.compact);
   }
 
   List<Widget> _fullscreenChrome(EdgeInsets pad) {
+    final f = widget.film;
+    final fav = Store.i.isFav(f.id);
     final playing = s.ctl?.value.isPlaying == true;
-    final subOn = subs?.ready == true && Store.i.subMode != SubMode.off;
+    // 小屏手机横过来、或者面板开着时，按钮只留图标，地方让给进度条
+    final roomy = !feed.detailsOn && MediaQuery.sizeOf(context).width >= 760;
     const speeds = [1.0, 1.25, 1.5, 2.0, 3.0];
     return [
       Positioned(
@@ -2088,15 +2073,6 @@ class _OverlayState extends State<_Overlay> {
             padding: EdgeInsets.fromLTRB(pad.left + 16, pad.top + 8, pad.right + 8, 24),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Padding(padding: const EdgeInsets.only(top: 12), child: Text(widget.film.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _titleStyle))),
-              if (!widget.film.local)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: TextButton.icon(
-                    onPressed: feed.detailsOn ? feed.closeDetails : feed.openDetails,
-                    icon: Icon(Icons.video_library_outlined, size: 20, color: feed.detailsOn ? Brand.kernel : Colors.white),
-                    label: Text(L.related, style: TextStyle(color: feed.detailsOn ? Brand.kernel : Colors.white, fontSize: 13)),
-                  ),
-                ),
               _VolumeButton(onTouch: _autoHide),
               IconButton(onPressed: feed._exitFull, icon: const Icon(Icons.fullscreen_exit_rounded, color: Colors.white), tooltip: L.backToPortrait),
             ]),
@@ -2145,28 +2121,12 @@ class _OverlayState extends State<_Overlay> {
                 },
                 child: Text('${feed.speed}x', style: const TextStyle(color: Colors.white)),
               ),
-              if (!feed.detailsOn) TextButton.icon(
-                onPressed: () {
-                  toast(s.cycleLoop());
-                  _autoHide();
-                },
-                icon: Icon(Icons.repeat_rounded, size: 18, color: s.loopA != null ? Brand.kernel : Colors.white),
-                label: Text(_abLabel, style: TextStyle(color: s.loopA != null ? Brand.kernel : Colors.white, fontSize: 13)),
-              ),
-              if (s.showTracks)
-                IconButton(
-                  onPressed: () => showTrackMenu(context, s),
-                  icon: const Icon(Icons.multitrack_audio_rounded, color: Colors.white),
-                ),
-              if (subs?.caps != null)
-                IconButton(
-                  onPressed: () => showSubtitleMenu(context, subs!),
-                  icon: Icon(Icons.subtitles_rounded, color: subOn ? Brand.kernel : Colors.white),
-                ),
-              if (!feed.detailsOn) IconButton(
-                onPressed: () => feed.setState(() => feed.locked = true),
-                icon: const Icon(Icons.lock_outline_rounded, color: Colors.white),
-              ),
+              if (!f.local) ...[
+                _fullBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, _toggleFav, on: fav),
+                _fullBtn(Icons.video_library_outlined, L.related, feed.detailsOn ? feed.closeDetails : feed.openDetails, on: feed.detailsOn, text: roomy),
+              ],
+              _fullBtn(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), on: s.loopA != null, text: roomy),
+              _fullBtn(Icons.more_horiz_rounded, L.more, _moreMenu),
             ]),
           ),
         ),
@@ -2225,8 +2185,6 @@ class _OverlayState extends State<_Overlay> {
           ),
         ),
       );
-
-  String get _abLabel => s.loopA == null ? L.abLoop : s.loopB == null ? L.abSetB : L.abClear;
 
   Widget _bar() {
     final c = s.ctl;
@@ -2551,4 +2509,43 @@ class _VolumeButtonState extends State<_VolumeButton> {
         ),
     ]);
   }
+}
+
+/// 播放页的「更多」，手机和桌面共用：字幕、音轨、锁定、横屏（没有的那几样不列）
+Future<void> showMoreMenu(BuildContext context, Slot slot, Subs? subs, {required VoidCallback onLock, VoidCallback? onLandscape}) {
+  final on = subs?.ready == true && Store.i.subMode != SubMode.off;
+  return showModalBottomSheet<void>(
+    context: context,
+    constraints: isDesktop ? const BoxConstraints(maxWidth: 520) : null,
+    backgroundColor: Brand.wood,
+    showDragHandle: true,
+    // 横屏时屏幕矮，默认的半屏高放不下
+    isScrollControlled: true,
+    builder: (sheet) {
+      Widget item(IconData icon, String title, VoidCallback onTap, {bool on = false, String? value}) => ListTile(
+            leading: Icon(icon, color: on ? Brand.kernel : null),
+            title: Text(title),
+            trailing: value == null ? null : Text(value, style: TextStyle(color: on ? Brand.kernel : Colors.white60, fontSize: 14)),
+            onTap: () {
+              Navigator.pop(sheet);
+              onTap();
+            },
+          );
+      return Theme(
+        data: darkTheme,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (subs?.caps != null)
+                item(Icons.subtitles_outlined, L.subtitles, () => showSubtitleMenu(context, subs!), on: on, value: subs?.ready == true ? subModeName(Store.i.subMode) : null),
+              if (slot.showTracks) item(Icons.graphic_eq_rounded, L.tracks, () => showTrackMenu(context, slot)),
+              item(Icons.lock_outline_rounded, L.lockControls, onLock),
+              if (onLandscape != null) item(Icons.screen_rotation_rounded, L.landscape, onLandscape),
+              const SizedBox(height: 8),
+            ]),
+          ),
+        ),
+      );
+    },
+  );
 }
