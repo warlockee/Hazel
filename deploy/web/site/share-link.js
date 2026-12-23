@@ -32,7 +32,7 @@ export class Link {
     return h;
   }
   async offer(hs, knock) {
-    const o = { id: this.id, sid: this.sid, sdps: hs.map((h) => h.pc.localDescription.sdp), knock };
+    const o = { id: this.id, sid: this.sid, sdps: hs.map((h) => h.pc.localDescription.sdp), knock, why: this.lost || "" }; // why：这次为什么重连，服务器记一笔
     o.mac = await this.sign("hazel-web/1", this.fp, o.id, o.sid, o.knock, ...o.sdps);
     let a;
     try { a = await (await fetch(`${SIGNAL}/web?s=${this.fp}`, { method: "POST", signal: AbortSignal.timeout(9000), body: JSON.stringify(o) })).json(); }
@@ -66,25 +66,31 @@ export class Link {
     for (const h of holes) if (h !== win) h.pc.close();
     const { pc, ch } = win; this.pc = pc; this.ch = ch; this.heard = performance.now();
     ch.onmessage = (m) => { if (this.ch === ch) this.recv(m.data); }; // 旧连接迟到的不要
-    ch.onclose = () => { if (this.ch === ch) this.redo(); };
-    pc.onconnectionstatechange = () => { if (this.pc === pc && pc.connectionState === "failed") this.redo(); };
+    ch.onclose = () => { if (this.ch === ch) this.redo("closed"); };
+    pc.onconnectionstatechange = () => { if (this.pc === pc && pc.connectionState === "failed") this.redo("failed"); };
     if (win.sy) { this.sync = win.sy; this.syncEarly = win.early; this.onsync?.(win.sy, win.early); } // 一起看走的那条
     this.mark("open");
   }
   /** 第一次连上以后叫一次：盯着断线和换网络 */
   watch() {
-    const again = () => this.redo();
-    addEventListener("online", again); navigator.connection?.addEventListener?.("change", again);
+    const again = (why) => this.redo(why); addEventListener("online", () => again("online"));
+    // Chrome 估的网速一变也报 change，网络其实没换（安卓上放着放着就来一次）：种类变了才直接重连，不然问一声，一秒多没回音再连
+    const net = navigator.connection; let kind = net?.type;
+    net?.addEventListener?.("change", () => { if (net.type !== kind) { kind = net.type; return again("net"); } const t = performance.now(); this.ping(); setTimeout(() => this.heard < t && again("change"), 1200); });
     addEventListener("pagehide", () => this.pc?.close());
-    addEventListener("pageshow", (e) => { if (e.persisted) again(); });
+    addEventListener("pageshow", (e) => { if (e.persisted) again("back"); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) { this.heard = Math.max(this.heard, performance.now() - 1200); this.ping(); } });
     setInterval(() => this.ping(), 1000);
-    setInterval(() => { if (!document.hidden && !this.busy && performance.now() - this.heard > 2500) again(); }, 250); // 一秒问一次，两秒半没回音就是断了
+    let beat = performance.now();
+    setInterval(() => { // 一秒问一次，两秒半没回音就是断了。网页自己卡住过的不算：回音早到了，还排着队没轮到收
+      const t = performance.now(); if (t - beat > 1000) this.heard = Math.max(this.heard, t - 1200); beat = t;
+      if (!document.hidden && !this.busy && t - this.heard > (this.calm?.() ? 5000 : 2500)) again("silent"); // 手里还有十几秒没放的就多等等：远路丢了包，过一会儿自己会续上，重连反而更慢
+    }, 250);
   }
   ping() { this.send({ ping: Math.round(performance.now()) || 1 }); }
-  async redo() {
+  async redo(why) {
     if (this.busy || this.dead) return;
-    this.busy = true; this.redos++; const old = this.pc;
+    this.busy = true; this.lost = why; this.redos++; const old = this.pc;
     for (let n = 0; ; n++) {
       try { await this.open(); break; }
       catch (e) {

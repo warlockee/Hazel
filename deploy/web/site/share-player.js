@@ -66,12 +66,14 @@ export class Player {
     v.addEventListener("seeking", () => { clearTimeout(this.snapT); this.snapT = setTimeout(() => this.snap(), 80); });
     v.addEventListener("ended", () => { this.keep(0); this.onended?.(); });
     v.addEventListener("error", () => this.broke());
+    v.addEventListener("loadeddata", () => { if (!v.videoWidth) this.broke(true); }); // 只认出了声音，画面全黑：不会报错，得自己看出来
+    link.calm = () => { for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.1 && v.buffered.end(i) - v.currentTime > 10) return !v.seeking; return false; };
     link.onlost = () => { if (v.readyState < 3 || v.seeking) this.say(T("网络变了，正在重新连上…", "Network changed. Reconnecting…")); };
     link.onback = () => { if (this.shown) this.say(""); };
     addEventListener("pagehide", () => this.keep());
     setInterval(() => this.tick(), 1000);
   }
-  say(x) { this.msg.textContent = x; }
+  say(x, low = false) { this.msg.textContent = x; this.msg.classList.toggle("low", low); } // low：写在下面，让开正中间的播放键
   keep(t = this.v.currentTime) { if (!this.id || !(this.v.duration > 0)) return; try { if (t > 20 && t < this.v.duration - 30) localStorage.setItem("hz-pos-" + this.id, Math.floor(t)); else if (t === 0 || t >= this.v.duration - 30) localStorage.removeItem("hz-pos-" + this.id); } catch {} }
   /** ask(切片?) → {kind, url, duration}；keys() → {keys: 关键帧时刻}；id 记住看到哪；from 从第几秒开始 */
   async play({ ask, keys, id, from = 0 }) {
@@ -137,7 +139,7 @@ export class Player {
     try { await v.play(); } catch (e) {
       if (run !== this.run || e.name === "AbortError") return;
       v.muted = true; // 浏览器不许一打开就出声：先静音放起来，给个按钮
-      try { await v.play(); this.snd.hidden = false; } catch { v.muted = false; this.say(T("点一下播放", "Tap play to start")); }
+      try { await v.play(); this.snd.hidden = false; } catch { v.muted = false; this.say(T("点一下播放", "Tap play to start"), true); }
     }
   }
   /** 服务器给的字幕（{cues: [{s, e, t 原文, z 中文}]}）变成浏览器自带的字幕轨 */
@@ -149,12 +151,12 @@ export class Player {
     this.v.append(this.track = el("track", { kind: "subtitles", label: T("字幕", "Subtitles"), srclang: T("zh", "en"), src: this.trackUrl, default: true })); this.track.track.mode = "showing";
   }
   /** 直接放不行就改走切片，从同一个地方接着放 */
-  broke() {
-    if (this.kind !== "file" || !this.v.error) return;
+  broke(blind = false) {
+    if (this.kind !== "file" || !(this.v.error || blind)) return;
     // Safari 偶尔不接受「给的比要的短」的回应（见 share-sw.js 的 bite）。老 iPhone 放不了切片，那就原样再试几次
     if (!window.ManagedMediaSource && !window.MediaSource && this.tries++ < 4) { this.at = this.v.currentTime || this.at; return void this.load().catch((e) => this.onfail?.(e)); }
     if (this.sliced) return this.say(T("这部片在这个浏览器里放不出来，换一个浏览器试试。", "This browser can't play this film. Try another browser."));
-    this.fell = `${this.v.error.code} ${this.v.error.message} ${this.v.currentTime}`; // 给测试看
+    this.fell = `${blind ? "没画面" : `${this.v.error.code} ${this.v.error.message}`} ${this.v.currentTime}`; // 给测试看
     this.mine = performance.now(); this.at = this.v.currentTime || this.at; this.sliced = true; this.load().catch((e) => this.onfail?.(e));
   }
   tick() {

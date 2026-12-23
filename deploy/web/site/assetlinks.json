@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.aimesh.player",
+      "sha256_cert_fingerprints": [
+        "D5:95:B1:AC:DE:DE:63:29:33:A5:C2:F5:66:03:25:20:6A:12:90:B0:FF:6A:95:11:43:03:E3:54:5C:E3:87:F2"
+      ]
+    }
+  }
+]

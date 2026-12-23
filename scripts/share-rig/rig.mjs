@@ -21,7 +21,7 @@ const { ROLE = "", FRONT = "127.0.0.1", X = "" } = process.env;
 if (ROLE !== "home") run(path.join(bin, "hazel-broker"), ["--dir", path.join(dir, "id"), "--listen", `${ROLE ? "0.0.0.0" : "127.0.0.1"}:${P + 1}`]);
 const bfp = await until(() => (ROLE === "home" ? fs.readFileSync(X + "/bfp", "utf8") : /[a-z2-7]{52}/.exec(fs.readFileSync(path.join(dir, "log"), "utf8"))?.[0]));
 if (ROLE === "front") { serve(); fs.writeFileSync(X + "/bfp", bfp); await new Promise(() => {}); }
-run("node", [path.join(root, "nas-backend/server.mjs"), media, "--port", String(P + 2)], { DATA_DIR: data, HAZEL_NET_BIN: path.join(bin, "hazel-net"), HAZEL_NET_PORT: String(P + 3), HAZEL_NET_BROKER: `${FRONT}:${P + 1}`, HAZEL_NET_BROKER_FP: bfp, HAZEL_NET_STUN: stun, HAZEL_NET_MAP: "off" });
+run("node", [path.join(root, "nas-backend/server.mjs"), media, "--port", String(P + 2)], { DATA_DIR: data, HAZEL_NET_BIN: path.join(bin, process.platform === "win32" ? "hazel-net.exe" : "hazel-net"), HAZEL_NET_PORT: String(P + 3), HAZEL_NET_BROKER: `${FRONT}:${P + 1}`, HAZEL_NET_BROKER_FP: bfp, HAZEL_NET_STUN: stun, HAZEL_NET_MAP: "off" });
 const S = `http://127.0.0.1:${P + 2}`, call = async (p, tok, body) => (await fetch(S + "/api/edge/request", { method: "POST", headers: tok ? { Authorization: `Bearer ${tok}` } : {}, body: JSON.stringify({ method: body ? "POST" : "GET", path: p, body: body ? Buffer.from(JSON.stringify(body)).toString("base64") : "" }) })).json();
 await until(async () => (await fetch(S + "/health")).ok);
 const tok = (await call("/api/account/loginByPassword", "", { username: "x", password: admin })).data.token;
@@ -40,13 +40,13 @@ if (process.env.SELF) { // 给 Safari、Firefox：网页自己测、自己换到
   NEXT = all; fs.writeFileSync(process.env.SELF, all[0]);
 }
 function serve() {
-const site = path.join(root, "deploy/web/site"), page = { "/s/": "share.html", "/s/library": "library.html" }, type = { ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css", ".webp": "image/webp", ".woff2": "font/woff2" };
+const site = path.join(root, "deploy/web/site"), page = { "/s/": "share.html", "/s/web": "share.html", "/s/library": "library.html" }, type = { ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css", ".webp": "image/webp", ".woff2": "font/woff2" };
 const csp = /const CSP = "(.*)";/.exec(fs.readFileSync(path.join(root, "deploy/web/worker/worker.mjs"), "utf8"))[1].replace("img-src 'self' data:", "img-src 'self' data: blob:").replace("connect-src 'self'", "connect-src 'self'; media-src 'self' blob:; worker-src 'self'");
 http.createServer((q, r) => {
   const u = new URL(q.url, "http://x");
   if (u.pathname === "/web") return void q.pipe(https.request({ host: "127.0.0.1", port: P + 1, path: q.url, method: q.method, rejectUnauthorized: false, headers: { ...q.headers, "cf-connecting-ip": String(Math.random()) } }, (a) => { r.writeHead(a.statusCode, a.headers); a.pipe(r); }).on("error", () => r.writeHead(502).end()));
   if (u.pathname === "/share-config.js") return r.writeHead(200, { "content-type": type[".js"] }).end(`export const SIGNAL = ""; export const STUN = ${JSON.stringify((process.env.WEB_STUN ?? stun).split(",").filter(Boolean))};`);
-  if (u.pathname === "/_self/report") return void (async () => { let b = ""; for await (const c of q) b += c; console.log(b); r.writeHead(200).end(); })();
+  if (u.pathname === "/_self/report") return void (async () => { let b = ""; for await (const c of q) b += c; console.log(b); r.writeHead(200).end(String(process.pid)); })(); // 报的人拿这个认出「已经换了一轮」
   if (u.pathname === "/_self/next") return r.writeHead(200).end(NEXT[+u.searchParams.get("n") + 1] || "");
   if (process.env.SELF && u.pathname === "/share-sw.js") return r.writeHead(200, { "content-type": type[".js"], "content-security-policy": csp }).end(fs.readFileSync(path.join(site, "share-sw.js"), "utf8") + `
 { const r0 = relay; relay = async (e, t, p) => { const at = Date.now(), r = await r0(e, t, p); fetch("/_self/report", { method: "POST", body: "SW " + [t.slice(0, 4), e.clientId ? "有id" : "无id", e.request.headers.get("range"), "→", r.type, r.status, r.headers.get("content-range"), r.headers.get("content-type"), Date.now() - at + "ms", (await self.clients.matchAll({ type: "window" })).length + "页"].join(" ") }); return r; }; }`);

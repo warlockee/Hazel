@@ -12,7 +12,7 @@ for f in ("home", "index", "speed", "server", "join", "open-source", "ios-regist
     for t in re.findall(r'class="cases".*?</section>|class="(?:tagline|readout)".*?</(?:p|section)>', s, re.S): han |= set(html.unescape(t))
 # 分享页、网页片库的标题写在脚本里：H("中文", "English")；服务端设置页一样
 ROOT = os.path.join(HERE, "../..")
-for p in (f"{SITE}/share.js", f"{SITE}/library.js", f"{SITE}/share-together.js", f"{ROOT}/nas-backend/setup-page.mjs"):
+for p in (f"{SITE}/share.js", f"{SITE}/library.js", f"{SITE}/share-together.js", f"{SITE}/share-app.js", f"{ROOT}/nas-backend/setup-page.mjs"):
     for t in re.findall(r'\bH\("([^"]*)"', open(p, encoding="utf-8").read()): han |= set(t)
 han = {c for c in han if ord(c) > 0x2FFF or c == "·"}
 A = os.path.join(ROOT, "flutter_proto/assets/fonts"); src_han, src_latin = sys.argv[1:3] if len(sys.argv) > 2 else (f"{A}/HazelSerifSC.ttf", f"{A}/HazelSerif.ttf")

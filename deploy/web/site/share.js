@@ -3,6 +3,7 @@
 import { Link } from "./share-link.js";
 import { Player, ready } from "./share-player.js";
 import { Together } from "./share-together.js";
+import { App } from "./share-app.js";
 import { $, H, T, act, box, copy, el, left, painting, store, talk, when, why } from "./share-ui.js";
 
 if (location.pathname === "/s") location.replace("/s/" + location.search + location.hash);
@@ -13,10 +14,10 @@ let me = store.get("hz-me"); if (!/^[0-9a-f]{32}$/.test(me || "")) { me = Array.
 const base = `/k/s-${id}-${secret}`, api = (p, body) => link.json(`${base}/share/guest/${p}${p.includes("?") ? "&" : "?"}g=${me}`, body);
 const link = new Link({ fp, id: "s:" + id, secret, lang: T("zh-CN", "en"), together: true }), player = new Player(link, $("screen"));
 window.hz = { link, player };
-let tg;
+let tg, app;
 let info, asking = false;
 
-const stop = (e) => { player.say(why(e)); if (!["expired", "denied", "browser", "old"].includes(e.message) && !e.said) $("by").replaceChildren(el("button", { className: "plain", type: "button", onclick: () => location.reload() }, T("再试一次", "Try again"))); };
+const stop = (e) => { player.say(why(e)); if (e.message !== "browser") app?.hide(); if (!["expired", "denied", "browser", "old"].includes(e.message) && !e.said) $("by").replaceChildren(el("button", { className: "plain", type: "button", onclick: () => location.reload() }, T("再试一次", "Try again"))); };
 link.ondead = (e) => { player.stop(); stop(e); };
 player.onfail = stop;
 
@@ -77,7 +78,7 @@ async function refresh() { if (document.hidden || link.busy || info?.request?.st
     } });
     playing.catch((e) => info?.state === "ok" && stop(e));
     info = await first; head(); finePrint(); wants(false);
-    if (info.state === "ok") tg = window.hz.tg = new Together(link, player, $("together"), $("screen"));
+    if (info.state === "ok") { tg = window.hz.tg = new Together(link, player, $("together"), $("screen")); app = window.hz.app = new App({ link, player, code: fp + id + secret, box: $("getapp"), tg: () => tg }); }
     if (info.state !== "ok") { player.stop(); player.say({ full: T(`这条链接已经在 8 台设备上打开过了。请 ${info.by} 再发一条给你。`, `This link has already been opened on 8 devices. Ask ${info.by} for a new one.`), gone: T("这部片已经不在对方的片库里了。", "This film is no longer in their library."), expired: why({ message: "expired" }) }[info.state]); }
     else if (info.subs) link.json(info.subs).then((c) => player.cues(c)).catch(() => {});
     if (info.request?.state === "pending" || info.request?.state === "approved") wants();

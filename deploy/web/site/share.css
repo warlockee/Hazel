@@ -11,6 +11,7 @@ main.share{max-width:1080px;margin:0 auto}
 .screen video{width:100%;height:100%;display:block;background:#000}
 .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 12%;color:#f3e9dc;pointer-events:none;text-shadow:0 1px 8px #000}
 .msg:not(:empty){background:#0008}
+.msg.low{align-items:flex-end;padding-bottom:9%}
 .snd{position:absolute;left:50%;top:18px;transform:translateX(-50%);border:0;border-radius:3px;background:#f3e9dc;color:#2a1e14;font-family:inherit;font-size:1rem;font-weight:500;line-height:1;padding:14px 22px;cursor:pointer}
 /* 一起看：画面下面安静的一条；有人等着时，邀请盖在画面上 */
 .together{display:flex;justify-content:space-between;align-items:center;gap:10px 28px;flex-wrap:wrap;padding:16px 0 0}
@@ -19,6 +20,13 @@ main.share{max-width:1080px;margin:0 auto}
 .invite{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#110d0acc;color:#f3e9dc;text-align:center;padding:20px}
 .invite p{font:500 clamp(22px,3vw,34px)/1.35 var(--serif);margin:0}
 .share .invite .btn{background:#f3e9dc;color:#2a1e14}.share .invite .plain{color:#f3e9dc;border-color:#f3e9dc80}
+/* 劝人用播放器的那一条：平时一条细线、两个小字按钮；真的卡过就垫上底色 */
+.getapp{display:flex;justify-content:space-between;align-items:center;gap:10px 28px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.getapp b{font:500 1.18rem/1.5 var(--serif);margin-inline-end:14px}.getapp span,.getapp p{color:var(--mut);font-size:.92rem}
+.getapp .acts{display:flex;gap:20px;align-items:center}.getapp a{text-decoration:none}.getapp .btn{padding:10px 18px}
+.getapp p{flex-basis:100%;margin:0}.getapp p:empty{display:none}
+.getapp.loud{background:var(--card);border-top:0;border-inline-start:2px solid var(--pri);padding:16px 18px}
+@media(max-width:820px){.getapp b{display:block;margin:0}.getapp.loud{margin-inline:-6.2%;padding-inline:calc(6.2% - 2px) 6.2%}}
 .hint{color:var(--dim);font-size:.85rem;margin:8px 0 0!important}
 .more{margin-top:30px;padding-top:26px;border-top:1px solid var(--line);max-width:640px}
 .ask{max-width:none;display:grid;grid-template-columns:minmax(0,46fr) minmax(0,46fr);gap:8%;align-items:start}.ask>.art{aspect-ratio:2/1}

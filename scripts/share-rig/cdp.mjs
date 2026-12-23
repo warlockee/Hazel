@@ -19,6 +19,10 @@ export async function browser(port, host = "127.0.0.1") {
         go: (u) => send("Page.navigate", { url: u }, sessionId),
         view: async (width, height, mobile, tone) => { await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile }, sessionId); await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: tone }] }, sessionId); },
         async full() { const { cssContentSize: c } = await send("Page.getLayoutMetrics", {}, sessionId); return Buffer.from((await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: c.width, height: Math.min(c.height, 2600), scale: 1 } }, sessionId)).data, "base64"); },
+        async tap(sel) { // 真的鼠标点一下：唤起别的程序，浏览器只认真的点击
+          await send("Page.bringToFront", {}, sessionId); await sleep(300); const [x, y] = await this.eval(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
+          for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 }, sessionId);
+        },
         close: () => send("Target.disposeBrowserContext", { browserContextId }),
       };
     }, close: () => ws.close(),
