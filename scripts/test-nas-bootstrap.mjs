@@ -37,9 +37,11 @@ try {
   assert.ok(!(await page({ "cf-connecting-ip": "1.2.3.4" })).includes(m[1]), "经 Cloudflare Tunnel 来的请求看不到连接码");
   assert.ok((await (await fetch(a.B + "/", { headers: { accept: "text/html" } })).text()).includes(m[1]), "浏览器打开根路径也进设置页");
   assert.equal((await fetch(a.B + "/")).status, 401, "非浏览器访问根路径仍然 401");
+  for (const [f, t] of [["day.webp", "image/webp"], ["night.webp", "image/webp"], ["han.woff2", "font/woff2"], ["latin.woff2", "font/woff2"]]) assert.equal((await fetch(a.B + "/setup/" + f)).headers.get("content-type"), t, "设置页的画和字体随服务器带着");
+  assert.equal((await fetch(a.B + "/setup/..%2fserver.mjs")).status, 404); assert.ok(!/https?:\/\/(?!127\.|192\.168\.1\.10|get\.hazel\.direct\/|www\.w3\.org)/.test(p0), "设置页不引用外站");
   const r1 = await a.login(m[1]);
   const p1 = await page();
-  assert.ok(!p1.includes(m[1]) && p1.includes("设置已完成"), "第一台设备登录后设置页不再显示连接码");
+  assert.ok(!p1.includes(m[1]) && p1.includes("服务器正在运行"), "第一台设备登录后设置页不再显示连接码");
   assert.equal(r1.status, 1, "打印出来的码能登录"); assert.equal(r1.data.user.is_admin, true, "第一个设备是管理员");
   assert.equal((await fetch(a.B + "/library/status")).status, 401, "没令牌仍然 401（默认就是安全的）");
   assert.ok(fs.existsSync(path.join(DATA, "cache")), "缓存目录也在 DATA_DIR 下");

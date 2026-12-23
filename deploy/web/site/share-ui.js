@@ -2,6 +2,8 @@
 const root = document.documentElement;
 export const zh = /^zh/i.test(new URLSearchParams(location.search).get("lang") || navigator.language || "en");
 export const T = (a, b) => (zh ? a : b);
+/** 大标题：和 T 一样，另外 deploy/web/fonts.py 靠它收集标题用到的字 */
+export const H = T;
 root.lang = T("zh-CN", "en");
 export const $ = (i) => document.getElementById(i);
 /** 建元素；文字一律按文字放，别人写的话里有网址也不会变成链接 */
@@ -28,10 +30,19 @@ export const why = (e) => (e.said ? e.message : T(...(WHY[e.message] || ["出错
 export const act = (b, out, f) => async (ev) => { ev?.preventDefault(); if (b.disabled) return; b.disabled = true; out.textContent = ""; try { await f(); } catch (e) { out.textContent = why(e); } finally { b.disabled = false; } };
 export async function copy(text, b) { try { await navigator.clipboard.writeText(text); } catch { const t = el("textarea", { value: text }); document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); } const o = b.textContent; b.textContent = T("已复制", "Copied"); setTimeout(() => (b.textContent = o), 1500); }
 /** 对话：谁说的、什么时候 */
-export const talk = (msgs, me, names) => el("ol", { className: "talk" }, msgs.map((m) => el("li", { className: m.from === me ? "me" : "" }, el("small", {}, `${m.from === me ? T("我", "You") : names[m.from]} · ${when(m.at)}`), el("p", {}, m.t))));
+export const talk = (msgs, me, names) => el("ol", { className: "talk" }, msgs.map((m) => el("li", { className: m.from === me ? "me" : "" }, el("b", {}, m.from === me ? T("我", "You") : names[m.from]), el("p", {}, m.t), el("small", {}, when(m.at)))));
 /** 多行输入框带字数 */
 export function box(max, props = {}) {
   const n = el("small", { className: "count" }, `0 / ${max}`), a = el("textarea", { rows: 3, ...props });
   a.addEventListener("input", () => { const c = [...a.value].length; n.textContent = `${c} / ${max}`; n.classList.toggle("over", c > max); });
   return { a, n };
+}
+/** 一页的开头：标题、一句话，配一幅画（白天、夜里各一版） */
+export const scene = (art, title, text) => el("header", { className: "scene" }, el("div", {}, el("h1", {}, title), el("p", {}, text)), painting(art));
+export const painting = (art) => el("div", { className: `art ${art}`, ariaHidden: "true" }, el("i", { className: "day" }), el("i", { className: "night" }));
+/** 几选一的按钮；取 .value */
+export function seg(options, value) {
+  const box = el("div", { className: "seg", role: "group" }); box.value = value;
+  box.append(...options.map(([v, t]) => el("button", { type: "button", ariaPressed: String(v === value), onclick: (e) => { box.value = v; for (const b of box.children) b.ariaPressed = String(b === e.target); } }, t)));
+  return box;
 }

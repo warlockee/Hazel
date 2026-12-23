@@ -157,7 +157,7 @@ export function openShares({ file, webFile, codesFile, filmTitle, fp, isMember =
         settings: S(), rules: { keyDays: RULES.keyDays, rounds: RULES.rounds, textMax: RULES.textMax }, blocked: d.blocked.length,
         shares: [...d.shares].sort((a, b) => b.created - a.created).map((s) => ({ ...brief(s), by: s.byName })),
         requests: [...d.requests].sort((a, b) => isOpen(b) - isOpen(a) || b.at - a.at)
-          .map((r) => ({ id: r.id, name: r.name, title: r.title, via: r.via, at: r.at, state: r.state, msgs: talk(r), canSay: ownerTurn(r), left: RULES.rounds - ownerTurns(r), until: r.until || 0 })),
+          .map((r) => ({ id: r.id, name: r.name, title: r.title, video: byId(r.share)?.video || 0, via: r.via, at: r.at, state: r.state, msgs: talk(r), canSay: ownerTurn(r), left: RULES.rounds - ownerTurns(r), until: r.until || 0 })),
       };
     },
     answer({ id, action, text, days }) {

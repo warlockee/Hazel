@@ -21,6 +21,7 @@ import { createSubtitles } from "./subtitles.mjs";
 import { qrSvg } from "./qr.mjs";
 import { faststartPlan, sendParts } from "./faststart.mjs";
 import { guestMay, openShares } from "./shares.mjs";
+import { setupAsset, setupHtml } from "./setup-page.mjs";
 import { keyTimes, vmkvPlan, sendVmkv } from "./vmkv.mjs";
 import { normCode, idOf, formatCode, addDevice, revokeDevice, listDevices, getDeviceCode } from "./codes-lib.mjs";
 import { langOf, localize } from "./i18n.mjs";
@@ -1000,37 +1001,14 @@ function remoteNote(T) {
     "⚠ Remote access is on, but this server's router uses a new port for every connection. Most networks will connect; a few (where the other side does the same) won't. Plugging the server into your main router, or turning on UPnP there, usually fixes it.");
 }
 function setupPage(req, res, origin) {
-  const zh = langOf(req) === "zh";   // 浏览器的语言：中文给中文页，其它给英文页
-  const T = (z, e) => (zh ? z : e);
-  const page = (body) => void res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", Vary: "Accept-Language" }).end(
-    `<!doctype html><html lang="${T("zh-CN", "en")}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${T("服务器设置", "Hazel server setup")}</title>` +
-    `<style>body{font:16px/1.6 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 20px;color:#1d1d1f}h1{font-size:24px}code{font-size:20px;letter-spacing:1px;background:#f2f2f2;padding:2px 8px;border-radius:6px}.qr{width:240px;height:240px;margin:16px 0}.note{color:#666;font-size:14px}a{color:#0a66c2}</style>${body}</html>`);
-  const id = setupPending();
+  const zh = langOf(req) === "zh", T = (z, e) => (zh ? z : e);   // 浏览器的语言：中文给中文页，其它给英文页
+  const host = String(req.headers.host || ""), st = NET.status(), id = setupPending();
   // 服务器地址 = 浏览器打开这一页用的地址：用户在 App 里要填的就是它
-  const addr = `<p>${T("服务器地址（在 App 里添加服务器时填这个）：", "Server address (enter this when adding a server in the app):")}<br><code style="font-size:16px">${esc(origin)}</code></p>` +
-    (/^(localhost|127\.|\[::1\])/.test(String(req.headers.host || "")) ? `<p class="note">${T("你是用 localhost 打开的，这个地址只有这台机器自己能用。别的设备要填这台机器的局域网 IP，比如 http://192.168.1.10:端口。", "You opened this page via localhost, which only works on this machine. Other devices need this machine's LAN IP, e.g. http://192.168.1.10:port.")}</p>` : "");
-  const remote = `<p class="note">${esc(remoteNote(T))}</p>`;
-  if (!id) return page(T(`<h1>服务器已在运行</h1>${addr}<p>设置已完成。添加新设备：在已连接的 App 里打开「我的 → 设置 → 设备管理」，生成邀请。</p>`,
-    `<h1>The server is running</h1>${addr}<p>Setup is complete. To add a device, open Me → Settings → Devices in an app that's already connected and create an invite.</p>`) + remote +
-    (NET.status()?.fp ? `<p><a href="https://get.hazel.direct/s/library#${esc(NET.status().fp)}">${T("管理分享和申请", "Manage shares and requests")}</a><br><span class="note">${T("看谁申请了访问、回复他们、停掉分享。用管理员的连接码登录。", "See who asked for access, reply, and stop shares. Sign in with an admin access code.")}</span></p>` : ""));
-  if (!directLan(req)) return page(T(`<h1>请在局域网里打开</h1><p>为了安全，管理员连接码只给同一局域网里直接访问的浏览器看。请用和服务器同一网络的电脑或手机打开 <b>http://&lt;服务器的局域网 IP&gt;:&lt;端口&gt;/setup</b>。</p>`,
-    `<h1>Open this page on your local network</h1><p>For security, the admin access code is shown only to browsers that reach the server directly on the same local network. On a computer or phone on the server's network, open <b>http://&lt;server LAN IP&gt;:&lt;port&gt;/setup</b>.</p>`));
-  let code;
-  try { code = getDeviceCode(CODES_FILE, id).code; } catch {
-    return page(T(`<h1>服务器已在运行</h1><p>第一个管理员设备已被撤销。命令行可以重新创建：<br><code style="font-size:14px">node codes.mjs add 管理员 --admin</code></p>`,
-      `<h1>The server is running</h1><p>The first admin device has been revoked. Create a new one from the command line:<br><code style="font-size:14px">node codes.mjs add Admin --admin</code></p>`));
-  }
-  const local = /^(localhost|127\.|\[::1\])/.test(String(req.headers.host || ""));
-  const link = joinLink(origin, code);
-  const port = esc(String(req.headers.host).split(":")[1] || PORT);
-  page(T(`<h1>服务器装好了</h1><p>用手机相机扫这个码，按提示装好 App 后会自动连上这台服务器（第一台设备是管理员）。</p>`,
-      `<h1>Your server is ready</h1><p>Scan this code with your phone's camera and follow the prompts to install the app. It connects to this server automatically (the first device is the admin).</p>`) +
-    (local ? T(`<p class="note"><b>注意：</b>你是用 localhost 打开的，手机连不上这个地址。请换成服务器的局域网 IP 打开这一页再扫，比如 http://192.168.1.10:${port}/setup。</p>`,
-      `<p class="note"><b>Note:</b> you opened this page via localhost, which your phone can't reach. Open it with the server's LAN IP instead and scan again, e.g. http://192.168.1.10:${port}/setup.</p>`) : "") +
-    `<div class="qr">${qrSvg(link)}</div>` +
-    `<p>${T("电脑上：装好 App 后在首屏粘贴这个链接：", "On a computer: install the app, then paste this link on its first screen:")}<br><a href="${esc(link)}">${esc(link)}</a></p>` +
-    `<p>${T("或者在 App 里手动填写：", "Or enter these in the app manually:")}<br>${T("服务器地址", "Server address")} <code style="font-size:15px">${esc(origin)}</code><br>${T("连接码", "Access code")} <code>${esc(code)}</code></p>` +
-    `<p class="note">${T("第一台设备连上后这一页就关闭。之后在 App 的「设备管理」里给家人和其它设备生成邀请。", "This page closes once the first device connects. After that, create invites for family and other devices under Devices in the app.")}</p>` + remote);
+  const o = { zh, origin, local: /^(localhost|127\.|\[::1\])/.test(host), port: host.split(":")[1] || PORT, remote: remoteNote(T), fp: st?.fp || "" };
+  if (!id) o.state = "running";
+  else if (!directLan(req)) o.state = "away";
+  else try { o.code = getDeviceCode(CODES_FILE, id).code; o.link = joinLink(origin, o.code); o.qr = qrSvg(o.link); o.state = "new"; } catch { o.state = "lost"; }
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'", Vary: "Accept-Language" }).end(setupHtml(o));
 }
 
 const server = http.createServer(async (req, res) => {
@@ -1047,6 +1025,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, origin);
   try {
     if (req.method === "POST" && url.pathname === "/ios/enroll") return await iosEnroll(req, res);
+    if (url.pathname.startsWith("/setup/")) { const f = setupAsset(url.pathname); return void (f ? res.writeHead(200, { "Content-Type": f.type, "Content-Length": f.data.length, "Cache-Control": "public, max-age=86400" }).end(f.data) : res.writeHead(404).end()); }
     if (AUTH_ON && req.method === "GET" && (url.pathname === "/setup" || (url.pathname === "/" && /text\/html/.test(req.headers.accept || "")))) return setupPage(req, res, origin);
     if (AUTH_ON && url.pathname !== "/health") {
       const ip = clientIp(req);

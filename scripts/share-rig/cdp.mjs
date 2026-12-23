@@ -16,6 +16,9 @@ export async function browser(port, host = "127.0.0.1") {
         async eval(x) { const r = await send("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true, userGesture: true }, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; },
         async until(x, ms = 20000) { const t = Date.now(); while (Date.now() - t < ms) { try { const r = await this.eval(x); if (r) return r; } catch {} await sleep(50); } return null; },
         async shot() { return Buffer.from((await send("Page.captureScreenshot", { format: "png" }, sessionId)).data, "base64"); },
+        go: (u) => send("Page.navigate", { url: u }, sessionId),
+        view: async (width, height, mobile, tone) => { await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile }, sessionId); await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: tone }] }, sessionId); },
+        async full() { const { cssContentSize: c } = await send("Page.getLayoutMetrics", {}, sessionId); return Buffer.from((await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: c.width, height: Math.min(c.height, 2600), scale: 1 } }, sessionId)).data, "base64"); },
         close: () => send("Target.disposeBrowserContext", { browserContextId }),
       };
     }, close: () => ws.close(),
