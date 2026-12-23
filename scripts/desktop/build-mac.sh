@@ -148,7 +148,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-node "$ROOT/scripts/android/test-server.mjs" --port $PORT --quick --info "$SM/server.json" > "$SM/server.log" 2>&1 &
+# 带上网络组件，服务器才肯分享（牵线地址指到不存在的地方：测试里不往外连）
+T="$HOME/hazel-out/tools"; GO="${HAZEL_GO:-$T/go/bin/go}"; [ -x "$GO" ] || GO=go   # 和 scripts/net/build-apple.sh 用同一套
+(cd "$ROOT/net/cmd/hazel-net" && { [ "$GO" = go ] || export GOPATH="$T/gopath" GOCACHE="$T/gocache" GOMODCACHE="$T/gopath/pkg/mod"; } && CGO_ENABLED=0 "$GO" build -o "$SM/hazel-net" .)
+HAZEL_NET_BIN="$SM/hazel-net" HAZEL_NET_BROKER=127.0.0.1:9 HAZEL_NET_STUN= HAZEL_NET_MAP=off HAZEL_NET_PORT=18097 node "$ROOT/scripts/android/test-server.mjs" --port $PORT --quick --info "$SM/server.json" > "$SM/server.log" 2>&1 &
 SERVER_PID=$!; disown
 for i in $(seq 180); do [ -f "$SM/server.json" ] && break; sleep 1; done
 [ -f "$SM/server.json" ] || { tail "$SM/server.log"; echo "测试服务器没起来"; exit 1; }
@@ -177,6 +180,8 @@ cat "$PLAY" 2>/dev/null || true
 grep -q '^playing' "$PLAY" 2>/dev/null || { echo "失败：没放起来（应用还在运行：${ALIVE}）"; tail -20 "$SM/app.log"; exit 1; }
 grep -q '^net ok 52' "$PLAY" || { echo "失败：网络核心（libhazelnet.dylib）没加载"; exit 1; }
 grep -Eq '^core ffmpeg n?7\.' "$PLAY" || { echo "失败：播放内核不是 FFmpeg 7（Mpv.framework 没换成自己编的？）"; exit 1; }
+for i in $(seq 25); do grep -q "^share" "$PLAY" && break; sleep 1; done; grep "^share" "$PLAY" || true
+grep -q "^share ok" "$PLAY" || { echo "失败：分享没成（点「分享 → 生成链接 → 复制」以后剪贴板里不是一条链接）"; exit 1; }
 [ "$ALIVE" = yes ] || { echo "失败：放起来以后应用退出了"; exit 1; }
 [ -f "$DATA/hwaccel_ok" ] || { echo "失败：硬件渲染没确认（hwaccel_ok 没写）"; exit 1; }
 [ ! -f "$DATA/hwaccel_off" ] || { echo "失败：退回了软件渲染"; exit 1; }

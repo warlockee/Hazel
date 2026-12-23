@@ -48,6 +48,9 @@ if (!(Test-Path $exe)) { Fail "没装上：$exe" }
 
 Write-Host "== 冒烟测试：放视频"
 $info = "$proj\smoke\server.json"
+# 带上网络组件，服务器才肯分享（牵线地址指到不存在的地方：测试里不往外连）
+$env:CGO_ENABLED = '0'; go -C ..\net\cmd\hazel-net build -o "$proj\smoke\hazel-net.exe" .; if ($LASTEXITCODE) { Fail 'hazel-net 没编出来' }; $env:CGO_ENABLED = '1'
+$env:HAZEL_NET_BIN = "$proj\smoke\hazel-net.exe"; $env:HAZEL_NET_BROKER = '127.0.0.1:9'; $env:HAZEL_NET_STUN = ''; $env:HAZEL_NET_MAP = 'off'; $env:HAZEL_NET_PORT = '18097'
 $srv = Start-Process node -ArgumentList "..\scripts\android\test-server.mjs", "--port", "18080", "--quick", "--info", $info -RedirectStandardOutput smoke\server.log -RedirectStandardError smoke\server.err -PassThru
 try {
   for ($i = 0; $i -lt 180 -and !(Test-Path $info); $i++) { Start-Sleep 1 }
@@ -60,12 +63,14 @@ try {
   $env:HAZEL_SMOKE_OUT = "$proj\smoke\play.txt"
   Start-Process $exe
   for ($i = 0; $i -lt 90 -and !((Test-Path smoke\play.txt) -and (Select-String -Path smoke\play.txt -Pattern '^playing' -Quiet)); $i++) { Start-Sleep 1 }
+  for ($i = 0; $i -lt 25 -and !((Test-Path smoke\play.txt) -and (Select-String -Path smoke\play.txt -Pattern '^share' -Quiet)); $i++) { Start-Sleep 1 }
   Start-Sleep 2
   $alive = [bool](Get-Process Hazel -ErrorAction SilentlyContinue)
   $lines = if (Test-Path smoke\play.txt) { Get-Content smoke\play.txt } else { @() }
   $lines | Where-Object { $_ -notmatch '^open ' } | ForEach-Object { Write-Host $_ }
   if (!($lines -match '^playing')) { Fail "视频没放起来（应用还在运行：$alive）" }
   if (!($lines -match '^net ok 52')) { Fail '网络核心（hazelnet.dll）没加载' }
+  if (!($lines -match '^share ok')) { Fail '分享没成（点「分享 → 生成链接 → 复制」以后剪贴板里不是一条链接）' }
   if (!($lines -match '^core ffmpeg n?7\.')) { Fail '播放内核不是 FFmpeg 7（libmpv-2.dll 没换成自己编的？）' }
 } finally {
   Stop-Process -Name Hazel -Force -ErrorAction SilentlyContinue
@@ -74,5 +79,5 @@ try {
 
 New-Item -ItemType Directory -Force $Out | Out-Null
 Copy-Item $setup $Out -Force
-Write-Host "冒烟测试通过（Windows：安装、放视频、网络核心、FFmpeg 7）"
+Write-Host "冒烟测试通过（Windows：安装、放视频、网络核心、FFmpeg 7、分享）"
 Write-Host "BUILD_OK $Out\Hazel-$Version-setup.exe $((Get-FileHash $setup -Algorithm SHA256).Hash.ToLower())"

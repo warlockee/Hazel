@@ -5,8 +5,15 @@
 // iOS 上 Platform.environment 是空的，所以也认编译时的 --dart-define（同名，只有 SERVER 和 CODE）；
 // 这时报告写到应用自己的 tmp/hazel-smoke.txt（scripts/ios/sim-smoke.sh 从模拟器的应用目录里读）。
 import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import '../api.dart';
+import '../lang.dart';
 import '../store.dart';
 import '../tunnel.dart';
 
@@ -42,6 +49,87 @@ void smokePlaying(String title, double pos) {
   if (!smoke || _played || pos < 3) return;
   _played = true;
   smokeReport('playing "$title" at ${pos.toStringAsFixed(1)}s');
+  if (Platform.isWindows || Platform.isMacOS) _smokeShare();
+}
+
+/* ── 分享：像人一样去点「分享 → 生成链接 → 复制链接」，再看剪贴板里是不是只有一条能用的链接 ── */
+Offset? _spot(String text) {
+  Offset? at;
+  void visit(Element e) {
+    final w = e.widget;
+    if (w is Text && w.data == text) {
+      final r = e.findRenderObject();
+      if (r is RenderBox && r.attached && r.hasSize) at = r.localToGlobal(r.size.center(Offset.zero));
+    }
+    e.visitChildren(visit);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(visit);
+  return at;
+}
+
+Future<void> _press(String text) async {
+  final g = GestureBinding.instance, view = WidgetsBinding.instance.platformDispatcher.views.first.viewId;
+  for (var i = 0; i < 60; i++) {
+    final at = _spot(text);
+    if (at != null) {
+      g.handlePointerEvent(PointerHoverEvent(viewId: view, position: at, kind: PointerDeviceKind.mouse, device: 77)); // 控件平时会自己藏起来，鼠标动一下才出来
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      final p = _spot(text) ?? at;
+      g.handlePointerEvent(PointerDownEvent(viewId: view, pointer: 9001, position: p, kind: PointerDeviceKind.mouse, device: 77));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      g.handlePointerEvent(PointerUpEvent(viewId: view, pointer: 9001, position: p, kind: PointerDeviceKind.mouse, device: 77));
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
+  throw '找不到「$text」';
+}
+
+Future<void> _smokeShare() async {
+  try {
+    await _press(L.share);
+    await _press(L.shareMake);
+    var got = '';
+    if (Platform.isMacOS) { // 那台 Mac 是人日常在用的，不动他的剪贴板：看面板上显示的链接
+      for (var i = 0; i < 40 && got.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        void visit(Element e) {
+          final w = e.widget;
+          if (w is SelectableText && (w.data ?? '').startsWith('http')) got = w.data!;
+          e.visitChildren(visit);
+        }
+
+        WidgetsBinding.instance.rootElement?.visitChildren(visit);
+      }
+    } else {
+      await Clipboard.setData(const ClipboardData(text: ''));
+      await _press(L.shareCopy);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      got = (await Clipboard.getData('text/plain'))?.text ?? '';
+    }
+    await _shoot();
+    smokeReport(RegExp(r'^https://hazel\.direct/s/#[a-z2-7]{10}[0-9A-Za-z]{16}$').hasMatch(got) ? 'share ok ${got.length}' : 'share bad: ${got.length} 个字符');
+  } catch (e) {
+    smokeReport('share failed: $e');
+  }
+}
+
+/// 把弹出来的那张面板拍下来，放在报告旁边
+Future<void> _shoot() async {
+  RenderRepaintBoundary? pic;
+  void visit(Element e) {
+    final r = e.renderObject;
+    if (e.widget is RepaintBoundary && r is RenderRepaintBoundary && r.hasSize && r.size.width > 300 && e.findAncestorWidgetOfExactType<BottomSheet>() == null) pic = r;
+    e.visitChildren(visit);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(visit);
+  if (pic == null || _out.isEmpty) return;
+  try {
+    final b = await (await pic!.toImage()).toByteData(format: ui.ImageByteFormat.png);
+    File('$_out.share.png').writeAsBytesSync(b!.buffer.asUint8List());
+  } catch (_) {}
 }
 
 void smokeReport(String line) {
