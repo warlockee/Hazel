@@ -57,9 +57,13 @@ func (p *peer) openSync(dc *webrtc.DataChannel) {
 	if r == nil {
 		return
 	}
-	dc.OnOpen(func() {
+	// 第一句话可能比「通道开了」先到，两处都登记，先到的算
+	enter := func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		if p.sync != nil {
+			return
+		}
 		p.sync = dc
 		r.here[p] = nowMs()
 		for q := range r.here { // 同一个网页换了网络重新连上来：旧的那条不算人
@@ -68,8 +72,10 @@ func (p *peer) openSync(dc *webrtc.DataChannel) {
 			}
 		}
 		r.tell()
-	})
+	}
+	dc.OnOpen(enter)
 	dc.OnMessage(func(m webrtc.DataChannelMessage) {
+		enter()
 		p.heard.Store(time.Now().UnixMilli())
 		var v map[string]any
 		if len(m.Data) < 4096 && json.Unmarshal(m.Data, &v) == nil {

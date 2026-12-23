@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"strings"
@@ -17,6 +18,7 @@ type Host struct {
 	Broker   BrokerAddr
 	Upstream *url.URL // 本机的 Hazel 服务
 	Allow    func(deviceFP string) bool
+	Member   func(deviceFP string) bool                  // 可空（= Allow）：是不是配过对的。能连、但还不是成员的（拿分享链接来的访客）带着配对证明来，照样给它配对
 	Pair     func(deviceFP, proof string) (bool, string) // 可空：没授权的设备带着配对证明来时调用
 	Listen   string                                      // UDP，例如 ":17681"
 	TCP      string                                      // TCP 退路的监听地址；空 = 不开
@@ -26,6 +28,8 @@ type Host struct {
 	Extra    func() []netip.Addr // 可空：本机网卡上看不到、但设备能用来找到这台服务器的地址（容器里看不到宿主机的局域网 IP）
 	OnStatus func(HostStatus)    // 可空：状态有变化时调用
 	Web      WebHost             // 可空：浏览器直连（分享的网页）那一层
+	// 可空：每个请求先过它（按设备限制能到哪），放行就交给 next
+	Gate func(deviceFP string, w http.ResponseWriter, r *http.Request, next http.Handler)
 
 	online bool
 	last   HostStatus
@@ -72,6 +76,13 @@ func (h *Host) logf(f string, a ...any) {
 	}
 }
 
+func (h *Host) member(dev string) bool {
+	if h.Member != nil {
+		return h.Member(dev)
+	}
+	return h.Allow(dev)
+}
+
 // pairLogged：握手里带着配对证明来的设备（没经过牵线服务）。
 func (h *Host) pairLogged(device, proof string) (bool, string) {
 	if h.Pair == nil {
@@ -88,8 +99,16 @@ func (h *Host) Run(ctx context.Context) error {
 		return err
 	}
 	defer ep.Close()
-	tlsConf := h.ID.ServerTLS(h.Allow, h.pairLogged)
+	tlsConf := h.ID.ServerTLS(h.member, func(dev, proof string) (bool, string) {
+		if proof != "" {
+			if ok, why := h.pairLogged(dev, proof); ok {
+				return ok, why
+			}
+		}
+		return h.Allow(dev), "访客"
+	})
 	StillAllowed = h.Allow
+	up := h.handler()
 	tcpPort := 0
 	if h.TCP != "" {
 		ln, err := (&net.ListenConfig{KeepAlive: tcpKeepAlive}).Listen(ctx, "tcp", h.TCP)
@@ -97,7 +116,7 @@ func (h *Host) Run(ctx context.Context) error {
 			return err
 		}
 		tcpPort = ln.Addr().(*net.TCPAddr).Port
-		go ServeTCP(ctx, ln, tlsConf, h.Upstream)
+		go serveTCP(ctx, ln, tlsConf, up)
 	}
 	h.logf("监听 udp :%d tcp :%d → %s", ep.LocalPort(), tcpPort, h.Upstream)
 	h.mu.Lock()
@@ -156,7 +175,7 @@ func (h *Host) Run(ctx context.Context) error {
 			h.logf("收到对端打洞包，来源=%s，来源端口 %d", kind, ap.Port())
 		}
 	}()
-	go Serve(ctx, ep.Tr, tlsConf, h.Upstream)
+	go serve(ctx, ep.Tr, tlsConf, up, false)
 	var onWeb func(string) string
 	if h.Web != nil {
 		err := h.Web.Start(ctx, ep.WebConn(), func() WebAddrs {
@@ -186,10 +205,13 @@ func (h *Host) Run(ctx context.Context) error {
 
 	sprays := make(chan struct{}, 2) // 同时最多帮两台设备做批量探测
 	AnnounceOffer(ctx, h.Broker, h.ID, func(device string, o Offer) (Offer, bool) {
-		if !h.Allow(device) {
+		if !h.member(device) {
 			ok, why := false, "没有配对证明"
 			if h.Pair != nil && o.Pair != "" {
 				ok, why = h.Pair(device, o.Pair)
+			}
+			if !ok && h.Allow(device) {
+				ok, why = true, "访客"
 			}
 			h.logf("牵线：未授权设备 %s… → %s", device[:6], why)
 			if !ok {
@@ -249,7 +271,7 @@ func (h *Host) Run(ctx context.Context) error {
 				}
 				e2 := NewEndpointConn(ctx, pc)
 				defer e2.Close()
-				ServeOnce(ctx, e2.Tr, tlsConf, h.Upstream)
+				serveOnce(ctx, e2.Tr, tlsConf, up)
 			}()
 		case nat.Kind == NATHard && o.NAT == NATHard:
 			how = "两边都会换端口，打洞多半不通"
@@ -258,7 +280,7 @@ func (h *Host) Run(ctx context.Context) error {
 			// 设备那边 UDP 不通：两边同时发起 TCP 连接
 			how += " + TCP 打洞"
 			go func() {
-				if err := servePunchedTCP(ctx, o.bport, o.Obs, tlsConf, h.Upstream, nat.Kind == NATHard); err != nil {
+				if err := servePunchedTCP(ctx, o.bport, o.Obs, tlsConf, up, nat.Kind == NATHard); err != nil {
 					h.logf("TCP 打洞：没有连上（%v）", errShort(err))
 				}
 			}()

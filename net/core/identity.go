@@ -35,7 +35,7 @@ type Identity struct {
 func LoadOrCreate(dir string) (*Identity, error) {
 	p := filepath.Join(dir, "identity.key")
 	seed, err := os.ReadFile(p)
-	if errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, os.ErrNotExist) || err == nil && len(seed) == 0 { // 空文件：写到一半断了电、被杀了
 		if err = os.MkdirAll(dir, 0o700); err != nil {
 			return nil, err
 		}
@@ -43,7 +43,10 @@ func LoadOrCreate(dir string) (*Identity, error) {
 		if _, err = rand.Read(seed); err != nil {
 			return nil, err
 		}
-		if err = os.WriteFile(p, seed, 0o600); err != nil {
+		if err = os.WriteFile(p+".tmp", seed, 0o600); err != nil {
+			return nil, err
+		}
+		if err = os.Rename(p+".tmp", p); err != nil {
 			return nil, err
 		}
 	} else if err != nil {
@@ -136,7 +139,7 @@ func (id *Identity) ClientTLS(serverFP string) *tls.Config {
 }
 
 // ServerTLS：要求对端出示设备身份，allow 决定这台设备能不能进。
-// pair 可空：没授权的设备在握手里带着配对证明来时调用，通过就放行（不必经过牵线服务也能配对）。
+// pair 可空：没授权的设备来时调用（握手里带着的配对证明交给它，没带就是空的），通过就放行（不必经过牵线服务也能配对）。
 func (id *Identity) ServerTLS(allow func(deviceFP string) bool, pair ...func(deviceFP, proof string) (bool, string)) *tls.Config {
 	return &tls.Config{
 		Certificates: []tls.Certificate{id.cert},
@@ -151,7 +154,8 @@ func (id *Identity) ServerTLS(allow func(deviceFP string) bool, pair ...func(dev
 			if allow(fp) {
 				return nil
 			}
-			if proof, ok := strings.CutSuffix(cs.ServerName, pairSNI); ok && len(pair) > 0 && pair[0] != nil {
+			if len(pair) > 0 && pair[0] != nil {
+				proof, _ := strings.CutSuffix(cs.ServerName, pairSNI)
 				if ok, _ := pair[0](fp, proof); ok {
 					return nil
 				}

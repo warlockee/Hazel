@@ -77,7 +77,9 @@ func main() {
 	}
 	if *webFile != "" {
 		ac := &access{file: *webFile, az: az}
-		h.Web = &web.Server{FP: id.Fingerprint(), Upstream: up, Lookup: ac.lookup, GuestBps: ac.guestBps, Logf: log.Printf}
+		ws := &web.Server{FP: id.Fingerprint(), Upstream: up, Lookup: ac.lookup, GuestBps: ac.guestBps, Logf: log.Printf}
+		h.Web = ws
+		newGuests(*dir, ac, ws).join(ctx, h)
 	}
 	if err := h.Run(ctx); err != nil {
 		log.Fatal(err)

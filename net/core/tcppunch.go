@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -141,19 +140,20 @@ func tlsServerOn(ctx context.Context, raw net.Conn, tlsConf *tls.Config) (*tls.C
 	return tc, tc.HandshakeContext(hctx)
 }
 
-func serveH2(ctx context.Context, raw net.Conn, tc *tls.Conn, upstream *url.URL) {
+func serveH2(ctx context.Context, raw net.Conn, tc *tls.Conn, up http.Handler) {
 	defer raw.Close()
 	stop := context.AfterFunc(ctx, func() { raw.Close() })
 	defer stop()
 	gone := make(chan struct{})
 	defer close(gone)
 	go watchRevoked(gone, tc.ConnectionState(), func() { raw.Close() })
-	h2Server().ServeConn(plainConn{tc}, &http2.ServeConnOpts{Context: ctx, Handler: upstreamProxy(upstream)})
+	dev, _ := PeerFingerprint(tc.ConnectionState())
+	h2Server().ServeConn(plainConn{tc}, &http2.ServeConnOpts{Context: context.WithValue(ctx, deviceKey{}, dev), Handler: up})
 }
 
 // servePunchedTCP 是服务器一侧：打洞，握手，然后在这条连接上服务到它断开。
 // iAmHard：本机所在的网络会换端口（按 UDP 探测的结论推断 TCP 也一样），决定批量探测时谁开端口、谁探测。
-func servePunchedTCP(ctx context.Context, localPort int, peer netip.AddrPort, tlsConf *tls.Config, upstream *url.URL, iAmHard bool) error {
+func servePunchedTCP(ctx context.Context, localPort int, peer netip.AddrPort, tlsConf *tls.Config, up http.Handler, iAmHard bool) error {
 	plain := plainPunch
 	if iAmHard { // 已知本机会换端口：对方按看到的端口来连肯定不中，直接进批量探测
 		plain = 0
@@ -164,7 +164,7 @@ func servePunchedTCP(ctx context.Context, localPort int, peer netip.AddrPort, tl
 			raw.Close()
 			return err
 		}
-		serveH2(ctx, raw, tc, upstream)
+		serveH2(ctx, raw, tc, up)
 		return nil
 	}
 	accept := func(raw net.Conn) bool {
@@ -172,7 +172,7 @@ func servePunchedTCP(ctx context.Context, localPort int, peer netip.AddrPort, tl
 		if err != nil {
 			return false
 		}
-		go serveH2(ctx, raw, tc, upstream)
+		go serveH2(ctx, raw, tc, up)
 		return true
 	}
 	ok := false

@@ -47,6 +47,8 @@ func main() {
 	codesFile := fs.String("codes", "", "serve: 服务端的设备清单 codes.json；给了就按连接码配对授权（代替 --allow）")
 	code := fs.String("code", "", "tunnel: 设备连接码（第一次连、需要配对时给）")
 	hint := fs.String("hint", "", "tunnel: 已知的服务器地址 ip:port，逗号分隔（相当于邀请里带来的地址）")
+	share := fs.String("share", "", "tunnel: 以访客身份打开一条分享链接（# 后面那 26 位），代替 --fp 和 --code")
+	web := fs.String("web", "https://signal.hazel.direct/web", "tunnel: 配合 --share，牵线服务收网页请求的地址")
 	fallback := fs.String("fallback", "", "tunnel: 兜底网址（直连没通时经它转发）")
 	once := fs.Bool("once", false, "proxy: 连上后打印耗时就退出")
 	fs.Parse(os.Args[2:])
@@ -59,11 +61,21 @@ func main() {
 		fmt.Println(id.Fingerprint())
 
 	case "tunnel": // 和 App 用的是同一段代码：开本机入口，发一个请求触发连接，打印结果
+		var at []netip.AddrPort
+		if *share != "" {
+			*fp, at, err = openShare(*web, *share, id)
+			if err != nil {
+				log.Fatalf("分享打不开：%v", err)
+			}
+		}
 		t := &core.Tunnel{ID: id, Broker: core.BrokerAddr{Addr: *brokerAddr, FP: *brokerFP}, ServerFP: *fp, Stun: *stun, ForceTCP: *forceTCP, Dir: *dir}
 		port, err := t.Start()
 		must(err)
 		if *code != "" {
 			t.SetCode(*code)
+		}
+		if len(at) > 0 {
+			t.AddKnown(at...)
 		}
 		for _, a := range strings.Split(*hint, ",") {
 			if ap, err := netip.ParseAddrPort(a); err == nil {

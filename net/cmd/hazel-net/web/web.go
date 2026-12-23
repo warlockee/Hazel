@@ -59,7 +59,9 @@ type Server struct {
 	Lookup func(id string) (Access, bool)
 	// GuestBps 所有访客加起来一秒最多多少字节；0 = 不限
 	GuestBps func() float64
-	Logf     func(string, ...any)
+	// Guest 把一台设备（App）记成某条分享的访客，见 who.go；false = 记不下了
+	Guest func(device, id string) bool
+	Logf  func(string, ...any)
 
 	api    *webrtc.API
 	conn   net.PacketConn
@@ -69,6 +71,7 @@ type Server struct {
 	mu     sync.Mutex
 	peers  map[*peer]bool
 	rooms  map[string]*room // 一起看，见 room.go
+	speeds map[string]speed // 网页编号 → 上一条连接量到的速度：重连以后接着用，不从零爬
 	guests bucket
 	knocks chan struct{}
 }
@@ -78,6 +81,9 @@ func (s *Server) Start(ctx context.Context, conn net.PacketConn, addrs func() co
 	mux := oneAddr{ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: conn})}
 	se := webrtc.SettingEngine{}
 	se.SetSCTPMaxReceiveBufferSize(1 << 20)
+	// 丢了包、重发的那个又丢了：默认等 1 秒、2 秒、4 秒……越等越久，网页两秒半没声音就当断线重连了。跨洋丢包的线上实测，不翻倍就不再误断
+	se.SetSCTPRTOMin(300 * time.Millisecond)
+	se.SetSCTPRTOMax(time.Second)
 	se.SetSCTPMinCwnd(1 << 20) // 路上放多少由 pace 管，别让它自带的那套（慢启动、丢一个包减半）再卡一道
 	se.SetICEUDPMux(mux)
 	se.SetInterfaceFilter(func(n string) bool { return !virtualIf.MatchString(n) })
@@ -104,7 +110,10 @@ type offer struct {
 	SDPs  []string `json:"sdps"`
 	Knock string   `json:"knock"` // 非空：我这边每个目的地换端口，请朝这个地址批量敲门
 	Mac   string   `json:"mac"`
+	Why   string   `json:"why"` // 重连的原因，只给日志看
 }
+
+var whyRe = regexp.MustCompile(`^[a-z]{1,10}$`)
 
 func reject(why string) string { return `{"err":"` + why + `"}` }
 
@@ -140,6 +149,9 @@ func (m oneAddr) GetListenAddresses() (out []net.Addr) {
 // Answer 处理浏览器交来的一份连接信息。平时就一份；浏览器那头的路由器给每个目的地换端口（很多手机网络是这样）时，
 // 它一次开几十个口子、交来几十份，这头往它的公网地址批量敲门——敲中其中一个口子现在用的端口，自家路由器就放它进来了。
 func (s *Server) Answer(raw string) string {
+	if a, ok := s.who(raw); ok {
+		return a
+	}
 	var o offer
 	if json.Unmarshal([]byte(raw), &o) != nil || len(o.SDPs) == 0 || len(o.SDPs) > maxHoles || len(o.Sid) > 64 || len(o.Sid) < 8 {
 		return reject("bad")
@@ -281,7 +293,12 @@ func (s *Server) accept(o *offer, ac Access, sdp string, g *group) (string, erro
 				}
 			}
 			s.mu.Unlock()
-			s.Logf("浏览器：连上了（%s，%d ms）", kind(p.guest), time.Since(t0).Milliseconds())
+			p.born = time.Now()
+			why := ""
+			if whyRe.MatchString(o.Why) {
+				why = "，重连：" + o.Why
+			}
+			s.Logf("浏览器：连上了（%s，%d ms%s）", kind(p.guest), time.Since(t0).Milliseconds(), why)
 		case webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
 			p.close()
 		}
@@ -296,7 +313,7 @@ func (s *Server) accept(o *offer, ac Access, sdp string, g *group) (string, erro
 		}
 		p.data = dc
 		p.fly.Store(minFly)
-		go p.pace()
+		go p.measure(p.s.recall(p.sid))
 		dc.OnMessage(func(m webrtc.DataChannelMessage) { p.onMsg(m.Data) })
 		dc.OnClose(p.close)
 	})
@@ -403,6 +420,8 @@ type peer struct {
 	reqs map[uint32]*req
 	bkt  bucket
 	sent atomic.Int64 // 交给通道的
+	born time.Time
+	pace speed        // 这条路现在的样子（拿着 mu 读写）
 	fly  atomic.Int64 // 路上该放多少：跟着这条路实测的速度和往返时间走
 }
 
@@ -419,6 +438,7 @@ func (p *peer) close() {
 		delete(p.s.peers, p)
 		p.s.mu.Unlock()
 		p.s.leaveRoom(p)
+		p.s.remember(p)
 		go p.pc.Close()
 	})
 }
@@ -604,6 +624,43 @@ func (p *peer) push(ctx context.Context, q *req, b []byte) bool {
 	return true
 }
 
+// speed：一条路多快（字节 / 毫秒）、往返多少毫秒
+type speed struct {
+	best, rtt float64
+	at        time.Time
+}
+
+func (s *Server) recall(sid string) speed {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.speeds[sid]
+}
+
+// remember 连接结束：速度留给它重连时用，再记一行这次看得怎么样——有人说慢，就看这一行
+func (s *Server) remember(p *peer) {
+	if p.born.IsZero() {
+		return
+	}
+	p.mu.Lock()
+	v := p.pace
+	p.mu.Unlock()
+	secs := time.Since(p.born).Seconds()
+	s.Logf("浏览器：断开（%s，连了 %.0f 秒，传了 %.1f MB，最快 %.0f Mbps，往返 %.0f ms）", kind(p.guest), secs, float64(p.sent.Load())/1e6, v.best*8/1000, v.rtt)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.speeds == nil {
+		s.speeds = map[string]speed{}
+	}
+	for k, x := range s.speeds {
+		if time.Since(x.at) > 5*time.Minute {
+			delete(s.speeds, k)
+		}
+	}
+	if v.best > 0 && len(s.speeds) < 1000 {
+		s.speeds[p.sid] = v
+	}
+}
+
 // bucket 限速：先给一段余额放开跑，用完按每秒上限走。返回要等多久。
 type bucket struct {
 	mu  sync.Mutex
@@ -629,11 +686,15 @@ func (k *bucket) take(n, bps float64) time.Duration {
 
 // pace 边传边量：对方确认了多少（交出去的 − 还排着的）就是这条路的速度；路上只放「一个往返送得完的量」再多一点。
 // 放多了会排在瓶颈那里，后面的请求都得跟着等（拖一下进度条，新位置的数据排在旧的后面）。
-func (p *peer) pace() {
+func (p *peer) measure(was speed) {
 	type sample struct{ at, acked float64 }
 	var hist []sample
 	var rates []float64
 	rtt, tick := 0.0, time.NewTicker(25*time.Millisecond)
+	if was.best > 0 { // 重连：先按上次的一半放，几十毫秒后就换成这条路自己量到的
+		rates = append(rates, was.best/2)
+		p.fly.Store(int64(math.Min(maxFly, math.Max(minFly, was.best/2*was.rtt*1.5+48<<10))))
+	}
 	defer tick.Stop()
 	for n := 0; ; n++ {
 		select {
@@ -672,5 +733,8 @@ func (p *peer) pace() {
 			best = math.Max(best, r)
 		}
 		p.fly.Store(int64(math.Min(maxFly, math.Max(minFly, best*rtt*1.5+48<<10))))
+		p.mu.Lock()
+		p.pace = speed{best: best, rtt: rtt, at: time.Now()}
+		p.mu.Unlock()
 	}
 }

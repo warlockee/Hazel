@@ -861,10 +861,11 @@ function adminRoute(req, res, url, origin) {
 /* ───────────── 分享（规则见 shares.mjs） ───────────── */
 
 /** 浏览器放得了的样子：能直接放的 MP4 给文件；老编码备好了的给那份 MP4；其余现场切片（H.264 直接拷贝，别的转码） */
-async function webPlay(v, ep, hls) {   // hls：对方的浏览器只会放切片（聊天软件自带的那种，见网页那头 share-link.js）
+async function webPlay(v, ep, hls, raw) {   // hls：对方的浏览器只会放切片（聊天软件自带的那种，见网页那头 share-link.js）；raw：对方是 App，自带 mpv，和片库里点播一样给原文件或备好的那份
   const file = v.files[ep - 1], info = await probe(file).catch(() => null);
   if (!info) throw new Error("无法读取视频信息");
   const out = { duration: info.duration };
+  if (raw && (canRaw(file, info) || prepOf(v, ep))) return { ...out, kind: "file", url: canRaw(file, info) ? playPath(v, ep) : prepPath(v, ep) };
   if (!hls && canDirectPlay(file, info)) return { ...out, kind: "file", url: `/media/file/${v.id}/${ep}${path.extname(file).toLowerCase()}` };
   if (!hls && prepOf(v, ep)) return { ...out, kind: "file", url: `/media/web/${v.id}/${ep}.mp4` };
   await ensureHls(v, ep);
@@ -901,7 +902,7 @@ async function shareGuest(req, res, url, s, base) {
       case "play": {
         if (SHARES.open(s, g).state !== "ok") throw new Error("这个分享已经到期");
         const v = LIBRARY.byId.get(s.video); if (!v?.files[s.ep - 1]) throw new Error("影片不存在");
-        const p = await webPlay(v, s.ep, url.searchParams.get("hls") === "1"); return { ...p, url: base + p.url };
+        const p = await webPlay(v, s.ep, url.searchParams.get("hls") === "1", url.searchParams.get("raw") === "1"); return { ...p, url: base + p.url };
       }
       case "keys": { const v = LIBRARY.byId.get(s.video); if (!SHARES.live(s) || !v?.files[s.ep - 1]) throw new Error("影片不存在"); return webKeys(v, s.ep); }
       case "apply": SHARES.apply(s, g, await post(req)); return SHARES.open(s, g);

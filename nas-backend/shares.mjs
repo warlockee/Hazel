@@ -196,8 +196,8 @@ export function openShares({ file, webFile, codesFile, filmTitle, fp, isMember =
   function brief(s) { return { id: s.id, title: s.title, video: s.video, created: s.created, expires: s.expires, live: live(s), stopped: !!s.stopped, opened: Object.keys(s.opened).length }; }
 }
 
-/** 访客能碰的地址：只有那一部片的文件、转码分片、封面、字幕，和分享自己的几个接口 */
+/** 访客能碰的地址：只有那一部片的文件（App 用的 vfile / pfile 也是它）、转码分片、封面、字幕，和分享自己的几个接口 */
 export function guestMay(s, pathname) {
   const f = `${s.video}/${s.ep}`;
-  return pathname.startsWith("/share/guest/") || pathname === `/media/cover/${s.video}.jpg` || pathname.startsWith(`/media/file/${f}.`) || pathname.startsWith(`/media/hls/${f}/`) || pathname.startsWith(`/media/web/${f}`) || pathname === `/sub/${f}/cues.json`;
+  return pathname.startsWith("/share/guest/") || pathname === `/media/cover/${s.video}.jpg` || pathname.startsWith(`/media/file/${f}.`) || pathname.startsWith(`/media/vfile/${f}.`) || pathname.startsWith(`/media/pfile/${s.video}/${s.ep}-`) || pathname.startsWith(`/media/hls/${f}/`) || pathname.startsWith(`/media/web/${f}`) || pathname === `/sub/${f}/cues.json`;
 }

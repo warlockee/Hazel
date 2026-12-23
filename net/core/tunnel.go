@@ -39,6 +39,7 @@ func quicConf() *quic.Config {
 // Close 同时取消读方向，对端因此立刻停止发送（拖动时丢弃旧请求靠这个）。
 type streamConn struct {
 	*quic.Stream
+	dev           string // 对端设备指纹（只有服务器一侧填）
 	local, remote net.Addr
 	once          sync.Once
 }
@@ -50,6 +51,7 @@ func (c *streamConn) Close() error {
 	})
 	return nil
 }
+func (c *streamConn) device() string       { return c.dev }
 func (c *streamConn) LocalAddr() net.Addr  { return c.local }
 func (c *streamConn) RemoteAddr() net.Addr { return c.remote }
 
@@ -103,9 +105,13 @@ func upstreamProxy(upstream *url.URL) *httputil.ReverseProxy {
 
 // ServeTCP 是 QUIC 走不通时的退路：同样的身份校验（TLS 1.3，双向），同样转给上游，一条 TCP 连接上跑普通的 http/1.1。
 func ServeTCP(ctx context.Context, ln net.Listener, tlsConf *tls.Config, upstream *url.URL) error {
+	return serveTCP(ctx, ln, tlsConf, upstreamProxy(upstream))
+}
+
+func serveTCP(ctx context.Context, ln net.Listener, tlsConf *tls.Config, up http.Handler) error {
 	conf := tlsConf.Clone()
 	conf.NextProtos = []string{alpnTCP}
-	srv := &http.Server{Handler: upstreamProxy(upstream), ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 90 * time.Second}
+	srv := &http.Server{Handler: up, ConnContext: withDevice, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 90 * time.Second}
 	go func() {
 		<-ctx.Done()
 		srv.Close()
@@ -133,7 +139,8 @@ func ServeTCP(ctx context.Context, ln net.Listener, tlsConf *tls.Config, upstrea
 				return
 			}
 			gone := make(chan struct{})
-			pc := &closeNotify{Conn: tc, gone: gone}
+			dev, _ := PeerFingerprint(tc.ConnectionState())
+			pc := &closeNotify{Conn: tc, dev: dev, gone: gone}
 			go watchRevoked(gone, tc.ConnectionState(), func() { pc.Close() })
 			select {
 			case sl.ch <- pc:
@@ -149,9 +156,12 @@ type plainConn struct{ net.Conn }
 // closeNotify 在连接关闭时通知（好让复查的协程退出）。
 type closeNotify struct {
 	net.Conn
+	dev  string
 	gone chan struct{}
 	once sync.Once
 }
+
+func (c *closeNotify) device() string { return c.dev }
 
 func (c *closeNotify) Close() error {
 	c.once.Do(func() { close(c.gone) })
@@ -165,7 +175,7 @@ const tcpKeepAlive = 2 * time.Minute
 
 // Serve 在 tr 上接受远程连接，把每个请求转给本机的 upstream（现有的 Hazel 服务）。
 func Serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstream *url.URL) error {
-	return serve(ctx, tr, tlsConf, upstream, false)
+	return serve(ctx, tr, tlsConf, upstreamProxy(upstream), false)
 }
 
 // StillAllowed 非空时，已经连着的设备每隔几秒复查一次；不再被允许（连接码被吊销）就立刻断开。
@@ -192,12 +202,12 @@ func watchRevoked(done <-chan struct{}, st tls.ConnectionState, kick func()) {
 	}
 }
 
-// ServeOnce 用在批量探测打通的那个端口上：只等一条连接（20 秒内不来就算了），连接结束就返回。
-func ServeOnce(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstream *url.URL) error {
-	return serve(ctx, tr, tlsConf, upstream, true)
+// serveOnce 用在批量探测打通的那个端口上：只等一条连接（20 秒内不来就算了），连接结束就返回。
+func serveOnce(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, up http.Handler) error {
+	return serve(ctx, tr, tlsConf, up, true)
 }
 
-func serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstream *url.URL, once bool) error {
+func serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, up http.Handler, once bool) error {
 	ln, err := tr.Listen(tlsConf, quicConf())
 	if err != nil {
 		return err
@@ -206,19 +216,19 @@ func serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, upstrea
 	sl := &streamListener{ch: make(chan net.Conn), done: make(chan struct{}), addr: tr.Conn.LocalAddr()}
 	defer close(sl.done)
 
-	rp := upstreamProxy(upstream)
-	srv := &http.Server{Handler: rp, ReadHeaderTimeout: 15 * time.Second}
+	srv := &http.Server{Handler: up, ConnContext: withDevice, ReadHeaderTimeout: 15 * time.Second}
 	go srv.Serve(sl)
 	defer srv.Close()
 
 	streams := func(conn *quic.Conn) {
+		dev, _ := PeerFingerprint(conn.ConnectionState().TLS)
 		go watchRevoked(conn.Context().Done(), conn.ConnectionState().TLS, func() { conn.CloseWithError(1, "revoked") })
 		for {
 			s, err := conn.AcceptStream(conn.Context())
 			if err != nil {
 				return
 			}
-			c := &streamConn{Stream: s, local: conn.LocalAddr(), remote: conn.RemoteAddr()}
+			c := &streamConn{Stream: s, dev: dev, local: conn.LocalAddr(), remote: conn.RemoteAddr()}
 			select {
 			case sl.ch <- c:
 			case <-sl.done:
