@@ -6,6 +6,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../sharelink.dart';
+
 File? _file;
 
 Future<File> crashFile() async => _file ??= File('${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}crash.log');
@@ -14,7 +16,7 @@ void _write(Object error, StackTrace? stack) {
   crashFile().then((f) async {
     try {
       if (await f.exists() && await f.length() > 64 * 1024) return;
-      final line = jsonEncode({'t': DateTime.now().toIso8601String(), 'error': _cut('$error'), 'stack': '$stack'.split('\n').take(40).join('\n')});
+      final line = jsonEncode({'t': DateTime.now().toIso8601String(), 'error': _cut(hideKeys('$error')), 'stack': '$stack'.split('\n').take(40).join('\n')});
       await f.writeAsString('$line\n', mode: FileMode.append, flush: true);
     } catch (_) {}
   });

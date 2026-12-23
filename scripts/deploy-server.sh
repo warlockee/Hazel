@@ -18,6 +18,7 @@ fi
 
 echo "· 同步文件"
 ssh "$HOST" "rm -rf $REMOTE/nas-backend.new $REMOTE/net.new && mkdir -p $REMOTE/nas-backend.new"
+git diff --quiet HEAD -- net || { echo "✗ net/ 有没提交的改动：镜像里编的是已提交的那份，先提交"; exit 1; }
 scp -qr nas-backend/page nas-backend/*.mjs nas-backend/*.py nas-backend/docker-entrypoint.sh nas-backend/Dockerfile "$HOST:$REMOTE/nas-backend.new/"
 scp -q .dockerignore "$HOST:$REMOTE/.dockerignore"
 git archive HEAD net | ssh "$HOST" "mkdir -p $REMOTE/net.new && tar -x -C $REMOTE/net.new --strip-components=1"   # 只传已提交的 net/

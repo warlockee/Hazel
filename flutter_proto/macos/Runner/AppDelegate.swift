@@ -20,7 +20,7 @@ class AppDelegate: FlutterAppDelegate {
   }
 }
 
-/// 原生通道 "hazel/native" 的 macOS 部分：只转交「打开方式」送来的文件。
+/// 原生通道 "hazel/native" 的 macOS 部分：转交「打开方式」送来的文件，用浏览器打开网页。
 /// 冷启动时文件比 Dart 先到：先攒着，Dart 准备好后用 takeOpened 取走；之后来的直接推 openFile。
 final class HazelFiles {
   static let shared = HazelFiles()
@@ -31,6 +31,10 @@ final class HazelFiles {
   func attach(_ messenger: FlutterBinaryMessenger) {
     let ch = FlutterMethodChannel(name: "hazel/native", binaryMessenger: messenger)
     ch.setMethodCallHandler { [weak self] call, result in
+      if call.method == "openUrl" {
+        guard let url = URL(string: (call.arguments as? [String: Any])?["url"] as? String ?? "") else { return result(false) }
+        return result(NSWorkspace.shared.open(url))
+      }
       guard let self = self, call.method == "takeOpened" else { return result(FlutterMethodNotImplemented) }
       self.ready = true
       result(self.pending)

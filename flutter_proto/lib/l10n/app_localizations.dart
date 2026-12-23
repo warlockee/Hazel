@@ -206,7 +206,7 @@ abstract class AppLocalizations {
   /// No description provided for @urlHint.
   ///
   /// In zh, this message translates to:
-  /// **'http:// 或 https:// 开头的视频网址'**
+  /// **'视频网址，或者别人分享的链接'**
   String get urlHint;
 
   /// No description provided for @chooseLocalFile.
@@ -2086,6 +2086,108 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已复制分享链接'**
   String get shareCopied;
+
+  /// No description provided for @watchTogetherWeb.
+  ///
+  /// In zh, this message translates to:
+  /// **'在网页里一起看'**
+  String get watchTogetherWeb;
+
+  /// No description provided for @openBrowserFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'打不开浏览器'**
+  String get openBrowserFailed;
+
+  /// No description provided for @sharedFilm.
+  ///
+  /// In zh, this message translates to:
+  /// **'分享给你的一部片'**
+  String get sharedFilm;
+
+  /// No description provided for @shareWhySignal.
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上牵线服务。检查一下网络，再试一次。'**
+  String get shareWhySignal;
+
+  /// No description provided for @shareWhyOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'对方家里的服务器现在不在线，晚点再试。'**
+  String get shareWhyOffline;
+
+  /// No description provided for @shareWhyOld.
+  ///
+  /// In zh, this message translates to:
+  /// **'对方的服务器版本太旧，还不能用 App 直接放。请对方更新服务器，或者在浏览器里打开链接。'**
+  String get shareWhyOld;
+
+  /// No description provided for @shareWhyExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个分享已经到期，或者被停掉了。请对方再发一次。'**
+  String get shareWhyExpired;
+
+  /// No description provided for @shareWhyDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'链接不完整，或者已经失效。请对方重新复制一次完整的链接。'**
+  String get shareWhyDenied;
+
+  /// No description provided for @shareWhyBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'这条链接现在看的人满了，等一位看完再来。'**
+  String get shareWhyBusy;
+
+  /// No description provided for @shareWhySlow.
+  ///
+  /// In zh, this message translates to:
+  /// **'试得太频繁了，过一分钟再来。'**
+  String get shareWhySlow;
+
+  /// No description provided for @shareWhyUnreachable.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个网络连不过去。换成手机流量或另一个 Wi‑Fi 再试。'**
+  String get shareWhyUnreachable;
+
+  /// No description provided for @shareWhyLost.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络断了一下，请再试一次。'**
+  String get shareWhyLost;
+
+  /// No description provided for @shareWhyFull.
+  ///
+  /// In zh, this message translates to:
+  /// **'这条链接打开过的设备已经满了。请对方再发一条给你。'**
+  String get shareWhyFull;
+
+  /// No description provided for @shareWhyFullBy.
+  ///
+  /// In zh, this message translates to:
+  /// **'这条链接打开过的设备已经满了。请 {by} 再发一条给你。'**
+  String shareWhyFullBy(String by);
+
+  /// No description provided for @shareWhyGone.
+  ///
+  /// In zh, this message translates to:
+  /// **'这部片已经不在对方的片库里了。'**
+  String get shareWhyGone;
+
+  /// No description provided for @shareWhyApp.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个版本的 App 放不了分享链接，请在浏览器里打开。'**
+  String get shareWhyApp;
+
+  /// No description provided for @shareWhyOther.
+  ///
+  /// In zh, this message translates to:
+  /// **'出错了，请再试一次。'**
+  String get shareWhyOther;
 }
 
 class _AppLocalizationsDelegate

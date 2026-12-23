@@ -50,12 +50,15 @@ final class HGNative {
           var top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first(where: { $0.isKeyWindow }) }).first?.rootViewController
         else { return result(false) }
         while let next = top.presentedViewController { top = next }
-        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        let sheet = UIActivityViewController(activityItems: [HGLink(url)], applicationActivities: nil)
         // iPad 上是从某处弹出来的小窗，要给个位置：屏幕下沿正中（按钮就在那儿）
         sheet.popoverPresentationController?.sourceView = top.view
         sheet.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 80, width: 1, height: 1)
         sheet.popoverPresentationController?.permittedArrowDirections = .down
         top.present(sheet, animated: true) { result(true) }
+      } else if call.method == "openUrl" {
+        guard let url = URL(string: (call.arguments as? [String: Any])?["url"] as? String ?? "") else { return result(false) }
+        UIApplication.shared.open(url) { result($0) }
       } else {
         result(FlutterMethodNotImplemented)
       }
@@ -82,6 +85,19 @@ final class HGNative {
     if o == last { return }
     last = o
     channel?.invokeMethod("physical", arguments: o)
+  }
+}
+
+/// 分享出去的那条链接。直接给网址的话，点「拷贝」以后剪贴板里只有「网址」这一种内容、没有文字，
+/// 只认文字的地方会粘不出来；所以「拷贝」给文字（系统会自己把文字和网址两种都放进剪贴板），别的去处照旧给网址
+final class HGLink: NSObject, UIActivityItemSource {
+  private let url: URL
+  init(_ url: URL) { self.url = url }
+
+  func activityViewControllerPlaceholderItem(_ c: UIActivityViewController) -> Any { url }
+
+  func activityViewController(_ c: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? {
+    type == .copyToPasteboard ? url.absoluteString : url
   }
 }
 

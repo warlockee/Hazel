@@ -64,7 +64,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get openFileOrUrl => '打开文件或网址';
 
   @override
-  String get urlHint => 'http:// 或 https:// 开头的视频网址';
+  String get urlHint => '视频网址，或者别人分享的链接';
 
   @override
   String get chooseLocalFile => '选择本机文件…';
@@ -1120,4 +1120,57 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get shareCopied => '已复制分享链接';
+
+  @override
+  String get watchTogetherWeb => '在网页里一起看';
+
+  @override
+  String get openBrowserFailed => '打不开浏览器';
+
+  @override
+  String get sharedFilm => '分享给你的一部片';
+
+  @override
+  String get shareWhySignal => '连不上牵线服务。检查一下网络，再试一次。';
+
+  @override
+  String get shareWhyOffline => '对方家里的服务器现在不在线，晚点再试。';
+
+  @override
+  String get shareWhyOld => '对方的服务器版本太旧，还不能用 App 直接放。请对方更新服务器，或者在浏览器里打开链接。';
+
+  @override
+  String get shareWhyExpired => '这个分享已经到期，或者被停掉了。请对方再发一次。';
+
+  @override
+  String get shareWhyDenied => '链接不完整，或者已经失效。请对方重新复制一次完整的链接。';
+
+  @override
+  String get shareWhyBusy => '这条链接现在看的人满了，等一位看完再来。';
+
+  @override
+  String get shareWhySlow => '试得太频繁了，过一分钟再来。';
+
+  @override
+  String get shareWhyUnreachable => '这个网络连不过去。换成手机流量或另一个 Wi‑Fi 再试。';
+
+  @override
+  String get shareWhyLost => '网络断了一下，请再试一次。';
+
+  @override
+  String get shareWhyFull => '这条链接打开过的设备已经满了。请对方再发一条给你。';
+
+  @override
+  String shareWhyFullBy(String by) {
+    return '这条链接打开过的设备已经满了。请 $by 再发一条给你。';
+  }
+
+  @override
+  String get shareWhyGone => '这部片已经不在对方的片库里了。';
+
+  @override
+  String get shareWhyApp => '这个版本的 App 放不了分享链接，请在浏览器里打开。';
+
+  @override
+  String get shareWhyOther => '出错了，请再试一次。';
 }

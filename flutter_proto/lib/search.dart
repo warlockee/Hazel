@@ -5,6 +5,7 @@ import 'api.dart';
 import 'brand.dart';
 import 'desktop/theme.dart';
 import 'feed.dart';
+import 'openfile.dart';
 import 'scene.dart';
 import 'store.dart';
 import 'ui.dart';
@@ -69,6 +70,12 @@ class _SearchPageState extends State<SearchPage> {
   void search(String text) {
     text = text.trim();
     if (text.isEmpty) return;
+    // 粘到搜索框里的分享链接：直接放，不拿去搜，也不进搜索记录
+    if (OpenFile.tryShare(text)) {
+      q.clear();
+      widget.focus.unfocus();
+      return;
+    }
     q.text = text;
     widget.focus.unfocus();
     Store.i.addSearch(text);

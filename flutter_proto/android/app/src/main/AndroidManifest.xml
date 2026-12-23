@@ -43,6 +43,20 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="hazel" android:host="connect"/>
+                <!-- 分享页的「用 App 看」→ hazel://play#…（lib/sharelink.dart） -->
+                <data android:scheme="hazel" android:host="play"/>
+            </intent-filter>
+            <!-- 分享链接 https://hazel.direct/s/#…：装了 App 就直接在这里放（App Links，要网站上的 /.well-known/assetlinks.json 对得上签名证书）。
+                 只认 /s 和 /s/，不能放宽：/s/web（App 里「在网页里一起看」打开的就是它）、/s/library 要留在浏览器里 -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="hazel.direct"/>
+                <data android:host="get.hazel.direct"/>
+                <data android:path="/s"/>
+                <data android:path="/s/"/>
             </intent-filter>
             <!-- 用 Hazel 打开视频（文件管理器里点视频、设成默认播放器；也认视频网址）。和邀请链接一样由 app_links 交给 Dart（lib/openfile.dart）。
                  launchMode 是 singleTask：从别的应用点进来也回到同一个 Hazel，而不是在那个应用里再开一个 -->

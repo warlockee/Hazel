@@ -26,12 +26,14 @@ import 'invite.dart';
 import 'links.dart';
 import 'logo.dart';
 import 'native.dart';
+import 'openfile.dart';
 import 'netproxy.dart';
 import 'local.dart';
 import 'profile.dart';
 import 'search.dart';
 import 'scene.dart';
 import 'servers.dart';
+import 'sharelink.dart';
 import 'store.dart';
 import 'ui.dart';
 import 'update.dart';
@@ -341,6 +343,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> paste() async {
     final d = await Clipboard.getData('text/plain');
+    if (OpenFile.tryShare(d?.text)) return; // 剪贴板里是别人分享的片子
     final inv = Invite.parse(d?.text);
     if (inv == null) {
       toast(L.clipboardEmpty);
@@ -370,7 +373,7 @@ class _LoginPageState extends State<LoginPage> {
         ],
       ),
     );
-    if (v == null) return;
+    if (v == null || OpenFile.tryShare(v)) return;
     final n = Invite.normServer(v);
     if (n == null) {
       toast(L.addrMustHttp);
@@ -421,6 +424,11 @@ class _LoginPageState extends State<LoginPage> {
                   style: const TextStyle(fontSize: 20, letterSpacing: 1.5),
                   inputFormatters: [
                     TextInputFormatter.withFunction((o, n) {
+                      // 粘进来的是分享链接：去放那部片，输入框不动
+                      if (n.text.contains('/') && ShareLink.parse(n.text) != null) {
+                        scheduleMicrotask(() => OpenFile.tryShare(n.text));
+                        return o;
+                      }
                       // 直接把整条邀请链接粘进输入框：取出服务器地址和码
                       final inv = n.text.contains('://') ? Invite.parse(n.text) : null;
                       if (inv?.server != null) scheduleMicrotask(() => mounted ? setState(() => server = inv!.server!) : null);

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'native.dart';
+import 'sharelink.dart';
 import 'store.dart';
 
 class IosDiag {
@@ -43,7 +44,7 @@ class IosDiag {
   static void add(String line) {
     if (!Platform.isIOS) return;
     final ms = DateTime.now().difference(_t0).inMilliseconds;
-    final l = '${(ms / 1000).toStringAsFixed(2)} $line';
+    final l = '${(ms / 1000).toStringAsFixed(2)} ${hideKeys(line)}';
     _lines.add(l);
     try {
       File(_file).writeAsStringSync('$l\n', mode: FileMode.append);

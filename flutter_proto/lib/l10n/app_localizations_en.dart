@@ -68,7 +68,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openFileOrUrl => 'Open file or URL';
 
   @override
-  String get urlHint => 'Video URL starting with http:// or https://';
+  String get urlHint => 'Video URL or share link';
 
   @override
   String get chooseLocalFile => 'Choose a file…';
@@ -1168,4 +1168,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareCopied => 'Share link copied';
+
+  @override
+  String get watchTogetherWeb => 'Watch together in the browser';
+
+  @override
+  String get openBrowserFailed => 'Couldn\'t open the browser';
+
+  @override
+  String get sharedFilm => 'A film shared with you';
+
+  @override
+  String get shareWhySignal =>
+      'Can\'t reach the connection service. Check your network and try again.';
+
+  @override
+  String get shareWhyOffline =>
+      'Their server is offline right now. Try again later.';
+
+  @override
+  String get shareWhyOld =>
+      'Their server is too old for playing links in the app. Ask them to update it, or open the link in a browser.';
+
+  @override
+  String get shareWhyExpired =>
+      'This share has expired or was stopped. Ask for a new link.';
+
+  @override
+  String get shareWhyDenied =>
+      'This link is incomplete or no longer valid. Ask for the full link again.';
+
+  @override
+  String get shareWhyBusy =>
+      'Too many people are watching with this link. Try again when someone leaves.';
+
+  @override
+  String get shareWhySlow => 'Too many tries. Wait a minute.';
+
+  @override
+  String get shareWhyUnreachable =>
+      'This network can\'t get through. Try mobile data or another Wi‑Fi.';
+
+  @override
+  String get shareWhyLost => 'The connection dropped. Try again.';
+
+  @override
+  String get shareWhyFull =>
+      'This link has already been opened on too many devices. Ask for a new one.';
+
+  @override
+  String shareWhyFullBy(String by) {
+    return 'This link has already been opened on too many devices. Ask $by for a new one.';
+  }
+
+  @override
+  String get shareWhyGone => 'This film is no longer in their library.';
+
+  @override
+  String get shareWhyApp =>
+      'This version of the app can\'t play share links. Open the link in a browser.';
+
+  @override
+  String get shareWhyOther => 'Something went wrong. Try again.';
 }

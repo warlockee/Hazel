@@ -1,5 +1,6 @@
 // 深度链接：点邀请页的「在 App 里打开」（hazel://connect?s=…&c=…）把 App 唤起来，直接连那台服务器。
 // 安卓 / iOS / macOS 由系统转交；Windows 由安装程序在注册表登记协议，已开着时 main.cpp 把链接转给那个窗口。
+// 分享链接（hazel://play#…，安卓上还有 https://hazel.direct/s/#…）也走这里，见 sharelink.dart。
 // 同一条路也送来「用 Hazel 打开」的视频文件 / 网址（见 openfile.dart）。
 import 'dart:async';
 import 'dart:io';
@@ -28,6 +29,8 @@ class Links {
 
   static Future<void> handle(String link) async {
     if (OpenFile.isFile(link)) return OpenFile.open(link);
+    // 分享链接：直接放那一部，登没登录都一样，正连着的服务器不动
+    if (OpenFile.tryShare(link)) return;
     final inv = Invite.parse(link);
     if (inv == null) return OpenFile.isUrl(link) ? OpenFile.open(link) : null;
     final st = Store.i;

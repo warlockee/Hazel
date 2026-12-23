@@ -2,6 +2,7 @@
 // - 系统的「打开方式」/ 默认播放器：安卓由 intent 送来 content:// 或 file://；Windows 由安装程序登记的文件关联
 //   以 `Hazel.exe "file:<路径>"` 启动（已经开着时 app_links 把这个参数转给那个窗口）。两者都从 links.dart 进到这里
 // - App 里的「打开文件或网址」：安卓用系统的文件选择器（原生通道），其它平台用 file_selector
+// - 别人分享来的链接（sharelink.dart）：点开、或者粘在任何一个能粘的地方
 // 播放页就是平常那个（手势、全屏、倍速都一样），只是没有收藏 / 待播 / 详情 / 服务端字幕；看到哪了记在本机。
 import 'dart:io';
 
@@ -13,6 +14,7 @@ import 'desktop/shell.dart';
 import 'desktop/theme.dart';
 import 'feed.dart';
 import 'native.dart';
+import 'sharelink.dart';
 import 'store.dart';
 import 'ui.dart';
 import 'lang.dart';
@@ -37,19 +39,38 @@ class OpenFile {
   /// next：本机视频列表点进来的——给出已经排进播放页的那几部（地址），返回接下来的一部备选（没有就 null）。
   /// 播放页每放到一部才问一次下一部，不用把整个列表带进来
   static Future<void> open(String link, {Film? Function(List<String> shown)? next}) async {
-    final uri = normalize(link);
-    final film = Film.local(uri, await _title(uri));
+    final share = isFile(link) ? null : ShareLink.parse(link);
+    final uri = share?.uri ?? normalize(link);
+    // 片名要连上才知道：看过的先用上次记下的
+    final film = share != null
+        ? ShareFilm(share, Store.i.locals.where((l) => l.uri == uri).firstOrNull?.title ?? L.sharedFilm)
+        : Film.local(uri, await _title(uri));
     // 首页的信息流默认静音；自己点开的文件当然要有声音
     if (Store.i.muted) Store.i.setMuted(false);
-    // 冷启动时链接可能比第一帧界面先到
-    for (var i = 0; i < 100 && navKey.currentState == null; i++) {
-      await Future.delayed(const Duration(milliseconds: 50));
-    }
+    await _shown();
     final cur = _page.currentState;
     if (cur != null) return cur.show(film, next);
     final page = _LocalPage(key: _page, film: film, next: next);
     // 桌面版没连服务器时没有外壳，播放页自己带标题栏（不然窗口拖不动、关不掉）
     await pushPage(isDesktop && pageNavKey == null ? Scaffold(body: Column(children: [const DeskTitleBar(), Expanded(child: page)])) : page);
+  }
+
+  /// 冷启动时链接可能比第一帧界面先到：等界面出来
+  static Future<void> _shown() async {
+    for (var i = 0; i < 100 && navKey.currentState == null; i++) {
+      await Future.delayed(const Duration(milliseconds: 50));
+    }
+  }
+
+  /// 粘来 / 点来的是分享链接就放起来，返回 true；链接缺了一截的说一声，也算处理过了
+  static bool tryShare(String? text) {
+    if (ShareLink.broken(text)) {
+      _shown().then((_) => toast(L.shareWhyDenied, d: const Duration(seconds: 4)));
+      return true;
+    }
+    if (ShareLink.parse(text) == null) return false;
+    open(text!);
+    return true;
   }
 
   static Future<String> _title(String uri) async {
@@ -104,6 +125,7 @@ class OpenFile {
     if (r == null) return;
     final url = r.trim();
     if (url.isEmpty) return pick();
+    if (tryShare(url)) return;
     if (!isUrl(url)) return toast(L.urlMustHttp);
     await open(url);
   }
@@ -122,13 +144,20 @@ class _LocalPageState extends State<_LocalPage> {
   late Film film = widget.film;
   late Film? Function(List<String> shown)? next = widget.next;
   late final shown = <String>[film.localUri!];
-  void show(Film f, Film? Function(List<String> shown)? n) => setState(() {
-        film = f;
-        next = n;
-        shown
-          ..clear()
-          ..add(f.localUri!);
-      });
+  /// 换一次加一：同一条分享链接再点一次（上回没打开）也要重新来
+  int gen = 0;
+  void show(Film f, Film? Function(List<String> shown)? n) {
+    final cur = film;
+    if (cur is ShareFilm && cur.localUri == f.localUri && !cur.failed) return; // 正放着的就是它
+    setState(() {
+      film = f;
+      if (f is ShareFilm) gen++;
+      next = n;
+      shown
+        ..clear()
+        ..add(f.localUri!);
+    });
+  }
 
   Future<List<Film>> _more() async {
     final f = next?.call(shown);
@@ -138,6 +167,11 @@ class _LocalPageState extends State<_LocalPage> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      PlayerPage(key: ValueKey(film.localUri), api: Store.i.api ?? Api(''), films: [film], index: 0, title: film.title, loadMore: next == null ? null : _more);
+  Widget build(BuildContext context) {
+    final f = film;
+    return f is ShareFilm ? ListenableBuilder(listenable: f.name, builder: (_, _) => _player()) : _player();
+  }
+
+  Widget _player() =>
+      PlayerPage(key: ValueKey((film.localUri, gen)), api: Store.i.api ?? Api(''), films: [film], index: 0, title: film.title, loadMore: next == null ? null : _more);
 }

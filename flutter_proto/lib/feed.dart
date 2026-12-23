@@ -24,6 +24,7 @@ import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
 import 'iosdiag.dart';
 import 'share.dart';
+import 'sharelink.dart';
 import 'store.dart';
 import 'tunnel.dart';
 import 'subtitles.dart';
@@ -65,6 +66,9 @@ class Slot extends ChangeNotifier {
   final Film film;
   final double? startTime;
   bool startPaused;
+
+  /// 分享链接来的（没有服务器登录这回事，地址要现问）
+  ShareFilm? get shared => film is ShareFilm ? film as ShareFilm : null;
 
   /// 正在看的这部打开多久没回应算失败；失败后隔多久自动重试（测试里调小）
   static int openTimeoutMs = 20000, retryMs = 5000;
@@ -167,30 +171,37 @@ class Slot extends ChangeNotifier {
       final direct = !_askServer && ep == 1 ? film.playPath : null;
       usedDirect = direct != null;
       final local = film.localUri;
-      final info = local != null
+      // 分享链接：地址每次打开都现问（见 sharelink.dart）；记进度、记「最近播放」用的还是链接本身
+      final shared = this.shared != null ? await this.shared!.resolve() : null;
+      final info = shared != null
+          ? PlayInfo(shared.url, shared.duration)
+          : local != null
           ? PlayInfo(local, 0)
           : direct != null ? PlayInfo('${api.keyed}$direct', film.playDuration) : await api.play(film.id, ep: ep);
       if (stale()) return;
       // 手机上本机代理的监听会被系统悄悄收走（应用被挂起过；系统在后台预先启动过应用也算），
       // 连上去不报错、只是没回应。用之前先确认它还在（本机连一下，1 毫秒的事），不在就重开
-      if (local == null && !_noProxy && !isDesktop) await MediaProxy.i.ensureAlive(notify: false);
+      if ((local == null || shared != null) && !_noProxy && !isDesktop) await MediaProxy.i.ensureAlive(notify: false);
       if (stale()) return;
       // 经本机代理播（连接常热、片头可能已经取回来了）；代理出了问题就直连
       final url = _noProxy ? info.url : MediaProxy.i.wrap(info.url);
       usedProxy = url != info.url;
       _playUrl = url;
-      IosDiag.add('open film=${film.id} kind=${local != null ? 'local' : direct != null ? 'listed' : 'asked'} proxy=$usedProxy api=${sw.elapsedMilliseconds}ms active=$_active '
+      IosDiag.add('open film=${film.id} kind=${shared != null ? 'shared' : local != null ? 'local' : direct != null ? 'listed' : 'asked'} proxy=$usedProxy api=${sw.elapsedMilliseconds}ms active=$_active '
           'tunnel=${local != null ? '-' : _tunnelBrief()}');
       if (playStatsOn) stat = playStatFor(url)..apiMs = sw.elapsedMilliseconds;
       durHint = info.duration;
       // 续播：显式指定的起点优先，否则看观看历史（快看完的从头放，见 resumeFrom）
       final h = Store.i.histOf(film.id);
-      final t = (_resumeAt ?? startTime ?? (local != null ? Store.i.localAt(local) : h != null && h.ep == ep ? h.t : 0)).toDouble();
+      final kept = local != null ? Store.i.localAt(local) : 0.0;
+      // 分享的人指定了从哪儿看、自己又还没看过：就从那儿放，离片尾再近也不改成从头
+      final pointed = shared != null && _resumeAt == null && startTime == null && kept <= 0 && shared.from > 0;
+      final t = (_resumeAt ?? startTime ?? (pointed ? shared.from : local != null ? kept : h != null && h.ep == ep ? h.t : 0)).toDouble();
       // 时长事先知道的（片库里的都知道）：打开时就让播放器直接从那里放，不先出片头的画面再跳一次。
       // 按需转码的（HLS，播放列表越播越长）照旧打开后再跳
       final uri = Uri.parse(url);
       // 中途断流后重开的：就从断的地方接，离结尾再近也不从头放
-      double startAt(double d) => _exactResume ? t : resumeFrom(t, d);
+      double startAt(double d) => _exactResume || pointed && (d <= 0 || t < d - 1) ? t : resumeFrom(t, d);
       final openFrom = info.duration > 0 && !info.url.contains('.m3u8') ? startAt(info.duration) : 0.0;
       // 登记给播放器后端（它打开这个地址时取走）。从头放的也要清一下：同一个地址上一回登记了没用上的，别带偏这一回
       _openAtBy = mine;
@@ -274,12 +285,12 @@ class Slot extends ChangeNotifier {
         old?.dispose();
         return _start();
       }
-      debugPrint('play ${film.id} failed: $e');
+      debugPrint(hideKeys('play ${film.id} failed: $e'));
       smokeReport('play ${film.id} failed: $e');
-      error = e is ApiError ? e.msg : film.local ? L.fileUnplayable : L.videoUnavailable;
+      error = e is ApiError ? e.msg : film.local && shared == null ? L.fileUnplayable : L.videoUnavailable;
       notifyListeners();
       // 本地文件放不了，再试也一样
-      if (!film.local || film.localUri!.startsWith('http')) _scheduleRetry();
+      if (e is ShareError ? e.again : !film.local || film.localUri!.startsWith('http')) _scheduleRetry();
     }
   }
 
@@ -330,9 +341,24 @@ class Slot extends ChangeNotifier {
     final down = c != null && u != null && ready && error == null && c.value.isBuffering && brokeProbe(u);
     _netHits = down ? _netHits + 1 : 0;
     final on = _netHits >= 2;
+    if (on) _askShared();
     if (on == netWait) return;
     netWait = on;
     notifyListeners();
+  }
+
+  /// 分享的片子看着看着断了：可能不是网络，是分享被停掉 / 到期了（对面直接把连接掐了，看起来和断网一样）。
+  /// 问一声，真是这样就重开——重开会把原因说出来；别的情况（真断网）接着等，隔 10 秒再问
+  DateTime _askedAt = DateTime(0);
+  Future<void> _askShared() async {
+    final f = shared, mine = _opens, now = DateTime.now();
+    if (f == null || now.difference(_askedAt) < const Duration(seconds: 10)) return;
+    _askedAt = now;
+    try {
+      await f.resolve();
+    } on ShareError catch (e) {
+      if (!_disposed && mine == _opens && netWait && !e.again && e.why != 'slow') retry();
+    }
   }
 
   void _netOff({bool tell = true}) {
@@ -354,7 +380,7 @@ class Slot extends ChangeNotifier {
     final fatal = v.hasError && !(v.errorDescription ?? '').contains('audio device');
     if (fatal && error == null) {
       _netOff(tell: false);
-      debugPrint('player ${film.id} error: ${v.errorDescription}');
+      debugPrint(hideKeys('player ${film.id} error: ${v.errorDescription}'));
       IosDiag.add('player error: ${v.errorDescription}');
       smokeReport('player ${film.id} error: ${v.errorDescription}');
       // 数据中途断了、内核当成播完的（mpv_backend 的 _cutShortAt 把它改报成出错）：这部片没看完，不记成看完、不换下一部。
@@ -502,6 +528,15 @@ class Slot extends ChangeNotifier {
   Future<void> pause() async {
     await ctl?.pause();
     notifyListeners();
+  }
+
+  /// 「在网页里一起看」（只有分享来的片子有）：一起看只有网页会。这边停下，切回来也不自己接着放——不然两边一起出声
+  Future<void> toWeb() async {
+    final f = shared;
+    if (f == null) return;
+    startPaused = true;
+    await pause();
+    if (!await Native.openUrl(f.link.webUri)) toast(L.openBrowserFailed);
   }
 
   /* ── 音轨 / 内嵌字幕（文件里自带的）── */
@@ -1005,9 +1040,9 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
 
   // 本机代理重开了（换了端口）：还没放起来的片子手里是旧地址，重新打开
   void _onProxyRestart() {
-    IosDiag.add('proxy restarted, reopening ${slots.values.where((s) => !s.ready && !s.film.local).length}');
+    IosDiag.add('proxy restarted, reopening ${slots.values.where((s) => !s.ready && (!s.film.local || s.shared != null)).length}');
     for (final s in slots.values.toList()) {
-      if (!s.ready && !s.film.local) s.retry();
+      if (!s.ready && (!s.film.local || s.shared != null)) s.retry();
     }
   }
 
@@ -2308,11 +2343,12 @@ class _ErrorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(Brand.r2)),
-        child: Padding(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 320),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(L.videoUnavailable, style: TextStyle(color: Colors.white, fontSize: 16)),
-            if (msg != L.videoUnavailable) Padding(padding: const EdgeInsets.only(top: 4), child: Text(msg, style: const TextStyle(color: Colors.white60, fontSize: 12))),
+            if (msg != L.videoUnavailable) Padding(padding: const EdgeInsets.only(top: 4), child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 12))),
             TextButton(onPressed: onRetry, child: Text(L.retry)),
           ]),
         ),
@@ -2517,7 +2553,7 @@ class _VolumeButtonState extends State<_VolumeButton> {
   }
 }
 
-/// 播放页的「更多」，手机和桌面共用：字幕、音轨、锁定、横屏（没有的那几样不列）
+/// 播放页的「更多」，手机和桌面共用：字幕、音轨、在网页里一起看、锁定、横屏（没有的那几样不列）
 Future<void> showMoreMenu(BuildContext context, Slot slot, Subs? subs, {required VoidCallback onLock, VoidCallback? onLandscape}) {
   final on = subs?.ready == true && Store.i.subMode != SubMode.off;
   return showModalBottomSheet<void>(
@@ -2545,6 +2581,7 @@ Future<void> showMoreMenu(BuildContext context, Slot slot, Subs? subs, {required
               if (subs?.caps != null)
                 item(Icons.subtitles_outlined, L.subtitles, () => showSubtitleMenu(context, subs!), on: on, value: subs?.ready == true ? subModeName(Store.i.subMode) : null),
               if (slot.showTracks) item(Icons.graphic_eq_rounded, L.tracks, () => showTrackMenu(context, slot)),
+              if (slot.shared != null && slot.ready) item(Icons.group_outlined, L.watchTogetherWeb, slot.toWeb),
               item(Icons.lock_outline_rounded, L.lockControls, onLock),
               if (onLandscape != null) item(Icons.screen_rotation_rounded, L.landscape, onLandscape),
               const SizedBox(height: 8),

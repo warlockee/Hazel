@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../lang.dart';
+import '../sharelink.dart';
 import '../store.dart';
 import '../tunnel.dart';
 
@@ -135,6 +136,6 @@ Future<void> _shoot() async {
 void smokeReport(String line) {
   if (_out.isEmpty) return;
   try {
-    File(_out).writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
+    File(_out).writeAsStringSync('${hideKeys(line)}\n', mode: FileMode.append, flush: true);
   } catch (_) {}
 }

@@ -1,6 +1,6 @@
 // 原生通道 "hazel/native" 的 Dart 封装（实现见 android/app/src/main/kotlin/com/aimesh/player/MainActivity.kt；
 // iOS 只实现了 physical，见 ios/Runner/AppDelegate.swift，转屏和震动用 Flutter 自带的；
-// macOS 只有「打开方式」送来的文件，见 macos/Runner/AppDelegate.swift）。
+// macOS 只有「打开方式」送来的文件和打开网页，见 macos/Runner/AppDelegate.swift）。
 import 'dart:async';
 import 'dart:io';
 
@@ -60,6 +60,20 @@ class Native {
   static Future<bool> share(String title, String url) async {
     try {
       return await _ch.invokeMethod('share', {'title': title, 'url': url}) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 用系统的浏览器打开一个 https 网页。成了返回 true（测试里换掉）
+  static Future<bool> Function(String url) openUrl = _openUrl;
+  static Future<bool> _openUrl(String url) async {
+    if (!url.startsWith('https://')) return false;
+    try {
+      // Windows 没有自己的原生通道：交给系统的网址处理程序（不经 cmd，网址里的符号不会被它解释）
+      if (Platform.isWindows) return (await Process.run('rundll32.exe', ['url.dll,FileProtocolHandler', url])).exitCode == 0;
+      if (Platform.isLinux) return (await Process.run('xdg-open', [url])).exitCode == 0;
+      return await _ch.invokeMethod('openUrl', {'url': url}) == true;
     } catch (_) {
       return false;
     }

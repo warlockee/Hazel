@@ -667,11 +667,12 @@ class _ErrorBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(color: const Color(0xE6221A14), borderRadius: BorderRadius.circular(Brand.r2)),
-        child: Padding(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 360),
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 8),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(L.videoUnavailable, style: TextStyle(color: Colors.white, fontSize: 15)),
-            if (msg != L.videoUnavailable) Padding(padding: const EdgeInsets.only(top: 4), child: Text(msg, style: const TextStyle(color: Colors.white60, fontSize: 12))),
+            if (msg != L.videoUnavailable) Padding(padding: const EdgeInsets.only(top: 4), child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 12))),
             TextButton(onPressed: onRetry, child: Text(L.retry)),
           ]),
         ),
