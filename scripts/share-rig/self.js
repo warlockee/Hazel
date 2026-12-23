@@ -1,3 +1,5 @@
+// tg=1：和另一头（selftg.mjs 开的 Chrome）一起看，把每一步的结果报上去；网页停在这里不再往下
+if (new URLSearchParams(location.search).has("tg")) await pair();
 // 网页自测：出画面 → 放 4 秒 → 跳三次 → 掐断连接再跳 → 汇报，换下一条
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), n = new URLSearchParams(location.search).get("self"), o = { n, ua: navigator.userAgent.replace(/.*(Version|Firefox|Chrome)/, "$1").slice(0, 40), sw: !!navigator.serviceWorker };
 const send = () => fetch("/_self/report", { method: "POST", body: JSON.stringify(o) });
@@ -14,3 +16,13 @@ if (v.currentTime > 0.3) {
   o.subs = v.textTracks[0]?.cues?.length ?? null; link.pc.close(); await wait(5000); o.redos = link.redos; o.after = await seek(300); await wait(1500); o.end = S();
 }
 clearInterval(every); Object.assign(o, { fell: p.fell, ctl: !!navigator.serviceWorker?.controller, reg: await navigator.serviceWorker?.getRegistration("/s/").then((r) => [r?.active?.state, r?.waiting?.state, r?.installing?.state].join()).catch(String) }); await send(); const next = await (await fetch(`/_self/next?n=${n}`)).text(); if (next) location.href = next;
+
+async function pair() {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), say = (x) => fetch("/_self/report", { method: "POST", body: "TG " + JSON.stringify(x) });
+  for (let i = 0; i < 400 && !(window.hz?.tg?.st && hz.player.v.currentTime > 0.3); i++) await wait(100);
+  const { tg, player: { v } } = window.hz; tg.join(); await wait(500); await say({ step: "等人", paused: v.paused, muted: v.muted });
+  for (let i = 0; i < 300 && !(tg.st.peers > 1); i++) await wait(100);
+  let last = "", n = 0; const log = [];
+  setInterval(() => { if (tg.st.playing && !tg.st.waiting && !v.paused && !v.seeking) log.push(Math.abs(tg.drift || 0) * 1000); const k = [tg.st.did, tg.st.playing, v.paused, tg.st.peers, Math.round(tg.st.pos)].join(); if (k !== last) { last = k; say({ at: Math.round(performance.timeOrigin + performance.now()), did: tg.st.did, me: tg.st.me, playing: tg.st.playing, paused: v.paused, ct: +v.currentTime.toFixed(2), peers: tg.st.peers, note: tg.note }); } if (++n % 50 === 0) { log.sort((a, b) => a - b); say({ drift: Math.round(log[log.length >> 1]), p95: Math.round(log[Math.floor(log.length * 0.95)]), ct: +v.currentTime.toFixed(2) }); log.length = 0; } }, 100);
+  await wait(22000); v.pause(); await wait(2500); await v.play(); await wait(3000); v.currentTime = 150; await new Promise(() => {});
+}
