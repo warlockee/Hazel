@@ -46,7 +46,7 @@ for T in "$@"; do
   goos=$os; [ "$os" = win ] && goos=windows; [ "$os" = macos ] && goos=darwin; goarch=$arch; [ "$arch" = x64 ] && goarch=amd64
   docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e CGO_ENABLED=0 -e GOOS=$goos -e GOARCH=$goarch -e GOFLAGS=-buildvcs=false \
     -v "$ROOT/net:/src:ro" -v "$CACHE/go:/tmp/go" -e GOPATH=/tmp/go -e GOCACHE=/tmp/go/cache -v "$D:/out" -w /src/cmd/hazel-net golang:1.27-alpine \
-    go build -trimpath -ldflags="-s -w" -o "/out/hazel-net$exe" .
+    sh -c "go build -trimpath -ldflags='-s -w' -o /out/hazel-net$exe . && sh ../../licenses.sh > /out/hazel-net.txt"
   # Windows / macOS：启动器（选文件夹、不带黑窗口地跑服务器、打开设置页），放在 hazel-server 目录旁边
   if [ "$os" != linux ]; then
     gui=""; [ "$os" = win ] && gui="-H windowsgui"
@@ -70,7 +70,8 @@ for T in "$@"; do
     fi
     echo "   FFmpeg is licensed under the GNU General Public License version 3 or later: https://www.gnu.org/licenses/gpl-3.0.html"
     echo "   It is a separate program that Hazel server runs as a child process."
-    echo; echo "──────── Node.js license ────────"; cat "$W/node-license.txt"; } > "$D/LICENSES.txt"
+    echo " - hazel-net, Hazel's own network component, built with the Go libraries listed at the end"
+    echo; echo "──────── Node.js license ────────"; cat "$W/node-license.txt"; echo; cat "$D/hazel-net.txt"; } > "$D/LICENSES.txt"; rm "$D/hazel-net.txt"
   [ "$os" = win ] || chmod 755 "$D/node" "$D/ffmpeg" "$D/ffprobe" "$D/app/hazel-net"
   if [ "$os" = win ]; then a="$OUT/hazel-server-$V-$T.zip"; rm -f "$a"; (cd "$W" && rm -rf n f node-license.txt && python3 -c "import shutil,sys;shutil.make_archive(sys.argv[1][:-4],'zip','.')" "$a")
   else a="$OUT/hazel-server-$V-$T.tar.gz"; tar -czf "$a" -C "$W" hazel-server $([ "$os" = macos ] && echo HazelServer); fi
