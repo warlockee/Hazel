@@ -9,7 +9,7 @@ export function el(tag, props = {}, ...kids) { const e = document.createElement(
 export const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
 export const day = (t) => new Date(t).toLocaleDateString(T("zh-CN", "en"), { month: "short", day: "numeric" });
 export const when = (t) => new Date(t).toLocaleString(T("zh-CN", "en"), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-export function left(t) { const h = (t - Date.now()) / 3600e3, d = Math.ceil(h / 24); return h < 1 ? T("不到 1 小时", "less than an hour") : h < 24 ? T(`${Math.floor(h)} 小时`, `${Math.floor(h)} h`) : T(`${d} 天`, d === 1 ? "1 day" : `${d} days`); }
+export function left(t) { const h = (t - Date.now()) / 3600e3, d = Math.ceil(h / 24); return h < 1 ? T("不到 1 小时", "less than an hour") : h < 23 ? T(`${Math.ceil(h)} 小时`, `${Math.ceil(h)} hours`) : T(`${d} 天`, d === 1 ? "1 day" : `${d} days`); }
 const WHY = {
   nonet: ["现在没有网络。连上网再试。", "You're offline. Connect and try again."],
   signal: ["连不上牵线服务。检查一下网络，再试一次。", "Can't reach the connection service. Check your network and try again."],

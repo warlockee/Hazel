@@ -30,9 +30,16 @@ const loader = (link) => class {
   abort() { if (!this.over) { this.over = this.stats.aborted = true; this.box.req?.abort(); } }
   load(ctx, _, cb) {
     const s = this.stats, u = new URL(ctx.url); this.context = ctx; s.loading.start = performance.now();
-    this.box.onbytes = (n) => { s.loading.first ||= performance.now(); s.loaded += n; };
+    // 一段切片有十来秒、好几 MB：边收边交，不等收完（慢网上第一个画面早好几秒）
+    let held = [], n = 0, fed = false;
+    const feed = () => { if (!n || this.over) return; const all = new Uint8Array(n); let o = 0; for (const c of held) { all.set(new Uint8Array(c), o); o += c.byteLength; } held = []; n = 0; fed = true; cb.onProgress(s, ctx, all.buffer, null); };
+    this.box.onchunk = (c, head) => {
+      s.loading.first ||= performance.now(); s.loaded += c.byteLength;
+      if (!cb.onProgress || ctx.responseType !== "arraybuffer" || head?.status >= 300) return false;
+      held.push(c); n += c.byteLength; if (n >= 131072) feed(); return true;
+    };
     link.fetch(u.pathname + u.search, ctx.rangeEnd ? { range: `bytes=${ctx.rangeStart}-${ctx.rangeEnd - 1}` } : {}, this.box).then(async (r) => {
-      const data = ctx.responseType === "arraybuffer" ? await r.blob.arrayBuffer() : (await r.blob.text()).replace(/#EXT-X-TARGETDURATION:\d+(?![\s\S]*#EXT-X-ENDLIST)/, "#EXT-X-TARGETDURATION:1"); // 还在切：一秒问一次有没有新的
+      feed(); const data = fed ? new ArrayBuffer(0) : ctx.responseType === "arraybuffer" ? await r.blob.arrayBuffer() : (await r.blob.text()).replace(/#EXT-X-TARGETDURATION:\d+(?![\s\S]*#EXT-X-ENDLIST)/, "#EXT-X-TARGETDURATION:1"); // 还在切：一秒问一次有没有新的
       if (this.over) return; this.over = true;
       s.loading.end = performance.now(); s.loading.first ||= s.loading.end; s.total = s.loaded;
       if (r.status >= 300) return cb.onError({ code: r.status, text: "" }, ctx, null, s);
@@ -68,7 +75,7 @@ export class Player {
   keep(t = this.v.currentTime) { if (!this.id || !(this.v.duration > 0)) return; try { if (t > 20 && t < this.v.duration - 30) localStorage.setItem("hz-pos-" + this.id, Math.floor(t)); else if (t === 0 || t >= this.v.duration - 30) localStorage.removeItem("hz-pos-" + this.id); } catch {} }
   /** ask(切片?) → {kind, url, duration}；keys() → {keys: 关键帧时刻}；id 记住看到哪；from 从第几秒开始 */
   async play({ ask, keys, id, from = 0 }) {
-    this.stop(); const run = (this.run = {}); this.keys = null; this.last = 0; this.ask = ask; this.id = id; this.shown = false; this.say(T("正在打开…", "Opening…"));
+    this.stop(); const run = (this.run = {}); this.keys = null; this.last = this.froze = this.tries = 0; this.ask = ask; this.id = id; this.shown = false; this.say(T("正在打开…", "Opening…"));
     let kept = 0; try { kept = Number(localStorage.getItem("hz-pos-" + id)) || 0; } catch {}
     this.at = kept || from; this.sliced = !(await ready(this.link));
     await this.load(run);
@@ -86,6 +93,7 @@ export class Player {
     if (run !== this.run) return;
     if (!window.Hls.isSupported()) throw Object.assign(new Error("browser"), { link: true });
     const L = loader(this.link), h = (this.hls = new window.Hls({ loader: L, enableWorker: false, startPosition: this.at || 0, maxBufferLength: 45, maxMaxBufferLength: 90, backBufferLength: 30, liveDurationInfinity: false }));
+    h.config.progressive = true; // 写在上面会被它关掉（它不知道我们自己的 loader 会边收边交）
     let healed = 0;
     h.on("hlsError", (_, d) => {
       if (!d.fatal || h !== this.hls) return;
@@ -119,6 +127,12 @@ export class Player {
   }
   async start(run) {
     const v = this.v; v.muted = false;
+    // 切片的第一帧往往不在 0 秒整，播放头要先挪过去。Safari 要是已经在等着放了，这一挪就冻在那儿（看着在放，时间不走）：先就位再放
+    if (this.hls) for (let i = 0; i < 160 && run === this.run; i++) {
+      const b = v.buffered; if (b.length && !this.at && v.currentTime < b.start(0)) v.currentTime = b.start(0) + 0.01;
+      if (b.length && v.readyState >= 2 && !v.seeking) break; await new Promise((r) => setTimeout(r, 25));
+    }
+    if (run !== this.run) return;
     try { await v.play(); } catch (e) {
       if (run !== this.run || e.name === "AbortError") return;
       v.muted = true; // 浏览器不许一打开就出声：先静音放起来，给个按钮
@@ -136,12 +150,18 @@ export class Player {
   /** 直接放不行就改走切片，从同一个地方接着放 */
   broke() {
     if (this.kind !== "file" || !this.v.error) return;
+    // Safari 偶尔不接受「给的比要的短」的回应（见 share-sw.js 的 bite）。老 iPhone 放不了切片，那就原样再试几次
+    if (!window.ManagedMediaSource && !window.MediaSource && this.tries++ < 4) { this.at = this.v.currentTime || this.at; return void this.load().catch((e) => this.onfail?.(e)); }
     if (this.sliced) return this.say(T("这部片在这个浏览器里放不出来，换一个浏览器试试。", "This browser can't play this film. Try another browser."));
+    this.fell = `${this.v.error.code} ${this.v.error.message} ${this.v.currentTime}`; // 给测试看
     this.at = this.v.currentTime || this.at; this.sliced = true; this.load().catch((e) => this.onfail?.(e));
   }
   tick() {
     const v = this.v, L = this.link; if (!this.run) return;
     if (!v.paused && ++this.n % 5 === 0) this.keep();
+    // 数据够、没暂停，时间却不走：重新按一次播放
+    if (this.shown && !v.paused && !v.ended && v.readyState >= 3 && !v.seeking && v.currentTime === this.was) { if (++this.froze >= 2) { this.froze = 0; v.pause(); v.play().catch(() => {}); } } else this.froze = 0;
+    this.was = v.currentTime;
     // 该动却不动、也没有数据进来：叫它重新要一次
     if (v.paused || (v.readyState >= 3 && !v.seeking) || L.busy || L.bytes !== this.seen) { this.seen = L.bytes; this.moved = performance.now(); return; }
     if (this.shown && performance.now() - this.moved > 1500) this.say(T("正在加载…", "Loading…"));

@@ -132,7 +132,7 @@ export class Link {
     return new Promise((ok, no) => {
       const b = []; let head;
       box.req = this.request({ path, ...o }, 256 << 20, (x) => {
-        if (x.chunk) { b.push(x.chunk); box.onbytes?.(x.chunk.byteLength); } else if (x.status) head = x; else if (x.fail) no(err("lost")); else ok({ ...head, blob: new Blob(b, { type: head?.headers["Content-Type"] || "" }) });
+        if (x.chunk) { if (!box.onchunk?.(x.chunk, head)) b.push(x.chunk); } else if (x.status) head = x; else if (x.fail) no(err("lost")); else ok({ ...head, blob: new Blob(b, { type: head?.headers["Content-Type"] || "" }) });
       });
     });
   }
