@@ -23,6 +23,7 @@ import 'desktop/bench.dart';
 import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
 import 'iosdiag.dart';
+import 'share.dart';
 import 'store.dart';
 import 'tunnel.dart';
 import 'subtitles.dart';
@@ -1538,6 +1539,7 @@ class _OverlayState extends State<_Overlay> {
   void initState() {
     super.initState();
     if (!widget.film.local) subs = Subs(widget.api, widget.film.id, s.ep, onToast: toast);
+    if (!widget.film.local) Share.ask(widget.api, () { if (mounted) setState(() {}); });
     if (widget.fullscreen) _autoHide();
   }
 
@@ -2003,11 +2005,12 @@ class _OverlayState extends State<_Overlay> {
               ),
             _bar(),
             const SizedBox(height: 6),
-            // 一排操作，放在画面外面：收藏、相关、AB 循环、更多——横屏和桌面也是这四个、这个顺序（「待播」只在片库和详情里加：正在放的片旁边放一个「待播」，容易被当成「下一部放什么」）
+            // 一排操作，放在画面外面：收藏、相关、分享（服务器支持才有）、AB 循环、更多——横屏和桌面也是这几个、这个顺序（「待播」只在片库和详情里加：正在放的片旁边放一个「待播」，容易被当成「下一部放什么」）
             Row(children: [
               if (!f.local) ...[
                 _actBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, _toggleFav, color: fav ? Brand.kernel : null),
                 _actBtn(Icons.grid_view_rounded, L.related, feed.openDetails),
+                if (Share.on(widget.api)) _actBtn(Icons.ios_share_rounded, L.share, _share),
               ],
               _actBtn(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
               _actBtn(Icons.more_horiz_rounded, L.more, _moreMenu),
@@ -2038,6 +2041,8 @@ class _OverlayState extends State<_Overlay> {
     st.toggleFav(id);
     toast(st.isFav(id) ? L.favorited : L.unfavorited);
   }
+
+  void _share() => showShareSheet(context, widget.api, widget.film, ep: s.ep, at: s.ctl?.value.position ?? Duration.zero);
 
   /// 「更多」：字幕、音轨、锁定操作，竖屏时还有横屏
   void _moreMenu() => showMoreMenu(context, s, subs, onLock: () => feed.setState(() => feed.locked = true), onLandscape: widget.fullscreen ? null : feed._enterFull);
@@ -2124,6 +2129,7 @@ class _OverlayState extends State<_Overlay> {
               if (!f.local) ...[
                 _fullBtn(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, _toggleFav, on: fav),
                 _fullBtn(Icons.grid_view_rounded, L.related, feed.detailsOn ? feed.closeDetails : feed.openDetails, on: feed.detailsOn, text: roomy),
+                if (Share.on(widget.api)) _fullBtn(Icons.ios_share_rounded, L.share, _share),
               ],
               _fullBtn(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), on: s.loopA != null, text: roomy),
               _fullBtn(Icons.more_horiz_rounded, L.more, _moreMenu),

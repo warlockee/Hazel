@@ -56,6 +56,15 @@ class Native {
     } catch (_) {}
   }
 
+  /// 手机：打开系统的分享面板。成了返回 true
+  static Future<bool> share(String text, String url) async {
+    try {
+      return await _ch.invokeMethod('share', {'text': text, 'url': url}) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// 原生那边想记一笔的（iPhone / iPad 的诊断记录，见 iosdiag.dart）
   static void Function(String line)? diagLog;
 

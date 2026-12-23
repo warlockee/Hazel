@@ -353,5 +353,15 @@
   "trackDefault": "default",
   "trackImageSub": "image",
   "loadSubFile": "Load subtitle file…",
-  "subLoadFailed": "Couldn't load that subtitle"
+  "subLoadFailed": "Couldn't load that subtitle",
+  "share": "Share",
+  "shareHow": "They watch it in a browser, with nothing to install. The link opens only this film.",
+  "shareDays": "Link works for",
+  "nDays": "{n, plural, =1{1 day} other{{n} days}}",
+  "shareFrom": "Start at {time}",
+  "shareSend": "Send link",
+  "shareMake": "Create link",
+  "shareCopy": "Copy link",
+  "shareCopied": "Share link copied",
+  "shareText": "“{title}”. Tap to watch:"
 }

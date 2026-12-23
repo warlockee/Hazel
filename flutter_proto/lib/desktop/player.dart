@@ -19,6 +19,7 @@ import '../brand.dart';
 import '../api.dart';
 import '../details.dart';
 import '../feed.dart';
+import '../share.dart';
 import '../store.dart';
 import '../subtitles.dart';
 import '../tracks.dart';
@@ -380,6 +381,7 @@ class _StageState extends State<_Stage> {
   void initState() {
     super.initState();
     if (!widget.film.local) subs = Subs(feed.widget.api, widget.film.id, s.ep, onToast: toast);
+    if (!widget.film.local) Share.ask(feed.widget.api, () { if (mounted) setState(() {}); });
     _poke();
   }
 
@@ -593,10 +595,11 @@ class _StageState extends State<_Stage> {
         ),
         _roundBtn(Icons.keyboard_arrow_down_rounded, L.nextTip, feed.index + 1 < n ? feed.next : null),
         const SizedBox(height: 18),
-        // 和手机上一样的四个、一样的顺序
+        // 和手机上一样的几个、一样的顺序
         if (!f.local) ...[
         _railItem(fav ? Icons.star_rounded : Icons.star_border_rounded, fav ? L.favorited : L.favorite, feed.toggleFav, color: fav ? Brand.kernel : null),
         _railItem(Icons.grid_view_rounded, L.related, feed.toggleDetails, color: feed.details ? Brand.kernel : null),
+        if (Share.on(feed.widget.api)) _railItem(Icons.ios_share_rounded, L.share, () => showShareSheet(context, feed.widget.api, f, ep: s.ep, at: s.ctl?.value.position ?? Duration.zero)),
         ],
         _railItem(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
         _railItem(Icons.more_horiz_rounded, L.more, () => showMoreMenu(context, s, subs, onLock: feed.lock)),

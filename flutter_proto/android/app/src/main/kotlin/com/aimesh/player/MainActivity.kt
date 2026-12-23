@@ -195,6 +195,11 @@ class MainActivity : FlutterActivity() {
                         })
                         result.success(true)
                     }
+                    "share" -> {
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.argument<String>("text") + "\n" + call.argument<String>("url"))
+                        startActivity(Intent.createChooser(send, null))
+                        result.success(true)
+                    }
                     "openInstallSettings" -> {
                         startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
                         result.success(true)

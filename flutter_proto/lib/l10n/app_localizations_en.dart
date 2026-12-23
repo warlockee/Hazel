@@ -1130,4 +1130,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subLoadFailed => 'Couldn\'t load that subtitle';
+
+  @override
+  String get share => 'Share';
+
+  @override
+  String get shareHow =>
+      'They watch it in a browser, with nothing to install. The link opens only this film.';
+
+  @override
+  String get shareDays => 'Link works for';
+
+  @override
+  String nDays(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shareFrom(String time) {
+    return 'Start at $time';
+  }
+
+  @override
+  String get shareSend => 'Send link';
+
+  @override
+  String get shareMake => 'Create link';
+
+  @override
+  String get shareCopy => 'Copy link';
+
+  @override
+  String get shareCopied => 'Share link copied';
+
+  @override
+  String shareText(String title) {
+    return '“$title”. Tap to watch:';
+  }
 }

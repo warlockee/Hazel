@@ -1089,4 +1089,40 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get subLoadFailed => '字幕加载失败';
+
+  @override
+  String get share => '分享';
+
+  @override
+  String get shareHow => '对方在浏览器里点开就能看，不用装 App。只看得到这一部。';
+
+  @override
+  String get shareDays => '链接多久有效';
+
+  @override
+  String nDays(int n) {
+    return '$n 天';
+  }
+
+  @override
+  String shareFrom(String time) {
+    return '从 $time 开始放';
+  }
+
+  @override
+  String get shareSend => '发送链接';
+
+  @override
+  String get shareMake => '生成链接';
+
+  @override
+  String get shareCopy => '复制链接';
+
+  @override
+  String get shareCopied => '已复制分享链接';
+
+  @override
+  String shareText(String title) {
+    return '《$title》，点开就能看：';
+  }
 }

@@ -44,6 +44,18 @@ final class HGNative {
         let a = call.arguments as? [String: Any]
         HGPip.shared.time(pos: a?["pos"] as? Double ?? 0, dur: a?["dur"] as? Double ?? 0, rate: a?["rate"] as? Double ?? 0)
         result(true)
+      } else if call.method == "share" {
+        let a = call.arguments as? [String: Any]
+        guard let text = a?["text"] as? String, let url = URL(string: a?["url"] as? String ?? ""),
+          var top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first(where: { $0.isKeyWindow }) }).first?.rootViewController
+        else { return result(false) }
+        while let next = top.presentedViewController { top = next }
+        let sheet = UIActivityViewController(activityItems: [text, url], applicationActivities: nil)
+        // iPad 上是从某处弹出来的小窗，要给个位置：屏幕下沿正中（按钮就在那儿）
+        sheet.popoverPresentationController?.sourceView = top.view
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 80, width: 1, height: 1)
+        sheet.popoverPresentationController?.permittedArrowDirections = .down
+        top.present(sheet, animated: true) { result(true) }
       } else {
         result(FlutterMethodNotImplemented)
       }

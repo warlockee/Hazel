@@ -2032,6 +2032,66 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'字幕加载失败'**
   String get subLoadFailed;
+
+  /// No description provided for @share.
+  ///
+  /// In zh, this message translates to:
+  /// **'分享'**
+  String get share;
+
+  /// No description provided for @shareHow.
+  ///
+  /// In zh, this message translates to:
+  /// **'对方在浏览器里点开就能看，不用装 App。只看得到这一部。'**
+  String get shareHow;
+
+  /// No description provided for @shareDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'链接多久有效'**
+  String get shareDays;
+
+  /// No description provided for @nDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'{n} 天'**
+  String nDays(int n);
+
+  /// No description provided for @shareFrom.
+  ///
+  /// In zh, this message translates to:
+  /// **'从 {time} 开始放'**
+  String shareFrom(String time);
+
+  /// No description provided for @shareSend.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送链接'**
+  String get shareSend;
+
+  /// No description provided for @shareMake.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成链接'**
+  String get shareMake;
+
+  /// No description provided for @shareCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制链接'**
+  String get shareCopy;
+
+  /// No description provided for @shareCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制分享链接'**
+  String get shareCopied;
+
+  /// No description provided for @shareText.
+  ///
+  /// In zh, this message translates to:
+  /// **'《{title}》，点开就能看：'**
+  String shareText(String title);
 }
 
 class _AppLocalizationsDelegate

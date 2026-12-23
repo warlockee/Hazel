@@ -11,6 +11,7 @@ import 'package:hazel/details.dart';
 import 'package:hazel/feed.dart';
 import 'package:hazel/lang.dart';
 import 'package:hazel/store.dart';
+import 'package:hazel/share.dart';
 import 'package:hazel/subtitles.dart';
 import 'package:hazel/ui.dart';
 import 'package:media_kit/media_kit.dart' show SubtitleTrack;
@@ -103,6 +104,22 @@ void main() {
       await t.tap(find.text(L.related), warnIfMissed: false);
       await settle(t);
       expect(sheetOpen(), isTrue, reason: '点了「相关」没反应');
+      await close(t);
+    }
+  });
+
+  testWidgets('服务器支持分享：多一个「分享」，排在「相关」后面；窗口矮也点得到，点了选有效期、生成链接', (t) async {
+    Share.set(api, true);
+    addTearDown(() => Share.set(api, false));
+    for (final window in const [Size(1280, 800), Size(900, 400)]) {
+      await open(t, window);
+      final y = [for (final l in [L.favorite, L.related, L.share, L.abLoop, L.more]) t.getCenter(find.text(l)).dy];
+      expect(y, [...y]..sort(), reason: '顺序不对');
+      expect(t.takeException(), isNull);
+      await t.tap(find.text(L.share), warnIfMissed: false);
+      await settle(t, 8);
+      expect(find.text(L.nDays(7)), findsOneWidget);
+      expect(find.text(L.shareMake), findsOneWidget);
       await close(t);
     }
   });
