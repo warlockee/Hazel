@@ -18,7 +18,7 @@ const get = (u, o = {}) => main.namespace.default.fetch(new Request(u, o), {}, {
 const gz = { headers: { "accept-encoding": "gzip" } };
 
 const PAGES = ["https://hazel.direct/", "https://www.hazel.direct/", "https://hazel.direct/speed", "https://hazel.direct/benchmarks", "https://get.hazel.direct/speed", "https://get.hazel.direct/benchmarks",
-  ...["", "index.html", "server", "join", "open-source", "ios-registered.html", "privacy.html", "support.html"].map((p) => "https://get.hazel.direct/" + p)];
+  ...["", "index.html", "server", "join", "open-source", "ios-registered.html", "privacy.html", "support.html", "s", "s/", "s/library"].map((p) => "https://get.hazel.direct/" + p)];
 
 test("每个页面都给得出，压缩和不压缩内容一样，带查询也一样，304 和跳 https 都对", async () => {
   for (const u of PAGES) {
@@ -55,4 +55,13 @@ test("安装包、清单、登记和不认识的地址都交给源站；仓库�
   for (const p of ["latest.json", "server.json", "install.sh", "ios/enroll.mobileconfig", "releases/x.apk", "home.html", "nope", "__proto__", "constructor"]) assert.equal(await get("https://get.hazel.direct/" + p), PASS, p);
   assert.equal(await get("https://demo.hazel.direct/"), PASS);
   for (const f of ["font/hazel-han.woff2", "img/hero-day.webp"]) assert.ok(Buffer.from(await (await get("https://hazel.direct/" + f)).arrayBuffer()).equals(readFileSync(new URL(f, site))));
+});
+
+test("分享页和网页片库：只放行牵线服务和 blob；别的页面不变；脚本里 import 的都在", async () => {
+  for (const u of ["https://get.hazel.direct/s/", "https://get.hazel.direct/s/library"]) {
+    const r = await get(u), c = r.headers.get("content-security-policy");
+    assert.match(c, /connect-src 'self' https:\/\/signal\.hazel\.direct;/); assert.match(c, /media-src 'self' blob:/); assert.match(c, /worker-src 'self'/); assert.match(c, /default-src 'none'; script-src 'self';/);
+  }
+  assert.doesNotMatch((await get("https://get.hazel.direct/")).headers.get("content-security-policy"), /signal|blob/);
+  for (const f of ["share.js", "library.js", "share-link.js", "share-player.js", "share-ui.js", "share-config.js", "share-sw.js", "hls.js"]) assert.match((await get("https://get.hazel.direct/" + f)).headers.get("content-type"), /javascript/);
 });
