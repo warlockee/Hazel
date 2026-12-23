@@ -860,12 +860,12 @@ function adminRoute(req, res, url, origin) {
 /* ───────────── 分享（规则见 shares.mjs） ───────────── */
 
 /** 浏览器放得了的样子：能直接放的 MP4 给文件；老编码备好了的给那份 MP4；其余现场切片（H.264 直接拷贝，别的转码） */
-async function webPlay(v, ep) {
+async function webPlay(v, ep, hls) {   // hls：对方的浏览器只会放切片（聊天软件自带的那种，见网页那头 share-link.js）
   const file = v.files[ep - 1], info = await probe(file).catch(() => null);
   if (!info) throw new Error("无法读取视频信息");
   const out = { duration: info.duration };
-  if (canDirectPlay(file, info)) return { ...out, kind: "file", url: `/media/file/${v.id}/${ep}${path.extname(file).toLowerCase()}` };
-  if (prepOf(v, ep)) return { ...out, kind: "file", url: `/media/web/${v.id}/${ep}.mp4` };
+  if (!hls && canDirectPlay(file, info)) return { ...out, kind: "file", url: `/media/file/${v.id}/${ep}${path.extname(file).toLowerCase()}` };
+  if (!hls && prepOf(v, ep)) return { ...out, kind: "file", url: `/media/web/${v.id}/${ep}.mp4` };
   await ensureHls(v, ep);
   return { ...out, kind: "hls", url: `/media/hls/${v.id}/${ep}/index.m3u8` };
 }
@@ -881,18 +881,20 @@ async function shareReply(req, res, fn) {
 const post = (req) => { if (req.method !== "POST") throw new Error("请求不完整"); return readJson(req); };
 
 async function shareGuest(req, res, url, s, base) {
+  // 批准以后给的邀请链接：在 App 里加片库用
+  const seen = (o) => { if (o.request?.code) o.request.join = joinLink((envOf("PUBLIC_URL") || `hazel:${NET.status()?.fp}`).replace(/\/+$/, ""), o.request.code); return o; };
   const g = url.searchParams.get("g");
   return shareReply(req, res, async () => {
     switch (url.pathname.slice("/share/guest/".length)) {
       case "open": {
         const o = SHARES.open(s, g), v = LIBRARY.byId.get(s.video);
         if (o.state === "ok" && !v?.files[s.ep - 1]) o.state = "gone";
-        return { ...o, subs: subs.status(s.video, s.ep)?.state === "done", cover: `${base}/media/cover/${s.video}.jpg` };
+        return { ...seen(o), subs: subs.status(s.video, s.ep)?.state === "done" ? `${base}/sub/${s.video}/${s.ep}/cues.json` : "" };
       }
       case "play": {
-        if (!SHARES.live(s)) throw new Error("这个分享已经到期");
+        if (SHARES.open(s, g).state !== "ok") throw new Error("这个分享已经到期");
         const v = LIBRARY.byId.get(s.video); if (!v?.files[s.ep - 1]) throw new Error("影片不存在");
-        const p = await webPlay(v, s.ep); return { ...p, url: base + p.url };
+        const p = await webPlay(v, s.ep, url.searchParams.get("hls") === "1"); return { ...p, url: base + p.url };
       }
       case "apply": SHARES.apply(s, g, await post(req)); return SHARES.open(s, g);
       case "reply": SHARES.reply(s, g, (await post(req)).text); return SHARES.open(s, g);
@@ -913,7 +915,7 @@ async function shareMember(req, res, url) {
       case "mine": return { shares: SHARES.mine(req.entry), name: req.entry.name, admin: !!req.entry.admin, library: SHARES.settings().name };
       case "stop": return SHARES.stop(req.entry, (await post(req)).id);
       case "play": { const v = LIBRARY.byId.get(Number(q.get("video"))), ep = Number(q.get("ep")) || 1; if (!v?.files[ep - 1]) throw new Error("影片不存在");
-        const w = await webPlay(v, ep); return { ...w, title: v.title, url: `/k/${req.session}${w.url}`, subs: subs.status(v.id, ep)?.state === "done" }; }
+        const w = await webPlay(v, ep, q.get("hls") === "1"); return { ...w, title: v.title, url: `/k/${req.session}${w.url}`, subs: subs.status(v.id, ep)?.state === "done" ? `/k/${req.session}/sub/${v.id}/${ep}/cues.json` : "" }; }
       case "admin": return SHARES.admin();
       case "admin/answer": { const b = await post(req); SHARES.answer({ ...b, days: Number(b.days) }); return SHARES.admin(); }
       case "admin/set": SHARES.set(await post(req)); return SHARES.admin();
@@ -1001,7 +1003,8 @@ function setupPage(req, res, origin) {
     (/^(localhost|127\.|\[::1\])/.test(String(req.headers.host || "")) ? `<p class="note">${T("你是用 localhost 打开的，这个地址只有这台机器自己能用。别的设备要填这台机器的局域网 IP，比如 http://192.168.1.10:端口。", "You opened this page via localhost, which only works on this machine. Other devices need this machine's LAN IP, e.g. http://192.168.1.10:port.")}</p>` : "");
   const remote = `<p class="note">${esc(remoteNote(T))}</p>`;
   if (!id) return page(T(`<h1>服务器已在运行</h1>${addr}<p>设置已完成。添加新设备：在已连接的 App 里打开「我的 → 设置 → 设备管理」，生成邀请。</p>`,
-    `<h1>The server is running</h1>${addr}<p>Setup is complete. To add a device, open Me → Settings → Devices in an app that's already connected and create an invite.</p>`) + remote);
+    `<h1>The server is running</h1>${addr}<p>Setup is complete. To add a device, open Me → Settings → Devices in an app that's already connected and create an invite.</p>`) + remote +
+    (NET.status()?.fp ? `<p><a href="https://get.hazel.direct/s/library#${esc(NET.status().fp)}">${T("管理分享和申请", "Manage shares and requests")}</a><br><span class="note">${T("看谁申请了访问、回复他们、停掉分享。用管理员的连接码登录。", "See who asked for access, reply, and stop shares. Sign in with an admin access code.")}</span></p>` : ""));
   if (!directLan(req)) return page(T(`<h1>请在局域网里打开</h1><p>为了安全，管理员连接码只给同一局域网里直接访问的浏览器看。请用和服务器同一网络的电脑或手机打开 <b>http://&lt;服务器的局域网 IP&gt;:&lt;端口&gt;/setup</b>。</p>`,
     `<h1>Open this page on your local network</h1><p>For security, the admin access code is shown only to browsers that reach the server directly on the same local network. On a computer or phone on the server's network, open <b>http://&lt;server LAN IP&gt;:&lt;port&gt;/setup</b>.</p>`));
   let code;

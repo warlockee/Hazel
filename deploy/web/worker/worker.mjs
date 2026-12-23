@@ -15,6 +15,9 @@ function takesGzip(request) {
   });
 }
 
+// 分享页和网页片库：视频从直连通道来，经本页的 Service Worker（同源）或 blob 交给播放器；只多连一个牵线服务
+const CSP_S = CSP.replace("img-src 'self' data:", "img-src 'self' data: blob:").replace("connect-src 'self'", "connect-src 'self' https://signal.hazel.direct; media-src 'self' blob:; worker-src 'self'").replace("form-action 'none'", "form-action 'self'");
+
 export default {
   fetch(request, env, ctx) {
     ctx.passThroughOnException();
@@ -27,7 +30,7 @@ export default {
       "Cache-Control": f.gzip ? "public, no-cache, no-transform" : "public, max-age=3600, no-transform",
       "Vary": "Accept-Encoding",
       "ETag": `W/"${f.tag}"`,
-      "Content-Security-Policy": CSP,
+      "Content-Security-Policy": url.pathname === "/s" || url.pathname.startsWith("/s/") ? CSP_S : CSP,
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "no-referrer",

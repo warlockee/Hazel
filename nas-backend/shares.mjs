@@ -69,7 +69,7 @@ export function openShares({ file, webFile, codesFile, filmTitle, fp, isMember =
   save();
   const timer = setInterval(save, 6 * 3600e3); timer.unref?.();
 
-  const link = (s) => `https://get.hazel.direct/s#${fp()}.${s.id}.${s.secret}`;
+  const link = (s) => `https://get.hazel.direct/s/#${fp()}.${s.id}.${s.secret}`;
   const talk = (r) => r.msgs.map(({ from, t, at }) => ({ from, t, at }));
   const ownerTurns = (r) => r.msgs.filter((m) => m.from === "owner").length;
   /** 申请人现在能不能说话：主人说过、而且最后一句是主人的 */

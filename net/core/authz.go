@@ -149,6 +149,11 @@ func (a *Authz) Code(id string) (string, bool) {
 	defer a.mu.Unlock()
 	a.refresh()
 	c, ok := a.active[id]
+	if !ok { // 刚批准就来登录：不用缓存，再看一眼文件
+		a.at = time.Time{}
+		a.refresh()
+		c, ok = a.active[id]
+	}
 	return c, ok
 }
 

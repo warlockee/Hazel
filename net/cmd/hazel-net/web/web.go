@@ -483,7 +483,11 @@ func (p *peer) serve(ctx context.Context, m *message, q *req) {
 	}
 	// 只转这两类：带会话的地址，和登录。别的（设置页、管理页）不从浏览器这条路给
 	path, _, _ := strings.Cut(m.Path, "?")
-	if !(strings.HasPrefix(path, "/k/") || path == "/api/edge/request") || strings.Contains(path, "..") {
+	ok := strings.HasPrefix(path, "/k/") || path == "/api/edge/request"
+	if p.guest { // 访客连登录也不给：只有他那条分享名下的地址
+		ok = strings.HasPrefix(path, "/k/s-"+strings.TrimPrefix(p.id, "s:")+"-")
+	}
+	if !ok || strings.Contains(path, "..") {
 		head(403, nil)
 		end()
 		return

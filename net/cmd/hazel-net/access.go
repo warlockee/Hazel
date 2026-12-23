@@ -67,6 +67,11 @@ func (a *access) lookup(id string) (web.Access, bool) {
 		defer a.mu.Unlock()
 		a.refresh()
 		s, ok := a.shares[id[2:]]
+		if !ok { // 刚分享出来就点开：不用缓存，再看一眼文件
+			a.at = time.Time{}
+			a.refresh()
+			s, ok = a.shares[id[2:]]
+		}
 		if !ok || s.Secret == "" || time.Now().UnixMilli() > s.Until {
 			return web.Access{}, false
 		}

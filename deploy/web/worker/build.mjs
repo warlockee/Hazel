@@ -10,7 +10,7 @@ import { gzipSync } from "node:zlib";
 const here = dirname(fileURLToPath(import.meta.url)), site = join(here, "../site"), dist = join(here, "dist");
 const HOME = { "/": "home.html" };
 const BOTH = { "/speed": "speed.html", "/benchmarks": "speed.html" };
-const GET = { "/": "index.html", "/index.html": "index.html", "/server": "server.html", "/join": "join.html", "/open-source": "open-source.html", "/ios-registered.html": "ios-registered.html", "/privacy.html": "privacy.html", "/support.html": "support.html" };
+const GET = { "/": "index.html", "/index.html": "index.html", "/server": "server.html", "/join": "join.html", "/s": "share.html", "/s/": "share.html", "/s/library": "library.html", "/open-source": "open-source.html", "/ios-registered.html": "ios-registered.html", "/privacy.html": "privacy.html", "/support.html": "support.html" };
 const hosts = { "hazel.direct": { ...HOME, ...BOTH }, "www.hazel.direct": { ...HOME, ...BOTH }, "get.hazel.direct": { ...GET, ...BOTH } };
 const TYPE = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webp": "image/webp", ".woff2": "font/woff2" };
 const ls = (d, re) => readdirSync(join(site, d)).filter((f) => re.test(f)).map((f) => (d ? d + "/" : "") + f).sort();
@@ -21,7 +21,7 @@ const read = (f) => readFileSync(join(site, f));
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 // 页面里引用的脚本和样式都带上内容哈希：iOS Safari 会拿缓存里的旧脚本配新页面
 const v = sha(Buffer.concat(statics.filter((f) => /\.(js|css)$/.test(f)).map(read))).slice(0, 10);
-const stamp = (b) => Buffer.from(b.toString("utf8").replace(/((?:src|href)="(?:\.\/)?[a-z-]+\.(?:js|css))"/g, `$1?v=${v}"`));
+const stamp = (b) => Buffer.from(b.toString("utf8").replace(/((?:src|href)="(?:\.?\/)?[a-z-]+\.(?:js|css))"/g, `$1?v=${v}"`));
 
 rmSync(dist, { recursive: true, force: true }); mkdirSync(dist, { recursive: true });
 const imports = [], defs = [], id = new Map(), list = {};

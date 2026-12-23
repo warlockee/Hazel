@@ -17,7 +17,7 @@ const g = (n) => `guest-${n}-`.padEnd(24, "x"), bad = (f, re, m) => assert.throw
 const WHY = "我是小红，小明的同事，想看看你的纪录片";
 
 const a = S.create(ann, { video: 1, days: 7, at: 95.7 });
-assert.match(a.link, /^https:\/\/get\.hazel\.direct\/s#f{52}\.[0-9A-Za-z]{8}\.[0-9A-Za-z]{22}$/);
+assert.match(a.link, /^https:\/\/get\.hazel\.direct\/s\/#f{52}\.[0-9A-Za-z]{8}\.[0-9A-Za-z]{22}$/);
 bad(() => S.create(ann, { video: 9, days: 7 }), /影片不存在/); bad(() => S.create(ann, { video: 1, days: 99 }), /有效期/);
 const [, id, secret] = a.link.split("#")[1].split("."), s = S.fromToken(`s-${id}-${secret}`);
 assert.ok(s); assert.equal(S.fromToken(`s-${id}-${"x".repeat(22)}`), null, "密钥不对"); assert.equal(S.fromToken("../x"), null);

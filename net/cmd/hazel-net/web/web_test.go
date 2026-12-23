@@ -168,14 +168,14 @@ func TestShareLink(t *testing.T) {
 	if e != "" {
 		t.Fatal(e)
 	}
-	st, h, b := c.get(t, 1, message{Path: "/k/tok/media/file/1/1.mp4", Range: "bytes=10-500009"})
+	st, h, b := c.get(t, 1, message{Path: "/k/s-abc-k1/media/file/1/1.mp4", Range: "bytes=10-500009"})
 	if st != 206 || h["Content-Range"] != "bytes 10-500009/1000000" || len(b) != 500000 || string(b[:10]) != "0123456789" {
 		t.Fatalf("取一段：%d %v %d", st, h, len(b))
 	}
-	if st, _, b = c.get(t, 2, message{Path: "/k/tok/share/guest/apply", Method: "POST", Body: `{"a":1}`}); st != 200 || string(b) != `收到 {"a":1}` {
+	if st, _, b = c.get(t, 2, message{Path: "/k/s-abc-k1/share/guest/apply", Method: "POST", Body: `{"a":1}`}); st != 200 || string(b) != `收到 {"a":1}` {
 		t.Fatalf("交东西：%d %s", st, b)
 	}
-	for i, p := range []string{"/setup", "/admin/devices", "/k/../setup", "/"} {
+	for i, p := range []string{"/setup", "/admin/devices", "/k/../setup", "/", "/api/edge/request", "/k/s-other-k/media/file/1/1.mp4"} {
 		if st, _, _ = c.get(t, uint32(10+i), message{Path: p}); st != 403 {
 			t.Errorf("%s 不该转：%d", p, st)
 		}
