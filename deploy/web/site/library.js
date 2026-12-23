@@ -77,7 +77,7 @@ async function watch(v) {
   scrollTo(0, 0); main.replaceChildren(el("button", { className: "plain", type: "button", onclick: frame }, T("← 返回片库", "← Library")), el("h1", {}, v.title), screen, box2, out);
   player = window.hz.player = new Player(link, screen); player.onfail = (e) => player?.say(why(e));
   shareBox(box2, v); let subs;
-  try { await player.play({ id: `${fp.slice(0, 8)}-${v.id}`, ask: async (sliced) => { const w = await api(`/share/play?video=${v.id}&hls=${sliced ? 1 : 0}`); subs = w.subs; return w; } }); if (subs) link.json(subs).then((c) => player?.cues(c)).catch(() => {}); } catch (e) { player?.say(why(e)); }
+  try { await player.play({ id: `${fp.slice(0, 8)}-${v.id}`, keys: () => api(`/share/keys?video=${v.id}`), ask: async (sliced) => { const w = await api(`/share/play?video=${v.id}&hls=${sliced ? 1 : 0}`); subs = w.subs; return w; } }); if (subs) link.json(subs).then((c) => player?.cues(c)).catch(() => {}); } catch (e) { player?.say(why(e)); }
 }
 function shareBox(main, v) {
   const days = el("select", {}, [1, 7, 30].map((d) => el("option", { value: d, selected: d === 7 }, T(`${d} 天`, d === 1 ? "1 day" : `${d} days`)))), out = el("p", { className: "oops", role: "alert" }), b = el("button", { className: "btn", type: "button" }, T("生成链接", "Create link")), res = el("div");

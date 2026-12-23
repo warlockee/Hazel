@@ -331,6 +331,13 @@ async function assemble(fd, plan, k, i, j, bytes) {
   return out;
 }
 
+/** 画面的关键帧都在第几秒（网页里拖动时落到它前面最近的一个，不用等中间那一截）。画面总是第一条轨道 */
+export function keyTimes(plan) {
+  const out = [];
+  for (let i = 0; i < plan.sOff.length; i++) if (plan.sTrk[i] === 1 && plan.sKey[i]) out.push(plan.sMs[i] / 1000);
+  return out;
+}
+
 /** 按 Range 把虚拟文件发出去 */
 export function sendVmkv(req, res, plan, extra = {}) {
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");

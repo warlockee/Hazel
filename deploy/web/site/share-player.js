@@ -55,6 +55,8 @@ export class Player {
     const v = this.v; this.snd.onclick = () => { v.muted = false; this.snd.hidden = true; v.play().catch(() => {}); };
     v.addEventListener("volumechange", () => { if (!v.muted) this.snd.hidden = true; });
     v.addEventListener("playing", () => { link.mark("picture"); this.shown = true; this.say(""); });
+    v.addEventListener("timeupdate", () => { if (!v.seeking) this.last = v.currentTime; });
+    v.addEventListener("seeking", () => { clearTimeout(this.snapT); this.snapT = setTimeout(() => this.snap(), 80); });
     v.addEventListener("ended", () => { this.keep(0); this.onended?.(); });
     v.addEventListener("error", () => this.broke());
     link.onlost = () => { if (v.readyState < 3 || v.seeking) this.say(T("网络变了，正在重新连上…", "Network changed. Reconnecting…")); };
@@ -64,12 +66,13 @@ export class Player {
   }
   say(x) { this.msg.textContent = x; }
   keep(t = this.v.currentTime) { if (!this.id || !(this.v.duration > 0)) return; try { if (t > 20 && t < this.v.duration - 30) localStorage.setItem("hz-pos-" + this.id, Math.floor(t)); else if (t === 0 || t >= this.v.duration - 30) localStorage.removeItem("hz-pos-" + this.id); } catch {} }
-  /** ask(切片?) → {kind, url, duration}；id 记住看到哪；from 从第几秒开始 */
-  async play({ ask, id, from = 0 }) {
-    this.stop(); const run = (this.run = {}); this.ask = ask; this.id = id; this.shown = false; this.say(T("正在打开…", "Opening…"));
+  /** ask(切片?) → {kind, url, duration}；keys() → {keys: 关键帧时刻}；id 记住看到哪；from 从第几秒开始 */
+  async play({ ask, keys, id, from = 0 }) {
+    this.stop(); const run = (this.run = {}); this.keys = null; this.last = 0; this.ask = ask; this.id = id; this.shown = false; this.say(T("正在打开…", "Opening…"));
     let kept = 0; try { kept = Number(localStorage.getItem("hz-pos-" + id)) || 0; } catch {}
     this.at = kept || from; this.sliced = !(await ready(this.link));
     await this.load(run);
+    if (this.kind === "file") keys?.().then((x) => { if (run === this.run) this.keys = x.keys; }).catch(() => {});
   }
   async load(run = this.run) {
     const w = await this.ask(this.sliced); if (run !== this.run) return;
@@ -95,6 +98,14 @@ export class Player {
       const m = Math.round(this.total / 60); this.hint.textContent = T(`后面的部分还在准备，进度条会慢慢变长（全片 ${m} 分钟）。`, `The rest is still being prepared, so the timeline will keep growing (${m} min in total).`);
     });
     h.loadSource(new URL(url, location.origin).href); h.attachMedia(this.v);
+  }
+  /** 跳远了、那儿又还没下载：落到前面最近的关键帧。从那里起就有画面，不用等到你点的那一秒——慢网上差好几秒 */
+  snap() {
+    const v = this.v, to = v.currentTime; if (!v.seeking || Math.abs(to - (this.last || 0)) < 15) return;
+    for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= to && to < v.buffered.end(i)) return;
+    const k = this.hls ? this.hls.levels[0]?.details?.fragments.map((f) => f.start) : this.keys; if (!k?.length) return;
+    let lo = 0, hi = k.length; while (lo < hi) { const m = (lo + hi) >> 1; k[m] <= to ? (lo = m + 1) : (hi = m); }
+    const at = k[lo - 1] + 0.02; if (to - at > 0.4 && to - at < 25) v.currentTime = at;
   }
   /** 从上次看到的地方（或分享的人指定的地方）开始。切片还没切到那里就等一等 */
   enter(run) {

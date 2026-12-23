@@ -21,7 +21,7 @@ import { createSubtitles } from "./subtitles.mjs";
 import { qrSvg } from "./qr.mjs";
 import { faststartPlan, sendParts } from "./faststart.mjs";
 import { guestMay, openShares } from "./shares.mjs";
-import { vmkvPlan, sendVmkv } from "./vmkv.mjs";
+import { keyTimes, vmkvPlan, sendVmkv } from "./vmkv.mjs";
 import { normCode, idOf, formatCode, addDevice, revokeDevice, listDevices, getDeviceCode } from "./codes-lib.mjs";
 import { langOf, localize } from "./i18n.mjs";
 import { startNet, pairProof, validFp } from "./net.mjs";
@@ -869,6 +869,12 @@ async function webPlay(v, ep, hls) {   // hls：对方的浏览器只会放切�
   await ensureHls(v, ep);
   return { ...out, kind: "hls", url: `/media/hls/${v.id}/${ep}/index.m3u8` };
 }
+/** 直接放的那份 MP4 的关键帧时刻；拿不到就给空的（照常能拖，只是慢网上多等一会儿） */
+async function webKeys(v, ep) {
+  const file = v.files[ep - 1], info = await probe(file).catch(() => null), prep = prepOf(v, ep), f = info && canDirectPlay(file, info) ? file : prep;
+  const plan = f && await vmkvPlan(f, f === prep ? `prep:${f}` : probeKey(f)).catch(() => null);
+  return { keys: plan ? keyTimes(plan) : [] };
+}
 async function readJson(req, max = 8192) {
   const chunks = []; let size = 0;
   for await (const c of req) { size += c.length; if (size > max) throw new Error("请求太大"); chunks.push(c); }
@@ -896,6 +902,7 @@ async function shareGuest(req, res, url, s, base) {
         const v = LIBRARY.byId.get(s.video); if (!v?.files[s.ep - 1]) throw new Error("影片不存在");
         const p = await webPlay(v, s.ep, url.searchParams.get("hls") === "1"); return { ...p, url: base + p.url };
       }
+      case "keys": { const v = LIBRARY.byId.get(s.video); if (!SHARES.live(s) || !v?.files[s.ep - 1]) throw new Error("影片不存在"); return webKeys(v, s.ep); }
       case "apply": SHARES.apply(s, g, await post(req)); return SHARES.open(s, g);
       case "reply": SHARES.reply(s, g, (await post(req)).text); return SHARES.open(s, g);
       default: throw new Error("请求不完整");
@@ -916,6 +923,7 @@ async function shareMember(req, res, url) {
       case "stop": return SHARES.stop(req.entry, (await post(req)).id);
       case "play": { const v = LIBRARY.byId.get(Number(q.get("video"))), ep = Number(q.get("ep")) || 1; if (!v?.files[ep - 1]) throw new Error("影片不存在");
         const w = await webPlay(v, ep, q.get("hls") === "1"); return { ...w, title: v.title, url: `/k/${req.session}${w.url}`, subs: subs.status(v.id, ep)?.state === "done" ? `/k/${req.session}/sub/${v.id}/${ep}/cues.json` : "" }; }
+      case "keys": { const v = LIBRARY.byId.get(Number(q.get("video"))), ep = Number(q.get("ep")) || 1; if (!v?.files[ep - 1]) throw new Error("影片不存在"); return webKeys(v, ep); }
       case "admin": return SHARES.admin();
       case "admin/answer": { const b = await post(req); SHARES.answer({ ...b, days: Number(b.days) }); return SHARES.admin(); }
       case "admin/set": SHARES.set(await post(req)); return SHARES.admin();

@@ -68,7 +68,7 @@ async function refresh() { if (document.hidden || link.busy || info?.request?.st
   const sw = ready(link);
   try {
     await link.open(); link.watch();
-    const first = api("open"), playing = player.play({ id, ask: async (sliced) => {
+    const first = api("open"), playing = player.play({ id, keys: () => api("keys"), ask: async (sliced) => {
       const w = api(`play?hls=${sliced ? 1 : 0}`); w.catch(() => {}); // 两件事一起问，省一个来回
       const o = await first; if (o.state !== "ok") return new Promise(() => {});
       player.at ||= o.from; return w;
