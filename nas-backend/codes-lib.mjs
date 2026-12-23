@@ -1,5 +1,5 @@
 // 设备连接码的存取：服务（管理员接口）和命令行（codes.mjs）共用。
-// 清单文件 codes.json：{ codes: [{ code, name, admin?, created, revoked?, revoked_at? }] }
+// 清单文件 codes.json：{ codes: [{ code, name, admin?, created, until?, note?, revoked?, revoked_at? }] }；until（毫秒）= 限期的，到点就失效
 import fs from "node:fs";
 import crypto from "node:crypto";
 
@@ -25,18 +25,19 @@ export function saveDoc(file, doc) {
   fs.renameSync(file + ".tmp", file);
 }
 
-const active = (doc) => doc.codes.filter((e) => !e.revoked);
+export const expired = (e) => !!e.until && Date.now() >= e.until;
+const active = (doc) => doc.codes.filter((e) => !e.revoked && !expired(e));
 const findBy = (doc, key) => active(doc).filter((e) => idOf(e.code) === key || e.name === key || normCode(e.code) === normCode(key));
 
 /** 新增设备；返回完整的码（只有这一次能完整看到——之后列表只给后 4 位） */
-export function addDevice(file, name, { admin = false } = {}) {
+export function addDevice(file, name, { admin = false, until = 0, note = "" } = {}) {
   name = String(name || "").trim();
   if (!name) throw new Error("请填写设备名");
   if (name.length > 30 || /[\u0000-\u001f]/.test(name)) throw new Error("设备名最长 30 个字，且不能含控制字符");
   const doc = loadDoc(file);
   if (active(doc).length >= MAX_DEVICES) throw new Error(`设备数量已达上限（${MAX_DEVICES}）`);
   let code; do code = genCode(); while (doc.codes.some((e) => normCode(e.code) === code));
-  const entry = { code, name, ...(admin ? { admin: true } : {}), created: new Date().toISOString() };
+  const entry = { code, name, ...(admin ? { admin: true } : {}), created: new Date().toISOString(), ...(until ? { until } : {}), ...(note ? { note } : {}) };
   doc.codes.push(entry);
   saveDoc(file, doc);
   return { code, entry };
@@ -72,7 +73,7 @@ export function setAdmin(file, key, on) {
 /** 给界面 / 命令行看的列表：不含完整的码 */
 export function listDevices(file) {
   return loadDoc(file).codes.map((e) => ({
-    id: idOf(e.code), name: e.name || "", admin: !!e.admin, revoked: !!e.revoked,
+    id: idOf(e.code), name: e.name || "", admin: !!e.admin, revoked: !!e.revoked || expired(e), ...(e.until ? { until: e.until } : {}), ...(e.note ? { note: e.note } : {}),
     created: e.created || "", last4: normCode(e.code).slice(-4),
   }));
 }

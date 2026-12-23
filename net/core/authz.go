@@ -63,6 +63,7 @@ type Authz struct {
 	active map[string]string // 连接码编号 → 规范化的码（只含未吊销的）
 	bound  map[string]string // 设备指纹 → 连接码编号
 	loaded bool
+	next   int64 // 最早一个限期的连接码什么时候到期（毫秒）：到点要重算
 	fails  []time.Time
 	bad    map[string]bool // 已经判过不对的（设备, 证明）：同一个再来不重复计数（设备会自动重试，不能因此把配对锁死）
 }
@@ -92,7 +93,7 @@ func (a *Authz) refresh() {
 		a.active = nil // 读不到清单：谁也不放行
 		return
 	}
-	if st.ModTime().Equal(a.mtime) && a.active != nil {
+	if st.ModTime().Equal(a.mtime) && a.active != nil && (a.next == 0 || time.Now().UnixMilli() < a.next) {
 		return
 	}
 	b, err := os.ReadFile(a.CodesFile)
@@ -104,6 +105,7 @@ func (a *Authz) refresh() {
 		Codes []struct {
 			Code    string `json:"code"`
 			Revoked bool   `json:"revoked"`
+			Until   int64  `json:"until"` // 毫秒；0 = 长期
 		} `json:"codes"`
 	}
 	if json.Unmarshal(b, &doc) != nil {
@@ -112,7 +114,16 @@ func (a *Authz) refresh() {
 	}
 	a.mtime = st.ModTime()
 	a.active = map[string]string{}
+	next := int64(0)
+	defer func() { a.next = next }()
 	for _, e := range doc.Codes {
+		if e.Until > 0 {
+			if now := time.Now().UnixMilli(); now >= e.Until {
+				continue
+			} else if next == 0 || e.Until < next {
+				next = e.Until
+			}
+		}
 		if n := normCode(e.Code); !e.Revoked && len(n) >= 8 {
 			a.active[codeID(n)] = n
 		}
@@ -130,6 +141,15 @@ func (a *Authz) Allowed(deviceFP string) bool {
 	}
 	_, ok = a.active[id]
 	return ok
+}
+
+// Code 按编号取连接码（规范化的）；已吊销、已到期的没有。
+func (a *Authz) Code(id string) (string, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.refresh()
+	c, ok := a.active[id]
+	return c, ok
 }
 
 // Pair 核对设备带来的证明；通过就记下这台设备。返回 (是否通过, 给日志看的原因)。

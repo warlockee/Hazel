@@ -29,7 +29,8 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           (cd net && go vet ./... && go test ./...)
-          for t in nas-auth nas-bootstrap nas-seek faststart vmkv prep net; do node scripts/test-$t.mjs; done
+          (cd net/cmd/hazel-net && go vet ./... && go test ./...)
+          for t in nas-auth nas-bootstrap nas-seek faststart vmkv prep net shares; do node scripts/test-$t.mjs; done
       - name: 版本号
         id: v
         run: |

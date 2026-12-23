@@ -32,7 +32,46 @@ type Endpoint struct {
 	stun  map[string]chan netip.AddrPort
 	seen  chan netip.AddrPort // 收到过打洞包的对端地址（实际观察到的，可能与对方自报的不同）
 	known map[netip.AddrPort]bool
+	web   *webConn // 非空：浏览器直连（WebRTC）也走这个端口
 }
+
+// webConn 把同一个 UDP 端口借给浏览器直连用：WebRTC 的包（STUN 请求、DTLS）首字节高两位都是 0，quic-go 会当成非 QUIC 包交出来，
+// loop 认完自己的探测和打洞包，剩下的都给它。这样用户不用多开一个端口，局域网里（容器映射的就是这个端口）也连得上
+type webConn struct {
+	e    *Endpoint
+	in   chan webPacket
+	done chan struct{}
+	once sync.Once
+}
+
+type webPacket struct {
+	b    []byte
+	from *net.UDPAddr
+}
+
+// WebConn 给浏览器直连那一层用的连接；一个端口只借一次。
+func (e *Endpoint) WebConn() net.PacketConn {
+	c := &webConn{e: e, in: make(chan webPacket, 1024), done: make(chan struct{})}
+	e.mu.Lock()
+	e.web = c
+	e.mu.Unlock()
+	return c
+}
+
+func (c *webConn) ReadFrom(b []byte) (int, net.Addr, error) {
+	select {
+	case p := <-c.in:
+		return copy(b, p.b), p.from, nil
+	case <-c.done:
+		return 0, nil, net.ErrClosed
+	}
+}
+func (c *webConn) WriteTo(b []byte, to net.Addr) (int, error) { return c.e.Tr.WriteTo(b, to) }
+func (c *webConn) Close() error                               { c.once.Do(func() { close(c.done) }); return nil }
+func (c *webConn) LocalAddr() net.Addr                        { return c.e.Tr.Conn.LocalAddr() }
+func (c *webConn) SetDeadline(time.Time) error                { return nil }
+func (c *webConn) SetReadDeadline(time.Time) error            { return nil }
+func (c *webConn) SetWriteDeadline(time.Time) error           { return nil }
 
 // NewEndpoint 绑定 addr（如 ":17681" 或 ":0"）并开始分拣非 QUIC 包。
 func NewEndpoint(ctx context.Context, addr string) (*Endpoint, error) {
@@ -62,7 +101,7 @@ func (e *Endpoint) Close() error {
 }
 
 func (e *Endpoint) loop(ctx context.Context) {
-	buf := make([]byte, 1500)
+	buf := make([]byte, 2048)
 	for {
 		n, from, err := e.Tr.ReadNonQUICPacket(ctx, buf)
 		if err != nil {
@@ -101,8 +140,25 @@ func (e *Endpoint) loop(ctx context.Context) {
 					default:
 					}
 				}
+				continue
 			}
+			e.toWeb(b, ua)
+		default:
+			e.toWeb(b, ua)
 		}
+	}
+}
+
+func (e *Endpoint) toWeb(b []byte, from *net.UDPAddr) {
+	e.mu.Lock()
+	w := e.web
+	e.mu.Unlock()
+	if w == nil {
+		return
+	}
+	select {
+	case w.in <- webPacket{append([]byte(nil), b...), &net.UDPAddr{IP: from.IP, Port: from.Port, Zone: from.Zone}}:
+	default: // 收不过来就丢，上层会重发
 	}
 }
 

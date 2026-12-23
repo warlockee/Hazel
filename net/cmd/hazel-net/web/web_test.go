@@ -1,0 +1,204 @@
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/pion/webrtc/v4"
+
+	"hazel.direct/net/core"
+)
+
+type tester struct {
+	*Server
+	mu sync.Mutex
+	ac map[string]Access
+}
+
+func setup(t *testing.T) *tester {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Hazel-Remote") != "1" {
+			t.Error("上游要知道这是远程请求")
+		}
+		if r.Method == "POST" {
+			b, _ := io.ReadAll(r.Body)
+			fmt.Fprintf(w, "收到 %s", b)
+			return
+		}
+		http.ServeContent(w, r, "a.mp4", time.Time{}, strings.NewReader(strings.Repeat("0123456789", 100_000)))
+	}))
+	t.Cleanup(up.Close)
+	u, _ := url.Parse(up.URL)
+	x := &tester{ac: map[string]Access{"s:abc": {Secret: "k1", Guest: true, Max: 1}, "c:dev": {Secret: "k2"}}}
+	x.Server = &Server{FP: "fp", Upstream: u, GuestBps: func() float64 { return 0 }, Logf: t.Logf, Lookup: func(id string) (Access, bool) {
+		x.mu.Lock()
+		defer x.mu.Unlock()
+		a, ok := x.ac[id]
+		return a, ok
+	}}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	pc, err := net.ListenUDP("udp", nil) // 和正式的一样：所有网卡、IPv4 IPv6 都收
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := x.Start(ctx, pc, func() core.WebAddrs {
+		return core.WebAddrs{LAN: []netip.AddrPort{netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(pc.LocalAddr().(*net.UDPAddr).Port))}}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return x
+}
+
+type client struct {
+	pc   *webrtc.PeerConnection
+	dc   *webrtc.DataChannel
+	in   chan webrtc.DataChannelMessage
+	open chan struct{}
+	gone chan struct{}
+}
+
+// dial 像网页那样连一次；fix 可以在签名之后动手脚
+func (x *tester) dial(t *testing.T, id, secret, sid string, fix func(*offer)) (*client, string) {
+	se := webrtc.SettingEngine{}
+	se.SetIncludeLoopbackCandidate(true)
+	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(se)).NewPeerConnection(webrtc.Configuration{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pc.Close() })
+	c := &client{pc: pc, in: make(chan webrtc.DataChannelMessage, 4096), open: make(chan struct{}), gone: make(chan struct{})}
+	c.dc, _ = pc.CreateDataChannel("http", nil)
+	c.dc.OnOpen(func() { close(c.open) })
+	c.dc.OnClose(func() { close(c.gone) })
+	c.dc.OnMessage(func(m webrtc.DataChannelMessage) { c.in <- m })
+	off, _ := pc.CreateOffer(nil)
+	g := webrtc.GatheringCompletePromise(pc)
+	pc.SetLocalDescription(off)
+	<-g
+	o := offer{ID: id, Sid: sid, SDPs: []string{pc.LocalDescription().SDP}}
+	o.Mac = mac(secret, append([]string{"hazel-web/1", x.FP, o.ID, o.Sid, o.Knock}, o.SDPs...)...)
+	if fix != nil {
+		fix(&o)
+	}
+	b, _ := json.Marshal(o)
+	var a struct {
+		SDPs []string
+		Mac  string
+		Err  string
+	}
+	json.Unmarshal([]byte(x.Answer(string(b))), &a)
+	if a.Err != "" {
+		return c, a.Err
+	}
+	if a.Mac != mac(secret, append([]string{"hazel-web-answer/1", o.Mac}, a.SDPs...)...) {
+		t.Fatal("回话的签名不对")
+	}
+	if err := pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: a.SDPs[0]}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-c.open:
+	case <-time.After(8 * time.Second):
+		t.Fatal("连不上")
+	}
+	return c, ""
+}
+
+func (c *client) get(t *testing.T, id uint32, m message) (int, map[string]string, []byte) {
+	m.ID, m.Credit = id, 64<<20
+	b, _ := json.Marshal(m)
+	c.dc.SendText(string(b))
+	var st int
+	var hd map[string]string
+	var body []byte
+	for {
+		select {
+		case x := <-c.in:
+			if x.IsString {
+				var h struct {
+					ID      uint32
+					Status  int
+					Headers map[string]string
+				}
+				json.Unmarshal(x.Data, &h)
+				if h.ID == id {
+					st, hd = h.Status, h.Headers
+				}
+			} else if len(x.Data) == 4 {
+				return st, hd, body
+			} else {
+				body = append(body, x.Data[4:]...)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("没收完")
+		}
+	}
+}
+
+func TestShareLink(t *testing.T) {
+	x := setup(t)
+	for _, c := range []struct {
+		name, id, secret, want string
+		fix                    func(*offer)
+	}{
+		{"不知道密钥", "s:abc", "wrong", "denied", nil},
+		{"没有这条分享", "s:zzz", "k1", "expired", nil},
+		{"牵线服务换掉连接信息", "s:abc", "k1", "denied", func(o *offer) { o.SDPs[0] += "a=x\r\n" }},
+		{"牵线服务改敲门地址", "s:abc", "k1", "denied", func(o *offer) { o.Knock = "203.0.113.9" }},
+		{"拿分享的密钥冒充成员", "c:dev", "k1", "denied", nil},
+	} {
+		if _, err := x.dial(t, c.id, c.secret, "session-1", c.fix); err != c.want {
+			t.Errorf("%s：得到 %q，应该是 %q", c.name, err, c.want)
+		}
+	}
+	c, e := x.dial(t, "s:abc", "k1", "session-1", nil)
+	if e != "" {
+		t.Fatal(e)
+	}
+	st, h, b := c.get(t, 1, message{Path: "/k/tok/media/file/1/1.mp4", Range: "bytes=10-500009"})
+	if st != 206 || h["Content-Range"] != "bytes 10-500009/1000000" || len(b) != 500000 || string(b[:10]) != "0123456789" {
+		t.Fatalf("取一段：%d %v %d", st, h, len(b))
+	}
+	if st, _, b = c.get(t, 2, message{Path: "/k/tok/share/guest/apply", Method: "POST", Body: `{"a":1}`}); st != 200 || string(b) != `收到 {"a":1}` {
+		t.Fatalf("交东西：%d %s", st, b)
+	}
+	for i, p := range []string{"/setup", "/admin/devices", "/k/../setup", "/"} {
+		if st, _, _ = c.get(t, uint32(10+i), message{Path: p}); st != 403 {
+			t.Errorf("%s 不该转：%d", p, st)
+		}
+	}
+	// 人数上限：再来一个人不行；同一个网页重连（换了网络）可以，旧的那条断开
+	if _, e := x.dial(t, "s:abc", "k1", "session-2", nil); e != "busy" {
+		t.Errorf("第二个人：%q", e)
+	}
+	c2, e := x.dial(t, "s:abc", "k1", "session-1", nil)
+	if e != "" {
+		t.Fatal(e)
+	}
+	select {
+	case <-c.gone:
+	case <-time.After(8 * time.Second):
+		t.Error("重连以后旧的那条没断")
+	}
+	// 主人停掉分享：正看着的也马上断
+	x.mu.Lock()
+	delete(x.ac, "s:abc")
+	x.mu.Unlock()
+	select {
+	case <-c2.gone:
+	case <-time.After(8 * time.Second):
+		t.Error("停掉以后没断")
+	}
+}

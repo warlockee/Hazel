@@ -25,6 +25,7 @@ type Host struct {
 	Logf     func(format string, a ...any)
 	Extra    func() []netip.Addr // 可空：本机网卡上看不到、但设备能用来找到这台服务器的地址（容器里看不到宿主机的局域网 IP）
 	OnStatus func(HostStatus)    // 可空：状态有变化时调用
+	Web      WebHost             // 可空：浏览器直连（分享的网页）那一层
 
 	online bool
 	last   HostStatus
@@ -32,6 +33,18 @@ type Host struct {
 	mu             sync.Mutex
 	nat            NATInfo
 	mapUDP, mapTCP uint16
+}
+
+// WebHost 是接浏览器的那一层。它要用到 WebRTC 库，所以单独放在 cmd/hazel-net 里，App 用的网络内核不带它。
+type WebHost interface {
+	Start(ctx context.Context, conn net.PacketConn, addrs func() WebAddrs) error
+	Answer(offer string) string // 浏览器经牵线服务交来的话 → 回话
+}
+
+// WebAddrs：浏览器可以从哪些地址找到这台服务器。
+type WebAddrs struct {
+	Public []netip.AddrPort // 外网看到的地址、路由器上映射的端口
+	LAN    []netip.AddrPort // 本机网卡看不到的局域网地址（容器里）
 }
 
 // HostStatus 给管理界面看。
@@ -144,6 +157,32 @@ func (h *Host) Run(ctx context.Context) error {
 		}
 	}()
 	go Serve(ctx, ep.Tr, tlsConf, h.Upstream)
+	var onWeb func(string) string
+	if h.Web != nil {
+		err := h.Web.Start(ctx, ep.WebConn(), func() WebAddrs {
+			h.mu.Lock()
+			nat, mapUDP := h.nat, h.mapUDP
+			h.mu.Unlock()
+			var a WebAddrs
+			if nat.Addr.IsValid() {
+				a.Public = append(a.Public, nat.Addr)
+				if mapUDP != 0 && mapUDP != nat.Addr.Port() {
+					a.Public = append(a.Public, netip.AddrPortFrom(nat.Addr.Addr(), mapUDP))
+				}
+			}
+			if h.Extra != nil {
+				for _, ip := range h.Extra() {
+					a.LAN = append(a.LAN, netip.AddrPortFrom(ip, uint16(ep.LocalPort())))
+				}
+			}
+			return a
+		})
+		if err != nil {
+			h.logf("浏览器直连没有启用：%v", err)
+		} else {
+			onWeb = h.Web.Answer
+		}
+	}
 
 	sprays := make(chan struct{}, 2) // 同时最多帮两台设备做批量探测
 	AnnounceOffer(ctx, h.Broker, h.ID, func(device string, o Offer) (Offer, bool) {
@@ -226,7 +265,7 @@ func (h *Host) Run(ctx context.Context) error {
 		}
 		h.logf("牵线：设备来连（设备网络 %s，本机网络 %s，设备候选 %d 个）→ %s", orq(o.NAT), orq(nat.Kind), len(o.UDP), how)
 		return mine, true
-	}, func(on bool) {
+	}, onWeb, func(on bool) {
 		h.logf("牵线服务在线=%v", on)
 		h.mu.Lock()
 		h.online = on

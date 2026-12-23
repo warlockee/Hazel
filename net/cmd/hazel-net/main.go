@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"hazel.direct/hazel-net/web"
 	"hazel.direct/net/core"
 )
 
@@ -32,6 +33,7 @@ func main() {
 	broker := flag.String("broker", core.DefaultBroker, "牵线服务地址")
 	brokerFP := flag.String("broker-fp", core.DefaultBrokerFP, "牵线服务指纹")
 	stun := flag.String("stun", core.DefaultStun, "探测服务器，逗号分隔")
+	webFile := flag.String("web", "", "JSON 文件：分享链接的密钥（服务端写入）；空 = 不接浏览器")
 	child := flag.Bool("child", false, "标准输入关闭时退出")
 	flag.Parse()
 	log.SetFlags(0)
@@ -72,6 +74,10 @@ func main() {
 	}
 	if *lan != "" {
 		h.Extra = lanFile(*lan)
+	}
+	if *webFile != "" {
+		ac := &access{file: *webFile, az: az}
+		h.Web = &web.Server{FP: id.Fingerprint(), Upstream: up, Lookup: ac.lookup, GuestBps: ac.guestBps, Logf: log.Printf}
 	}
 	if err := h.Run(ctx); err != nil {
 		log.Fatal(err)

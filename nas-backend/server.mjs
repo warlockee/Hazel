@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { createSubtitles } from "./subtitles.mjs";
 import { qrSvg } from "./qr.mjs";
 import { faststartPlan, sendParts } from "./faststart.mjs";
+import { guestMay, openShares } from "./shares.mjs";
 import { vmkvPlan, sendVmkv } from "./vmkv.mjs";
 import { normCode, idOf, formatCode, addDevice, revokeDevice, listDevices, getDeviceCode } from "./codes-lib.mjs";
 import { langOf, localize } from "./i18n.mjs";
@@ -70,22 +71,24 @@ if (AUTH_SECRET && !CODES_FILE) console.warn("[auth] 只设了 HAZEL_TOKEN、没
 const sessionOf = (seed) => crypto.createHmac("sha256", AUTH_SECRET).update(seed).digest("hex").slice(0, 40);
 const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 // 连接码清单：文件变了 2 秒内生效（新增 / 吊销都不用重启）
-let CODES = { at: 0, mtime: -1, byCode: new Map(), bySession: new Map() };
+let CODES = { at: 0, mtime: -1, next: Infinity, byCode: new Map(), bySession: new Map() };
 function codes() {
   if (!CODES_FILE || Date.now() - CODES.at < 2000) return CODES;
   CODES.at = Date.now();
   try {
     const st = fs.statSync(CODES_FILE);
-    if (st.mtimeMs === CODES.mtime) return CODES;
+    if (st.mtimeMs === CODES.mtime && Date.now() < CODES.next) return CODES;
     const doc = JSON.parse(fs.readFileSync(CODES_FILE, "utf8"));
     const byCode = new Map(), bySession = new Map();
+    let next = Infinity;
     for (const e of doc.codes || []) {
       if (e.revoked) continue;
+      if (e.until) { if (Date.now() >= e.until) continue; next = Math.min(next, e.until); }   // 限期的连接码：到点失效
       const c = normCode(e.code); if (c.length < 8) continue;
       const entry = { name: e.name || "", session: sessionOf("code:" + c), admin: !!e.admin, id: idOf(c) };
       byCode.set(c, entry); bySession.set(entry.session, entry);
     }
-    CODES = { at: Date.now(), mtime: st.mtimeMs, byCode, bySession };
+    CODES = { at: Date.now(), mtime: st.mtimeMs, next, byCode, bySession };
   } catch { CODES = { ...CODES, at: Date.now() }; }
   return CODES;
 }
@@ -854,6 +857,72 @@ function adminRoute(req, res, url, origin) {
   }
 }
 
+/* ───────────── 分享（规则见 shares.mjs） ───────────── */
+
+/** 浏览器放得了的样子：能直接放的 MP4 给文件；老编码备好了的给那份 MP4；其余现场切片（H.264 直接拷贝，别的转码） */
+async function webPlay(v, ep) {
+  const file = v.files[ep - 1], info = await probe(file).catch(() => null);
+  if (!info) throw new Error("无法读取视频信息");
+  const out = { duration: info.duration };
+  if (canDirectPlay(file, info)) return { ...out, kind: "file", url: `/media/file/${v.id}/${ep}${path.extname(file).toLowerCase()}` };
+  if (prepOf(v, ep)) return { ...out, kind: "file", url: `/media/web/${v.id}/${ep}.mp4` };
+  await ensureHls(v, ep);
+  return { ...out, kind: "hls", url: `/media/hls/${v.id}/${ep}/index.m3u8` };
+}
+async function readJson(req, max = 8192) {
+  const chunks = []; let size = 0;
+  for await (const c of req) { size += c.length; if (size > max) throw new Error("请求太大"); chunks.push(c); }
+  try { return JSON.parse(Buffer.concat(chunks).toString() || "{}") || {}; } catch { throw new Error("请求不完整"); }
+}
+/** 接口都回 200 + {status, msg}，和其余接口一样；改东西的只收 POST */
+async function shareReply(req, res, fn) {
+  try { return sendJson(res, { status: 1, data: (await fn()) ?? { ok: true } }); } catch (e) { return sendJson(res, { status: 0, msg: String(e.message || e) }); }
+}
+const post = (req) => { if (req.method !== "POST") throw new Error("请求不完整"); return readJson(req); };
+
+async function shareGuest(req, res, url, s, base) {
+  const g = url.searchParams.get("g");
+  return shareReply(req, res, async () => {
+    switch (url.pathname.slice("/share/guest/".length)) {
+      case "open": {
+        const o = SHARES.open(s, g), v = LIBRARY.byId.get(s.video);
+        if (o.state === "ok" && !v?.files[s.ep - 1]) o.state = "gone";
+        return { ...o, subs: subs.status(s.video, s.ep)?.state === "done", cover: `${base}/media/cover/${s.video}.jpg` };
+      }
+      case "play": {
+        if (!SHARES.live(s)) throw new Error("这个分享已经到期");
+        const v = LIBRARY.byId.get(s.video); if (!v?.files[s.ep - 1]) throw new Error("影片不存在");
+        const p = await webPlay(v, s.ep); return { ...p, url: base + p.url };
+      }
+      case "apply": SHARES.apply(s, g, await post(req)); return SHARES.open(s, g);
+      case "reply": SHARES.reply(s, g, (await post(req)).text); return SHARES.open(s, g);
+      default: throw new Error("请求不完整");
+    }
+  });
+}
+async function shareMember(req, res, url) {
+  const p = url.pathname.slice("/share/".length), q = url.searchParams;
+  if (!SHARES || !req.entry) return sendJson(res, p === "caps" ? { status: 1, data: { on: false } } : { status: 0, msg: "这台服务器没有开远程访问，不能分享" });
+  if (p.startsWith("admin") && !req.entry.admin) return sendJson(res, { status: 0, msg: "需要管理员权限" }, 403);
+  return shareReply(req, res, async () => {
+    switch (p) {
+      case "caps": return { on: !!NET.status() && SHARES.settings().on, days: [1, 7, 30] };
+      // App 走带会话的 GET（和字幕那几个接口一样）
+      case "new": if (!NET.status()) throw new Error("这台服务器没有开远程访问，不能分享");
+        return SHARES.create(req.entry, { video: Number(q.get("video")), ep: Number(q.get("ep")) || 1, days: Number(q.get("days")) || 7, at: Number(q.get("at")) || 0 });
+      case "mine": return { shares: SHARES.mine(req.entry), name: req.entry.name, admin: !!req.entry.admin, library: SHARES.settings().name };
+      case "stop": return SHARES.stop(req.entry, (await post(req)).id);
+      case "play": { const v = LIBRARY.byId.get(Number(q.get("video"))), ep = Number(q.get("ep")) || 1; if (!v?.files[ep - 1]) throw new Error("影片不存在");
+        const w = await webPlay(v, ep); return { ...w, title: v.title, url: `/k/${req.session}${w.url}`, subs: subs.status(v.id, ep)?.state === "done" }; }
+      case "admin": return SHARES.admin();
+      case "admin/answer": { const b = await post(req); SHARES.answer({ ...b, days: Number(b.days) }); return SHARES.admin(); }
+      case "admin/set": SHARES.set(await post(req)); return SHARES.admin();
+      case "admin/unblock": await post(req); SHARES.unblockAll(); return SHARES.admin();
+      default: throw new Error("请求不完整");
+    }
+  });
+}
+
 /* iPhone 设备登记（iOS Ad Hoc 测试版要先把手机的 UDID 登记到苹果开发者账号）：
  * 下载站的 enroll.mobileconfig 是「描述文件服务」，iPhone 装它时系统把 UDID 等信息（签名过的 plist）POST 到这里。
  * 不用登录（是 iOS 系统发的，带不了令牌），所以只做最少的事：限大小、限频、只记进 DATA_DIR/ios-devices.json 等人工处理；
@@ -974,6 +1043,15 @@ const server = http.createServer(async (req, res) => {
       const pre = /^\/k\/([^/]+)(\/.*)?$/.exec(url.pathname);
       let sess = sessionFor(bearer(req));
       if (!sess && pre) { sess = sessionFor(decodeURIComponent(pre[1])); if (sess) url.pathname = pre[2] || "/"; }
+      // 拿着分享链接来的访客：只认那一部片
+      const share = !sess && pre && SHARES ? SHARES.fromToken(pre[1]) : null;
+      if (share) {
+        url.pathname = pre[2] || "/";
+        if (!guestMay(share, url.pathname)) return deny(403, "这条链接只能看分享的那一部");
+        if (url.pathname.startsWith("/share/guest/")) return await shareGuest(req, res, url, share, `/k/${pre[1]}`);
+        if (!SHARES.live(share)) return deny(403, "这个分享已经到期");
+        sess = pre[1];
+      }
       const isLogin = req.method === "POST" && url.pathname === "/api/edge/request";
       // 没令牌的请求只是被拒绝，不计入「猜密码」：客户端启动时的几个未登录请求不能把自己锁在门外。
       // 只有登录时输错连接码才计数（见下面的登录分支）；已登录的设备永远不受限流影响。
@@ -990,6 +1068,7 @@ const server = http.createServer(async (req, res) => {
       if (!req.entry?.admin) return sendJson(res, { status: 0, msg: "需要管理员权限" }, 403);
       return adminRoute(req, res, url, inviteOrigin);
     }
+    if (url.pathname.startsWith("/share/")) return await shareMember(req, res, url);
     // 远程访问：已登录的设备来问“这台服务器能不能直连”。带上自己的设备指纹，就顺便拿到配对证明（不用再输连接码）。
     if (url.pathname === "/api/net") {
       const st = NET.status();
@@ -1052,6 +1131,13 @@ const server = http.createServer(async (req, res) => {
       const f = await coverPath(v);
       const ext = path.extname(f).toLowerCase();
       return sendFile(req, res, f, ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg", { "Cache-Control": "public, max-age=86400" });
+    }
+    if ((m = url.pathname.match(/^\/media\/web\/(\d+)\/(\d+)\.mp4$/))) {   // 备好的那份 MP4，给浏览器：索引挪到开头，不拼虚拟 MKV
+      const v = LIBRARY.byId.get(+m[1]), file = v && v.files[+m[2] - 1] ? prepOf(v, +m[2]) : null;
+      if (!file) return void res.writeHead(404, { "Content-Length": 0 }).end();
+      fsp.utimes(file, new Date(), new Date()).catch(() => {});
+      const plan = await faststartPlan(file, `prep:${file}`, path.join(CACHE_DIR, "moov")).catch(() => null);
+      return plan ? sendParts(req, res, plan, "video/mp4", { "Cache-Control": "no-store" }) : sendFile(req, res, file, "video/mp4", { "Cache-Control": "no-store" });
     }
     if ((m = url.pathname.match(/^\/media\/pfile\/(\d+)\/(\d+)-[0-9a-f]+\.mp4$/))) {
       // 备好的那份：和普通 MP4 一样拼成虚拟 MKV
@@ -1128,6 +1214,9 @@ server.requestTimeout = 0;
 // 退出时带走所有 ffmpeg 子进程（被 SIGSTOP 暂停的也要杀掉，否则会变成孤儿进程一直占着文件）
 // 远程访问组件（没有装、或 HAZEL_REMOTE=off 时什么也不做）
 const NET = startNet({ dataDir: DATA_DIR, codesFile: CODES_FILE, upstream: `http://127.0.0.1:${PORT}` });
+// 分享：要有远程访问（浏览器靠它直连进来）
+const SHARES = AUTH_ON && DATA_DIR && NET.webFile ? openShares({ file: path.join(DATA_DIR, "shares.json"), webFile: NET.webFile, codesFile: CODES_FILE,
+  filmTitle: (id, ep) => { const v = LIBRARY.byId.get(id); return v?.files[ep - 1] ? v.title : ""; }, fp: () => NET.status()?.fp || "", isMember: (id) => [...codes().byCode.values()].some((e) => e.id === id), log: console.log, onDevices: invalidateCodes }) : null;
 
 const killJobs = () => { NET.stop(); subs.shutdown(); for (const j of hlsJobs.values()) try { j.proc?.kill("SIGKILL"); } catch {} for (const k of [...odJobs.keys()]) odStop(k); };
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { killJobs(); process.exit(0); });

@@ -24,7 +24,7 @@ const isLanV4 = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9
  *   status() 为 null = 没有启用远程访问
  */
 export function startNet({ dataDir, codesFile, upstream, env = process.env, log = console.log }) {
-  const off = { status: () => null, hints: () => [], noteLan() {}, stop() {} };
+  const off = { status: () => null, hints: () => [], noteLan() {}, stop() {}, webFile: "" };
   const here = path.dirname(fileURLToPath(import.meta.url));
   const bin = env.HAZEL_NET_BIN || path.join(here, process.platform === "win32" ? "hazel-net.exe" : "hazel-net");
   if (/^(off|0|false|no)$/i.test(env.HAZEL_REMOTE || "") || !dataDir || !codesFile || !fs.existsSync(bin)) return off;
@@ -32,11 +32,12 @@ export function startNet({ dataDir, codesFile, upstream, env = process.env, log 
   const dir = path.join(dataDir, "net");
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const lanFile = path.join(dir, "lan.json");
+  const webFile = path.join(dir, "web.json");   // 分享链接的密钥，由 shares.mjs 写
   let lan = [];
   try { lan = JSON.parse(fs.readFileSync(lanFile, "utf8")).filter(isLanV4).slice(0, 4); } catch {}
 
   let st = null, child = null, stopped = false, delay = 2000, timer = null;
-  const args = ["--dir", dir, "--codes", codesFile, "--upstream", upstream, "--port", String(port), "--lan", lanFile, "--child"];
+  const args = ["--dir", dir, "--codes", codesFile, "--upstream", upstream, "--port", String(port), "--lan", lanFile, "--web", webFile, "--child"];
   for (const [k, flag] of [["HAZEL_NET_BROKER", "--broker"], ["HAZEL_NET_BROKER_FP", "--broker-fp"], ["HAZEL_NET_STUN", "--stun"]]) if (env[k] !== undefined) args.push(flag, env[k]);
   if (/^(off|0|false|no)$/i.test(env.HAZEL_NET_MAP || "")) args.push("--no-map");
 
@@ -69,6 +70,7 @@ export function startNet({ dataDir, codesFile, upstream, env = process.env, log 
   start();
 
   return {
+    webFile,
     status: () => st,
     /** 写进邀请链接的地址提示：设备在同一局域网时凭它直接找到服务器，不依赖牵线服务 */
     hints: () => lan.slice(0, 3).map((ip) => `${ip}:${port}`),

@@ -22,7 +22,11 @@ type sigMsg struct {
 	Cands  []string `json:"cands,omitempty"`
 	OK     bool     `json:"ok,omitempty"`
 	Err    string   `json:"err,omitempty"`
+	Web    string   `json:"web,omitempty"` // 浏览器来连：它交来的一段话（牵线服务不解析，原样转交），以及我们的回话
 }
+
+// maxSignal 是一条牵线消息的上限：浏览器在「每个目的地换端口」的网络里会一次交来几十份连接信息
+const maxSignal = 256 << 10
 
 // PeerFingerprint 取出 TLS 对端的身份指纹。
 func PeerFingerprint(st tls.ConnectionState) (string, error) {
@@ -139,13 +143,14 @@ func parseCands(s []string) []netip.AddrPort {
 
 // AnnounceOffer 是服务器一侧：一直连着牵线服务（断了自动重连）。
 // 有设备来问时调用 onDial(设备指纹, 设备给的信息)：返回 (我的信息, true) 表示愿意让它连，false 表示拒绝。
-func AnnounceOffer(ctx context.Context, b BrokerAddr, id *Identity, onDial func(device string, o Offer) (Offer, bool), onState func(online bool)) {
+// onWeb 非空表示这台服务器也接浏览器：收到浏览器的话，回一句。
+func AnnounceOffer(ctx context.Context, b BrokerAddr, id *Identity, onDial func(device string, o Offer) (Offer, bool), onWeb func(string) string, onState func(online bool)) {
 	backoff := time.Second
 	for ctx.Err() == nil {
 		c, err := b.dial(ctx, id)
 		if err == nil {
 			backoff = time.Second
-			announceOnce(ctx, c, onDial, onState)
+			announceOnce(ctx, c, onDial, onWeb, onState)
 			c.Close()
 			if onState != nil {
 				onState(false)
@@ -170,10 +175,10 @@ func Announce(ctx context.Context, b BrokerAddr, id *Identity, onDial func(devic
 			out.TCP = append(out.TCP, f()...)
 		}
 		return out, ok
-	}, onState)
+	}, nil, onState)
 }
 
-func announceOnce(ctx context.Context, c *tls.Conn, onDial func(string, Offer) (Offer, bool), onState func(bool)) {
+func announceOnce(ctx context.Context, c *tls.Conn, onDial func(string, Offer) (Offer, bool), onWeb func(string) string, onState func(bool)) {
 	var wmu sync.Mutex
 	enc := json.NewEncoder(c)
 	send := func(m sigMsg) error {
@@ -182,7 +187,11 @@ func announceOnce(ctx context.Context, c *tls.Conn, onDial func(string, Offer) (
 		c.SetWriteDeadline(time.Now().Add(5 * time.Second))
 		return enc.Encode(m)
 	}
-	if send(sigMsg{T: "reg"}) != nil {
+	reg := sigMsg{T: "reg"}
+	if onWeb != nil {
+		reg.Cands = []string{"web"}
+	}
+	if send(reg) != nil {
 		return
 	}
 	stop := make(chan struct{})
@@ -206,7 +215,7 @@ func announceOnce(ctx context.Context, c *tls.Conn, onDial func(string, Offer) (
 		}
 	}()
 	sc := bufio.NewScanner(c)
-	sc.Buffer(make([]byte, 0, 4096), 16<<10)
+	sc.Buffer(make([]byte, 0, 4096), maxSignal)
 	first := true
 	for {
 		c.SetReadDeadline(time.Now().Add(70 * time.Second))
@@ -221,6 +230,9 @@ func announceOnce(ctx context.Context, c *tls.Conn, onDial func(string, Offer) (
 			onState(true)
 		}
 		first = false
+		if m.T == "web" && onWeb != nil {
+			go func() { send(sigMsg{T: "answer", ID: m.ID, OK: true, Web: onWeb(m.Web)}) }()
+		}
 		if m.T == "dial" {
 			go func() {
 				in := parseOffer(m.Cands)

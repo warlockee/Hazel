@@ -45,8 +45,8 @@ for T in "$@"; do
   # hazel-net（纯 Go，哪个平台都能在这里交叉编出来）
   goos=$os; [ "$os" = win ] && goos=windows; [ "$os" = macos ] && goos=darwin; goarch=$arch; [ "$arch" = x64 ] && goarch=amd64
   docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e CGO_ENABLED=0 -e GOOS=$goos -e GOARCH=$goarch -e GOFLAGS=-buildvcs=false \
-    -v "$ROOT/net:/src:ro" -v "$CACHE/go:/tmp/go" -e GOPATH=/tmp/go -e GOCACHE=/tmp/go/cache -v "$D:/out" -w /src golang:1.27-alpine \
-    go build -trimpath -ldflags="-s -w" -o "/out/hazel-net$exe" ./cmd/hazel-net
+    -v "$ROOT/net:/src:ro" -v "$CACHE/go:/tmp/go" -e GOPATH=/tmp/go -e GOCACHE=/tmp/go/cache -v "$D:/out" -w /src/cmd/hazel-net golang:1.27-alpine \
+    go build -trimpath -ldflags="-s -w" -o "/out/hazel-net$exe" .
   # Windows / macOS：启动器（选文件夹、不带黑窗口地跑服务器、打开设置页），放在 hazel-server 目录旁边
   if [ "$os" != linux ]; then
     gui=""; [ "$os" = win ] && gui="-H windowsgui"
@@ -55,7 +55,7 @@ for T in "$@"; do
       go build -trimpath -ldflags="-s -w $gui" -o "/out/HazelServer$exe" ./cmd/hazel-launcher
   fi
   # 服务端本身（和 Dockerfile 里拷的是同一批文件）
-  ( cd "$ROOT/nas-backend" && cp server.mjs faststart.mjs vmkv.mjs qr.mjs subtitles.mjs codes.mjs codes-lib.mjs i18n.mjs net.mjs translate-llm.mjs translate.py "$D/app/" )
+  ( cd "$ROOT/nas-backend" && cp server.mjs faststart.mjs vmkv.mjs qr.mjs subtitles.mjs codes.mjs codes-lib.mjs i18n.mjs net.mjs shares.mjs translate-llm.mjs translate.py "$D/app/" )
   mv "$D/hazel-net$exe" "$D/app/"
   echo "$V" > "$D/VERSION"
   { echo "Hazel server $V — https://github.com/warlockee/Hazel"; echo

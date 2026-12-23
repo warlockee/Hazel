@@ -8,9 +8,10 @@ ARG TARGETOS=linux
 ARG TARGETARCH
 WORKDIR /src
 COPY net/go.mod net/go.sum ./
-RUN go mod download
+COPY net/cmd/hazel-net/go.mod net/cmd/hazel-net/go.sum ./cmd/hazel-net/
+RUN cd cmd/hazel-net && go mod download
 COPY net/ ./
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /hazel-net ./cmd/hazel-net
+RUN cd cmd/hazel-net && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /hazel-net .
 
 FROM node:22-alpine
 LABEL org.opencontainers.image.source=https://github.com/warlockee/Hazel \
@@ -20,7 +21,7 @@ RUN apk add --no-cache ffmpeg tini su-exec
 WORKDIR /app
 # /data 归 node 用户（uid 1000）：命名卷首次创建时继承这里的属主，容器里不用 root 也能写
 RUN mkdir -p /data && chown node:node /data
-COPY nas-backend/server.mjs nas-backend/faststart.mjs nas-backend/vmkv.mjs nas-backend/qr.mjs nas-backend/subtitles.mjs nas-backend/codes.mjs nas-backend/codes-lib.mjs nas-backend/i18n.mjs nas-backend/net.mjs nas-backend/translate-llm.mjs nas-backend/translate.py nas-backend/docker-entrypoint.sh ./
+COPY nas-backend/server.mjs nas-backend/faststart.mjs nas-backend/vmkv.mjs nas-backend/qr.mjs nas-backend/subtitles.mjs nas-backend/codes.mjs nas-backend/codes-lib.mjs nas-backend/i18n.mjs nas-backend/net.mjs nas-backend/shares.mjs nas-backend/translate-llm.mjs nas-backend/translate.py nas-backend/docker-entrypoint.sh ./
 COPY --from=net /hazel-net ./
 # /media：影片（只读，由 compose 直接挂载 NAS 的 SMB 共享）；/data：缓存、设备连接码清单、会话签名密钥（只需要持久化这一个目录）
 ENV MEDIA_DIR=/media DATA_DIR=/data PORT=8080 NODE_ENV=production

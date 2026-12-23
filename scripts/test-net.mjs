@@ -10,7 +10,7 @@ import path from "node:path";
 const go = [process.env.GO, path.join(os.homedir(), ".local/opt/go/bin/go"), "go"].find((g) => g && spawnSync(g, ["version"]).status === 0);
 if (!go) { console.log("跳过：没有 Go 工具链"); process.exit(0); }
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hazel-net-"));
-execFileSync(go, ["build", "-o", dir, "./cmd/hazel-net", "./cmd/hazel-nettest"], { cwd: "net", stdio: "inherit", env: { ...process.env, CGO_ENABLED: "0" } });
+for (const [cwd, pkg] of [["net/cmd/hazel-net", "."], ["net", "./cmd/hazel-nettest"]]) execFileSync(go, ["build", "-o", dir, pkg], { cwd, stdio: "inherit", env: { ...process.env, CGO_ENABLED: "0" } });
 
 fs.mkdirSync(path.join(dir, "media", "分类"), { recursive: true });
 // 要是真的视频：服务端会把播不了的文件从片库里拿掉
