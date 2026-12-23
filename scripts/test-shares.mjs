@@ -63,7 +63,7 @@ T += 31 * DAY; S.set({}); assert.equal(S.admin().requests.length, 0, "结束 30 
 const b = S.create(ann, { video: 2, days: 1 }), bid = b.link.split(".").at(-2), bt = S.fromToken(`s-${bid}-${b.link.split(".").at(-1)}`);
 bad(() => S.stop({ id: "cccccccc", name: "别人" }, bid), /没有这条/); assert.ok(S.live(bt));
 S.set({ on: false }); assert.equal(S.live(bt), false); assert.equal(web().shares[bid], undefined); bad(() => S.create(ann, { video: 1 }), /关闭了分享/); S.set({ on: true }); assert.ok(web().shares[bid]);
-members.delete("aaaaaaaa"); assert.equal(S.live(bt), false, "分享人被撤销，他发的也失效"); members.add("aaaaaaaa");
+members.delete("aaaaaaaa"); assert.equal(S.live(bt), false, "分享人被撤销，他发的也失效"); S.allow(); assert.equal(web().shares[bid], undefined, "名单里也没了"); members.add("aaaaaaaa");
 S.stop(owner, bid); assert.equal(S.live(bt), false); assert.equal(web().shares[bid], undefined);
 S.close(); console.log("规则 ✓");
 

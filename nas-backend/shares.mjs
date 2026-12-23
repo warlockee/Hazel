@@ -54,6 +54,11 @@ export function openShares({ file, webFile, codesFile, filmTitle, fp, isMember =
   function save() {
     tidy();
     write(file, d);
+    allow();
+  }
+  /** 允许谁连进来的名单（给 hazel-net）。变了才写 */
+  let was = "";
+  function allow() {
     if (!webFile) return;
     const shares = {};
     for (const s of d.shares) {
@@ -64,10 +69,12 @@ export function openShares({ file, webFile, codesFile, filmTitle, fp, isMember =
       if (reqs.some((r) => r.state === "approved" && !r.picked)) until = Math.max(until, t + RULES.keepDays * DAY);
       if (until > t) shares[s.id] = { secret: s.secret, until };
     }
-    write(webFile, { shares, guest_mbps: S().guest_mbps, max: RULES.viewers });
+    const doc = { shares, guest_mbps: S().guest_mbps, max: RULES.viewers }, text = JSON.stringify(doc);
+    if (text !== was) { write(webFile, doc); was = text; }
   }
   save();
-  const timer = setInterval(save, 6 * 3600e3); timer.unref?.();
+  // 分享人的连接码可能在别处被撤销（App 里、命令行）：半分钟对一次名单
+  const timers = [setInterval(save, 6 * 3600e3), setInterval(allow, 30e3)]; for (const t of timers) t.unref?.();
 
   const link = (s) => `https://get.hazel.direct/s/#${fp()}.${s.id}.${s.secret}`;
   const talk = (r) => r.msgs.map(({ from, t, at }) => ({ from, t, at }));
@@ -183,7 +190,7 @@ export function openShares({ file, webFile, codesFile, filmTitle, fp, isMember =
       d.settings = s; save(); return S();
     },
     unblockAll() { d.blocked = []; save(); },
-    close() { clearInterval(timer); },
+    close() { timers.forEach(clearInterval); }, allow,
   };
   function brief(s) { return { id: s.id, title: s.title, video: s.video, created: s.created, expires: s.expires, live: live(s), stopped: !!s.stopped, opened: Object.keys(s.opened).length }; }
 }
