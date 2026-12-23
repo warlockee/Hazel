@@ -21,6 +21,7 @@ import 'package:hazel/sharelink.dart';
 import 'package:hazel/store.dart';
 import 'package:hazel/ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart' show VideoPlayer;
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'slot_test.dart' show FakeApi, FakePlayers;
@@ -397,6 +398,19 @@ void main() {
       await done(t);
     });
 
+    testWidgets('再放一次看过的分享（片名已经知道，不会因为换片名重画）：播放器晚到也要有画面', (t) async {
+      await home(t, {});
+      Store.i.saveLocal(link, '那部片', 120, 600);
+      unawaited(Links.handle(link));
+      await settle(t, () => find.byType(FeedView).evaluate().isNotEmpty);
+      expect(t.state<DeskFeedState>(find.byType(FeedView)).slot?.ctl, isNull, reason: '前提：页面先搭好，播放器还没有');
+      await settle(t, () => t.state<DeskFeedState>(find.byType(FeedView)).slot?.ready == true);
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.byType(VideoPlayer), findsOneWidget);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsNothing, reason: '正放着，中间却盖着个「播放」');
+      await done(t);
+    });
+
     for (final size in [const Size(1200, 900), const Size(420, 860)]) {
       testWidgets('分享的片子（窗口 ${size.width.round()} 宽）：收藏、相关、分享这些片库里才有的都不出现，连着能分享的服务器也一样；「更多」里能去网页一起看——先停下，切回来也不自己接着放', (t) async {
         await home(t, {});
@@ -525,6 +539,7 @@ void main() {
       await t.testTextInput.receiveAction(TextInputAction.search);
       await settle(t, () => fake.opens.length == 2);
       expect(Store.i.searchHist, isEmpty);
+      await t.pump(const Duration(seconds: 20)); // 搜索页一打开就去问分类，那个请求 20 秒的超时还挂着：有时来不及回，测试就因为它算失败
       await done(t);
     });
   });

@@ -431,10 +431,11 @@ class _StageState extends State<_Stage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = s.ctl;
     return ListenableBuilder(
       listenable: Listenable.merge([s, Store.i, ?subs]),
       builder: (context, _) {
+        // 每次重画都现取：播放器往往是这一页搭好以后才有的（分享的片子要先问地址），重开时还会换一个。在外面取一次就一直拿着空的那个——有声音、没画面
+        final c = s.ctl;
         final playing = c?.value.isPlaying == true;
         final vis = (shown || !playing) && !feed.locked;
         return MouseRegion(
