@@ -196,7 +196,7 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "share" -> {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.argument<String>("text") + "\n" + call.argument<String>("url"))
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.argument<String>("url")).putExtra(Intent.EXTRA_TITLE, call.argument<String>("title"))
                         startActivity(Intent.createChooser(send, null))
                         result.success(true)
                     }

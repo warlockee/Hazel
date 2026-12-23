@@ -109,7 +109,8 @@ export class Player {
   }
   /** 跳远了、那儿又还没下载：落到前面最近的关键帧。从那里起就有画面，不用等到你点的那一秒——慢网上差好几秒 */
   snap() {
-    const v = this.v, to = v.currentTime; if (!v.seeking || Math.abs(to - (this.last || 0)) < 15) return;
+    const v = this.v, to = v.currentTime; if (to === this.exact || Math.abs(to - this.exact) < 0.05) return; // 一起看要的就是这个位置
+    if (!v.seeking || Math.abs(to - (this.last || 0)) < 15) return;
     for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= to && to < v.buffered.end(i)) return;
     const k = this.hls ? this.hls.levels[0]?.details?.fragments.map((f) => f.start) : this.keys; if (!k?.length) return;
     let lo = 0, hi = k.length; while (lo < hi) { const m = (lo + hi) >> 1; k[m] <= to ? (lo = m + 1) : (hi = m); }
@@ -154,18 +155,18 @@ export class Player {
     if (!window.ManagedMediaSource && !window.MediaSource && this.tries++ < 4) { this.at = this.v.currentTime || this.at; return void this.load().catch((e) => this.onfail?.(e)); }
     if (this.sliced) return this.say(T("这部片在这个浏览器里放不出来，换一个浏览器试试。", "This browser can't play this film. Try another browser."));
     this.fell = `${this.v.error.code} ${this.v.error.message} ${this.v.currentTime}`; // 给测试看
-    this.at = this.v.currentTime || this.at; this.sliced = true; this.load().catch((e) => this.onfail?.(e));
+    this.mine = performance.now(); this.at = this.v.currentTime || this.at; this.sliced = true; this.load().catch((e) => this.onfail?.(e));
   }
   tick() {
     const v = this.v, L = this.link; if (!this.run) return;
     if (!v.paused && ++this.n % 5 === 0) this.keep();
     // 数据够、没暂停，时间却不走：重新按一次播放
-    if (this.shown && !v.paused && !v.ended && v.readyState >= 3 && !v.seeking && v.currentTime === this.was) { if (++this.froze >= 2) { this.froze = 0; v.pause(); v.play().catch(() => {}); } } else this.froze = 0;
+    if (this.shown && !v.paused && !v.ended && v.readyState >= 3 && !v.seeking && v.currentTime === this.was) { if (++this.froze >= 2) { this.froze = 0; this.mine = performance.now(); v.pause(); v.play().catch(() => {}); } } else this.froze = 0;
     this.was = v.currentTime;
     // 该动却不动、也没有数据进来：叫它重新要一次
     if (v.paused || (v.readyState >= 3 && !v.seeking) || L.busy || L.bytes !== this.seen) { this.seen = L.bytes; this.moved = performance.now(); return; }
     if (this.shown && performance.now() - this.moved > 1500) this.say(T("正在加载…", "Loading…"));
-    if (performance.now() - this.moved > 9000) { this.moved = performance.now(); if (this.hls) { this.hls.stopLoad(); this.hls.startLoad(); } else if (v.currentSrc) { this.at = v.currentTime; const s = v.src; v.src = s; this.enter(this.run); v.play().catch(() => {}); } }
+    if (performance.now() - this.moved > 9000) { this.moved = performance.now(); if (this.hls) { this.hls.stopLoad(); this.hls.startLoad(); } else if (v.currentSrc) { this.mine = performance.now(); this.at = v.currentTime; const s = v.src; v.src = s; this.enter(this.run); v.play().catch(() => {}); } }
   }
   stop() {
     this.keep(); this.run = null; this.n = 0; this.hls?.destroy(); this.hls = null; this.growing = false; this.hint.hidden = true; this.track?.remove(); this.track = null; this.snd.hidden = true;

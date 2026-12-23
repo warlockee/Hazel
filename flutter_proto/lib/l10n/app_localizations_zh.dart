@@ -1120,9 +1120,4 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get shareCopied => '已复制分享链接';
-
-  @override
-  String shareText(String title) {
-    return '《$title》，点开就能看：';
-  }
 }

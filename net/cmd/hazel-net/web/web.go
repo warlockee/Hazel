@@ -68,6 +68,7 @@ type Server struct {
 	cl     *http.Client
 	mu     sync.Mutex
 	peers  map[*peer]bool
+	rooms  map[string]*room // 一起看，见 room.go
 	guests bucket
 	knocks chan struct{}
 }
@@ -85,6 +86,7 @@ func (s *Server) Start(ctx context.Context, conn net.PacketConn, addrs func() co
 	s.api = webrtc.NewAPI(webrtc.WithSettingEngine(se))
 	s.cl = &http.Client{Transport: &http.Transport{MaxIdleConnsPerHost: 32, IdleConnTimeout: 60 * time.Second, DisableCompression: true}}
 	go s.sweep()
+	go s.tidyRooms()
 	return nil
 }
 
@@ -146,7 +148,7 @@ func (s *Server) Answer(raw string) string {
 	if !ok {
 		return reject("expired")
 	}
-	if !hmac.Equal([]byte(o.Mac), []byte(mac(ac.Secret, append([]string{"hazel-web/1", s.FP, o.ID, o.Sid, o.Knock}, o.SDPs...)...))) {
+	if !hmac.Equal([]byte(o.Mac), []byte(mac(ac.Secret, append([]string{"hazel-web/1", s.FP[:min(len(s.FP), 10)], o.ID, o.Sid, o.Knock}, o.SDPs...)...))) {
 		return reject("denied")
 	}
 	s.mu.Lock()
@@ -285,6 +287,10 @@ func (s *Server) accept(o *offer, ac Access, sdp string, g *group) (string, erro
 		}
 	})
 	pc.OnDataChannel(func(dc *webrtc.DataChannel) {
+		if dc.Label() == "sync" {
+			p.openSync(dc)
+			return
+		}
 		if dc.Label() != "http" || p.data != nil {
 			return
 		}
@@ -386,6 +392,7 @@ type peer struct {
 	sid   string
 	guest bool
 	data  *webrtc.DataChannel
+	sync  *webrtc.DataChannel
 	ctx   context.Context
 	stop  context.CancelFunc
 	up    atomic.Bool
@@ -411,6 +418,7 @@ func (p *peer) close() {
 		p.s.mu.Lock()
 		delete(p.s.peers, p)
 		p.s.mu.Unlock()
+		p.s.leaveRoom(p)
 		go p.pc.Close()
 	})
 }

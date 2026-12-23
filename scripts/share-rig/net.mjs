@@ -4,7 +4,7 @@ import { browser, med, sleep } from "./cdp.mjs";
 const [, , rig, host, port, site, name, secs = "30"] = process.argv, R = JSON.parse(fs.readFileSync(rig, "utf8")), B = await browser(+port, host), api = site.replace(/\d+$/, (p) => +p + 2);
 const call = async (p, tok, body) => (await fetch(api + "/api/edge/request", { method: "POST", headers: tok ? { Authorization: `Bearer ${tok}` } : {}, body: JSON.stringify({ method: body ? "POST" : "GET", path: p, body: body ? Buffer.from(JSON.stringify(body)).toString("base64") : "" }) })).json();
 const tm = (await call("/api/account/loginByPassword", "", { username: "x", password: R.member })).data.token;
-const share = async (t) => (await (await fetch(`${api}/k/${tm}/share/new?video=${R.films[t]}&days=1`)).json()).data.link.replace("https://get.hazel.direct", site);
+const share = async (t) => (await (await fetch(`${api}/k/${tm}/share/new?video=${R.films[t]}&days=1`)).json()).data.link.replace("https://hazel.direct", site);
 const UP = "hz.player?.v.currentTime>0.1&&!hz.player.v.paused", first = [], open = [], seeks = []; let bad = 0, msg = "";
 for (let i = 0; i < 4; i++) {
   const p = await B.page(await share(process.env.FILM || "a")); if (!(await p.until(UP, 30000)) || !(await p.until("!hz.player.growing", 60000))) { bad++; msg = await p.eval("hz.player.msg.textContent"); await p.close(); continue; }

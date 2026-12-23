@@ -362,6 +362,5 @@
   "shareSend": "Send link",
   "shareMake": "Create link",
   "shareCopy": "Copy link",
-  "shareCopied": "Share link copied",
-  "shareText": "“{title}”. Tap to watch:"
+  "shareCopied": "Share link copied"
 }

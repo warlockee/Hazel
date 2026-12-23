@@ -56,10 +56,10 @@ class Native {
     } catch (_) {}
   }
 
-  /// 手机：打开系统的分享面板。成了返回 true
-  static Future<bool> share(String text, String url) async {
+  /// 手机：打开系统的分享面板。只送出链接本身——前面带了字，对方（或自己）复制出来贴进地址栏，浏览器就不认；片名只写在面板上。成了返回 true
+  static Future<bool> share(String title, String url) async {
     try {
-      return await _ch.invokeMethod('share', {'text': text, 'url': url}) == true;
+      return await _ch.invokeMethod('share', {'title': title, 'url': url}) == true;
     } catch (_) {
       return false;
     }

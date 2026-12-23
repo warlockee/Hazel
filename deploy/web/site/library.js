@@ -1,11 +1,11 @@
 // 网页片库：用连接码登录，看整个片库、管自己发出去的分享；管理员在这里处理申请、停掉分享、改设置。
-// 地址 /s/library#<服务器指纹>。连接码只存在这个浏览器里，用来和服务器互相验证，不会发给本站。
+// 地址 /s/library#<服务器指纹前 10 位>。连接码只存在这个浏览器里，用来和服务器互相验证，不会发给本站。
 import { Link, codeId, normCode } from "./share-link.js";
 import { Player, ready } from "./share-player.js";
 import { $, H, T, act, box, copy, day, el, left, painting, scene, seg, store, talk, when, why } from "./share-ui.js";
 
 const app = $("app"), lang = T("zh-CN", "en");
-let fp = /^#([a-z2-7]{52})/.exec(location.hash)?.[1] || store.get("hz-last") || "";
+let fp = /^#([a-z2-7]{10})/.exec(location.hash)?.[1] || store.get("hz-last") || "";
 addEventListener("hashchange", () => location.reload());
 document.title = T("家庭片库 · 榛子", "Home library · Hazel");
 $("links").prepend(el("a", { href: "https://hazel.direct/" + T("?lang=zh", "") }, T("榛子是什么", "What is Hazel?")));
@@ -23,7 +23,7 @@ function login(note = "") {
       if (!fp) {
         const q = new URLSearchParams((f.value.split("#")[1] || "")); const got = q.get("f") || "";
         if (!/^[a-z2-7]{52}$/.test(got)) throw Object.assign(new Error(T("这不是完整的邀请链接，或者那台服务器没有开远程访问。", "That isn't a full invitation link, or the server doesn't have remote access on.")), { said: true });
-        fp = got; code = q.get("c") || code;
+        fp = got.slice(0, 10); code = q.get("c") || code;
       }
       if (normCode(code).length < 8) throw Object.assign(new Error(T("连接码不完整", "The access code is incomplete")), { said: true });
       b.textContent = T("正在连接…", "Connecting…");

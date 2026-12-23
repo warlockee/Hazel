@@ -9,8 +9,8 @@ export const codeId = async (code) => hex(await crypto.subtle.digest("SHA-1", en
 const err = (m) => Object.assign(new Error(m), { link: true });
 
 export class Link {
-  /** fp 服务器指纹；id：s:<分享编号> 或 c:<连接码编号>；secret：分享密钥或连接码；lang：错误说明用什么语言 */
-  constructor({ fp, id, secret, lang }) { Object.assign(this, { fp, id, secret, lang, reqs: new Map(), next: 1, bytes: 0, redos: 0, sid: hex(crypto.getRandomValues(new Uint8Array(16))), marks: {} }); }
+  /** fp 服务器指纹的前 10 位；id：s:<分享编号> 或 c:<连接码编号>；secret：分享密钥或连接码；lang：错误说明用什么语言；together：要不要「一起看」那条通道 */
+  constructor({ fp, id, secret, lang, together = false }) { Object.assign(this, { fp, id, secret, lang, together, reqs: new Map(), next: 1, bytes: 0, redos: 0, sid: hex(crypto.getRandomValues(new Uint8Array(16))), marks: {} }); }
   mark(k) { this.marks[k] ??= Math.round(performance.now()); }
   async sign(...p) {
     this.key ??= crypto.subtle.importKey("raw", enc.encode(this.secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -18,8 +18,8 @@ export class Link {
   }
   /** 一个口子：一条 WebRTC 连接和它的通道 */
   hole() {
-    const pc = new RTCPeerConnection({ iceServers: STUN.map((s) => ({ urls: "stun:" + s })) }), ch = pc.createDataChannel("http"), h = { pc, ch, srflx: [] };
-    ch.binaryType = "arraybuffer";
+    const pc = new RTCPeerConnection({ iceServers: STUN.map((s) => ({ urls: "stun:" + s })) }), ch = pc.createDataChannel("http"), sy = this.together ? pc.createDataChannel("sync") : null, h = { pc, ch, sy, early: [], srflx: [] };
+    ch.binaryType = "arraybuffer"; if (sy) sy.onmessage = (e) => h.early.push(e); // 网页还没准备好就到的，先留着
     h.up = new Promise((ok, no) => {
       ch.onopen = () => ok(h);
       pc.onconnectionstatechange = () => { if (pc.connectionState === "failed") no(err("unreachable")); };
@@ -68,6 +68,7 @@ export class Link {
     ch.onmessage = (m) => { if (this.ch === ch) this.recv(m.data); }; // 旧连接迟到的不要
     ch.onclose = () => { if (this.ch === ch) this.redo(); };
     pc.onconnectionstatechange = () => { if (this.pc === pc && pc.connectionState === "failed") this.redo(); };
+    if (win.sy) { this.sync = win.sy; this.syncEarly = win.early; this.onsync?.(win.sy, win.early); } // 一起看走的那条
     this.mark("open");
   }
   /** 第一次连上以后叫一次：盯着断线和换网络 */

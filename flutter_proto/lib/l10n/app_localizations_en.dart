@@ -1168,9 +1168,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareCopied => 'Share link copied';
-
-  @override
-  String shareText(String title) {
-    return '“$title”. Tap to watch:';
-  }
 }

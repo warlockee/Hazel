@@ -16,8 +16,8 @@ const DAY = 86400e3;
 export const RULES = {
   days: [1, 7, 30],          // 分享多久有效
   keyDays: [7, 30, 0],       // 批准后能看多久；0 = 长期
-  viewers: 2,                // 一条链接同时最多几个人在看
-  devices: 5,                // 一条链接最多几台设备打开过（同一个人在聊天软件里点开、再用浏览器打开，就是两台）
+  viewers: 4,                // 一条链接同时最多几个人在看（一起看：分享的人自己也算一个）
+  devices: 8,                // 一条链接最多几台设备打开过（同一个人在聊天软件里点开、再用浏览器打开，就是两台）
   reasonMin: 10, textMax: 200, nameMax: 20,
   rounds: 3,                 // 主人说一句、申请人回一句，算一轮
   perShare: 3, perLibrary: 20,
@@ -76,7 +76,7 @@ export function openShares({ file, webFile, codesFile, filmTitle, fp, isMember =
   // 分享人的连接码可能在别处被撤销（App 里、命令行）：半分钟对一次名单
   const timers = [setInterval(save, 6 * 3600e3), setInterval(allow, 30e3)]; for (const t of timers) t.unref?.();
 
-  const link = (s) => `https://get.hazel.direct/s/#${fp()}.${s.id}.${s.secret}`;
+  const link = (s) => `https://hazel.direct/s/#${fp().slice(0, 10)}${s.id}${s.secret}`;   // 指纹只用来找路，10 位够了；真伪靠密钥双向核对
   const talk = (r) => r.msgs.map(({ from, t, at }) => ({ from, t, at }));
   const ownerTurns = (r) => r.msgs.filter((m) => m.from === "owner").length;
   /** 申请人现在能不能说话：主人说过、而且最后一句是主人的 */
@@ -86,7 +86,7 @@ export function openShares({ file, webFile, codesFile, filmTitle, fp, isMember =
 
   /** 访客带来的 s-<编号>-<密钥> → 分享；不对返回 null */
   function fromToken(tok) {
-    const m = /^s-([0-9A-Za-z]{8})-([0-9A-Za-z]{22})$/.exec(String(tok || ""));
+    const m = /^s-([0-9A-Za-z]{4})-([0-9A-Za-z]{12})$/.exec(String(tok || ""));
     const s = m && byId(m[1]);
     return s && eq(s.secret, m[2]) ? s : null;
   }
@@ -99,7 +99,8 @@ export function openShares({ file, webFile, codesFile, filmTitle, fp, isMember =
       const title = filmTitle(video, ep) || bad("影片不存在");
       if (!RULES.days.includes(days)) bad("有效期不对");
       if (d.shares.filter((s) => s.by === entry.id && live(s)).length >= RULES.perMember) bad(`同时有效的分享最多 ${RULES.perMember} 条，先停掉几条`);
-      const s = { id: rand(8), secret: rand(22), video, ep, title, by: entry.id, byName: entry.name, created: now(), expires: now() + days * DAY, ...(at > 0 ? { from: Math.floor(at) } : {}), opened: {} };
+      let id; do id = rand(4); while (byId(id));
+      const s = { id, secret: rand(12), video, ep, title, by: entry.id, byName: entry.name, created: now(), expires: now() + days * DAY, ...(at > 0 ? { from: Math.floor(at) } : {}), opened: {} };
       d.shares.push(s); save();
       return { id: s.id, link: link(s), title, expires: s.expires };
     },

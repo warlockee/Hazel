@@ -6,7 +6,7 @@ import { browser, sleep } from "./cdp.mjs";
 const [, , file, port, out] = process.argv, R = JSON.parse(fs.readFileSync(file, "utf8")), B = await browser(+port);
 const call = async (p, tok, body) => (await fetch(R.api + "/api/edge/request", { method: "POST", headers: tok ? { Authorization: `Bearer ${tok}` } : {}, body: JSON.stringify({ method: body ? "POST" : "GET", path: p, body: body ? Buffer.from(JSON.stringify(body)).toString("base64") : "" }) })).json();
 const tm = (await call("/api/account/loginByPassword", "", { username: "x", password: R.member })).data.token;
-const share = async (t, more = "") => { const j = await (await fetch(`${R.api}/k/${tm}/share/new?video=${R.films[t]}&days=7${more}`)).json(); assert.equal(j.status, 1, j.msg); return j.data.link.replace("https://get.hazel.direct", R.site).replace("/s/#", "/s/?lang=zh#"); };
+const share = async (t, more = "") => { const j = await (await fetch(`${R.api}/k/${tm}/share/new?video=${R.films[t]}&days=7${more}`)).json(); assert.equal(j.status, 1, j.msg); return j.data.link.replace("https://hazel.direct", R.site).replace("/s/#", "/s/?lang=zh#"); };
 const shot = async (p, n) => fs.writeFileSync(`${out}/${n}.png`, await p.shot());
 const S = "({t:hz.player.v.currentTime,rs:hz.player.v.readyState,p:hz.player.v.paused,k:hz.player.kind,msg:hz.player.msg.textContent,err:hz.player.v.error?.message,dur:hz.player.v.duration,m:hz.link.marks,redos:hz.link.redos})";
 const playing = async (p, what, ms = 30000) => { if (!(await p.until("hz.player?.v.currentTime>0.3&&!hz.player.v.paused", ms))) { await shot(p, "fail"); assert.fail(`${what} 没放起来：${JSON.stringify(await p.eval(S))} ${await p.eval("document.body.innerText.slice(0,300)")}`); } return p.eval(S); };

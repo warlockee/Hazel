@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"strings"
 	"testing"
 	"time"
 
@@ -15,10 +14,11 @@ import (
 
 // TestLive 从外网真的连一次：HAZEL_LIVE=<分享链接 # 后面那串>。平时跳过
 func TestLive(t *testing.T) {
-	p := strings.Split(os.Getenv("HAZEL_LIVE"), ".")
-	if len(p) != 3 {
+	l := os.Getenv("HAZEL_LIVE")
+	if len(l) != 26 {
 		t.Skip("没给链接")
 	}
+	p := []string{l[:10], l[10:14], l[14:]}
 	t0 := time.Now()
 	pc, _ := webrtc.NewPeerConnection(webrtc.Configuration{ICEServers: []webrtc.ICEServer{{URLs: []string{"stun:stun.cloudflare.com:3478"}}}})
 	defer pc.Close()

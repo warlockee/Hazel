@@ -67,9 +67,9 @@ func (b *Broker) webServer(ctx context.Context, addr net.Addr) (*webServer, erro
 	return w, nil
 }
 
-var fpRe = regexp.MustCompile(`^[a-z2-7]{52}$`)
+var fpRe = regexp.MustCompile(`^[a-z2-7]{10}$`) // 指纹的前 10 位：链接要短。撞上了也只是连不上——网页和服务器还要用链接里的密钥互相核对
 
-// WebHandler：POST /web?s=<服务器指纹>，正文原样转给服务器，回它的话。
+// WebHandler：POST /web?s=<服务器指纹前 10 位>，正文原样转给服务器，回它的话。
 func (b *Broker) WebHandler() http.Handler {
 	lim := &limiter{hits: map[string][]time.Time{}}
 	mux := http.NewServeMux()
@@ -104,7 +104,7 @@ func (b *Broker) WebHandler() http.Handler {
 		}
 		b.Stats.Web.Add(1)
 		b.mu.Lock()
-		srv := b.servers[fp]
+		srv := b.byShort(fp)
 		b.mu.Unlock()
 		if srv == nil {
 			fail(404, "offline")
@@ -161,4 +161,9 @@ func (l *limiter) ok(k string, n int) bool {
 	}
 	l.hits[k] = append(v, now)
 	return true
+}
+
+// byShort 按指纹前 10 位找服务器；要拿着 b.mu。先来的占着这个短名字，后来的抢不走
+func (b *Broker) byShort(s string) *peer {
+	return b.servers[b.short[s]]
 }

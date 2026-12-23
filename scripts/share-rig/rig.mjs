@@ -29,14 +29,14 @@ const fp = await until(async () => { const j = await (await fetch(`${S}/api/net`
 const films = Object.fromEntries((await call("/api/videos?size=100", tok)).data.items.map((v) => [v.title, v.id]));
 if (ROLE === "home") {
   const m = (await call("/api/account/loginByPassword", "", { username: "x", password: member })).data.token, links = [];
-  for (let i = 0; i < 8; i++) links.push((await (await fetch(`${S}/k/${m}/share/new?video=${films.a}&days=1`)).json()).data.link.replace("https://get.hazel.direct", `http://${FRONT}:${P}`));
+  for (let i = 0; i < 8; i++) links.push((await (await fetch(`${S}/k/${m}/share/new?video=${films.a}&days=1`)).json()).data.link.replace("https://hazel.direct", `http://${FRONT}:${P}`));
   fs.writeFileSync(X + "/links", JSON.stringify(links)); await new Promise(() => {});
 }
 serve();
 console.log(JSON.stringify({ site: `http://localhost:${P}`, api: S, fp, admin, member, films, dir }));
 if (process.env.SELF) { // 给 Safari、Firefox：网页自己测、自己换到下一个，结果打印在这里
   const m = (await call("/api/account/loginByPassword", "", { username: "x", password: member })).data.token, all = [];
-  for (const [t, extra] of process.env.CASES ? JSON.parse(process.env.CASES) : [["a", ""], ["b", ""], ["a", "&nosw=1"]]) all.push((await (await fetch(`${S}/k/${m}/share/new?video=${films[t]}&days=1`)).json()).data.link.replace("https://get.hazel.direct", `http://localhost:${P}`).replace("/s/#", `/s/?self=${all.length}${extra}#`));
+  for (const [t, extra] of process.env.CASES ? JSON.parse(process.env.CASES) : [["a", ""], ["b", ""], ["a", "&nosw=1"]]) all.push((await (await fetch(`${S}/k/${m}/share/new?video=${films[t]}&days=1`)).json()).data.link.replace("https://hazel.direct", `http://localhost:${P}`).replace("/s/#", `/s/?self=${all.length}${extra}#`));
   NEXT = all; fs.writeFileSync(process.env.SELF, all[0]);
 }
 function serve() {

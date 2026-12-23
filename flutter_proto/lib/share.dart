@@ -72,7 +72,7 @@ class _ShareSheetState extends State<_ShareSheet> {
       final d = await widget.api.keyedGet('/share/new?video=${widget.film.id}&ep=${widget.ep}&days=$days$at') as Map;
       if (!mounted) return;
       final l = '${d['link']}';
-      if ((Platform.isAndroid || Platform.isIOS) && await Native.share(L.shareText(widget.film.title), l)) {
+      if ((Platform.isAndroid || Platform.isIOS) && await Native.share(widget.film.title, l)) {
         if (mounted) Navigator.pop(context);
         return;
       }

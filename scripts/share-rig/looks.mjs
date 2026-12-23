@@ -5,7 +5,7 @@ const call = async (p, tok, body) => (await fetch(R.api + "/api/edge/request", {
 const login = async (c) => (await call("/api/account/loginByPassword", "", { username: "x", password: c })).data.token, tm = await login(R.member), ta = await login(R.admin);
 const get = async (t, p, b) => (await fetch(`${R.api}/k/${t}${p}`, b ? { method: "POST", body: JSON.stringify(b) } : {})).json(), links = [];
 for (const [i, [, id]] of ids.entries()) links.push((await get(i % 2 ? ta : tm, `/share/new?video=${id}&days=${[7, 30, 1][i % 3]}`)).data.link);
-const g = (i) => `s-${links[i].split("#")[1].split(".").slice(1).join("-")}`, me = (n) => "g=" + n.padEnd(24, "x");
+const g = (i) => links[i].split("#")[1].replace(/^.{10}(.{4})(.{12})$/, "s-$1-$2"), me = (n) => "g=" + n.padEnd(24, "x");
 const ask = (i, n, name, reason) => get(g(i), `/share/guest/apply?${me(n)}`, { name, reason });
 for (const n of ["red", "ana"]) await get(g(0), `/share/guest/open?${me(n)}`);
 await ask(1, "old", "老周", "我是老周，上次来吃饭的时候你说可以借我看"); await ask(1, "who", "陌生人", "你好你好，可以给我看一下全部的片子吗");
@@ -20,6 +20,6 @@ for (const [size, w, h, m] of [["d", 1280, 860, false], ["m", 390, 844, true]]) 
   await p.eval(`{const e=document.querySelector("form input");e.value="${R.admin}";document.querySelector("form .btn").click()}`); await p.until("document.querySelector('.letter')", 15000); await sleep(1500); await shot(p, "asks");
   for (const [i, n] of [[3, "rules"], [1, "shares"], [0, "films"]]) { await p.eval(`document.querySelectorAll('.tabs button')[${i}].click()`); await p.until("document.querySelector('.item,.film,.rule')", 9000); await sleep(1500); await shot(p, n); }
   await p.eval("document.querySelector('.film').click()"); await p.until("hz.player?.v.currentTime>0.5", 15000); await shot(p, "watch"); await p.close();
-  p = await open(links[0].replace("https://get.hazel.direct", R.site).replace("/s/#", "/s/?lang=zh#"), `localStorage.setItem("hz-me","${"0".repeat(32)}")`); await p.until("hz.player?.v.currentTime>0.5", 15000); await shot(p, "guest"); await p.eval("document.querySelector('.more .btn').click()"); await shot(p, "guest-ask"); await p.close();
+  p = await open(links[0].replace("https://hazel.direct", R.site).replace("/s/#", "/s/?lang=zh#"), `localStorage.setItem("hz-me","${"0".repeat(32)}")`); await p.until("hz.player?.v.currentTime>0.5", 15000); await shot(p, "guest"); await p.eval("document.querySelector('.more .btn').click()"); await shot(p, "guest-ask"); await p.close();
 }
 process.exit(0);

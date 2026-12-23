@@ -17,10 +17,12 @@ const g = (n) => `guest-${n}-`.padEnd(24, "x"), bad = (f, re, m) => assert.throw
 const WHY = "我是小红，小明的同事，想看看你的纪录片";
 
 const a = S.create(ann, { video: 1, days: 7, at: 95.7 });
-assert.match(a.link, /^https:\/\/get\.hazel\.direct\/s\/#f{52}\.[0-9A-Za-z]{8}\.[0-9A-Za-z]{22}$/);
+assert.match(a.link, /^https:\/\/hazel\.direct\/s\/#f{10}[0-9A-Za-z]{16}$/);
 bad(() => S.create(ann, { video: 9, days: 7 }), /影片不存在/); bad(() => S.create(ann, { video: 1, days: 99 }), /有效期/);
-const [, id, secret] = a.link.split("#")[1].split("."), s = S.fromToken(`s-${id}-${secret}`);
-assert.ok(s); assert.equal(S.fromToken(`s-${id}-${"x".repeat(22)}`), null, "密钥不对"); assert.equal(S.fromToken("../x"), null);
+const cut = (l) => l.split("#")[1].match(/^.{10}(.{4})(.{12})$/).slice(1);
+assert.ok(a.link.length <= 51, "链接要短：" + a.link.length);
+const [id, secret] = cut(a.link), s = S.fromToken(`s-${id}-${secret}`);
+assert.ok(s); assert.equal(S.fromToken(`s-${id}-${"x".repeat(12)}`), null, "密钥不对"); assert.equal(S.fromToken("../x"), null);
 assert.equal(web().shares[id].secret, secret); assert.equal(web().max, RULES.viewers);
 let o = S.open(s, g(1)); assert.equal(o.state, "ok"); assert.equal(o.from, 95); assert.equal(o.by, "小明"); assert.ok(!o.request);
 for (let i = 2; i <= RULES.devices; i++) assert.equal(S.open(s, g(i)).state, "ok");
@@ -60,7 +62,7 @@ S.apply(s, g(4), { name: "丁", reason: WHY }); T += 8 * DAY; o = S.open(s, g(4)
 S.set({}); assert.ok(web().shares[id], "申请没结束，链接还连得上"); T += 7 * DAY; assert.equal(S.admin().requests.find((x) => x.name === "丁").state, "expired");
 T += 31 * DAY; S.set({}); assert.equal(S.admin().requests.length, 0, "结束 30 天后删掉对话"); assert.equal(web().shares[id], undefined);
 // 停、关、分享人被撤销
-const b = S.create(ann, { video: 2, days: 1 }), bid = b.link.split(".").at(-2), bt = S.fromToken(`s-${bid}-${b.link.split(".").at(-1)}`);
+const b = S.create(ann, { video: 2, days: 1 }), bid = cut(b.link)[0], bt = S.fromToken(`s-${cut(b.link).join("-")}`);
 bad(() => S.stop({ id: "cccccccc", name: "别人" }, bid), /没有这条/); assert.ok(S.live(bt));
 S.set({ on: false }); assert.equal(S.live(bt), false); assert.equal(web().shares[bid], undefined); bad(() => S.create(ann, { video: 1 }), /关闭了分享/); S.set({ on: true }); assert.ok(web().shares[bid]);
 members.delete("aaaaaaaa"); assert.equal(S.live(bt), false, "分享人被撤销，他发的也失效"); S.allow(); assert.equal(web().shares[bid], undefined, "名单里也没了"); members.add("aaaaaaaa");
@@ -88,8 +90,8 @@ const get = async (t, p, lang) => (await fetch(`${B}/k/${t}${p}`, { headers: lan
 const films = Object.fromEntries((await edge("/api/videos?size=50", tm)).data.items.map((v) => [v.title, v.id]));
 for (let i = 0; i < 50 && !(await get(tm, "/share/caps")).data.on; i++) await new Promise((f) => setTimeout(f, 100));
 assert.equal((await get(tm, "/share/caps")).data.on, true);
-let x = await get(tm, `/share/new?video=${films.a}&days=7`); assert.equal(x.status, 1); assert.ok(x.data.link.includes("#" + "g".repeat(52)));
-const [, i2, k2] = x.data.link.split("#")[1].split("."), tg = `s-${i2}-${k2}`, G = "g=" + g(1);
+let x = await get(tm, `/share/new?video=${films.a}&days=7`); assert.equal(x.status, 1); assert.ok(x.data.link.includes("#" + "g".repeat(10)));
+const [i2, k2] = cut(x.data.link), tg = `s-${i2}-${k2}`, G = "g=" + g(1);
 x = await get(tg, `/share/guest/open?${G}`); assert.equal(x.data.state, "ok"); assert.equal(x.data.title, "a"); assert.equal(x.data.by, "小明");
 x = await get(tg, `/share/guest/play?${G}`); assert.equal(x.data.kind, "file"); assert.ok(x.data.url.startsWith(`/k/${tg}/media/file/`));
 assert.equal((await fetch(B + x.data.url, { headers: { range: "bytes=0-9" } })).status, 206); assert.equal(await code(tg, `/media/cover/${films.a}.jpg`), 200);
@@ -97,7 +99,7 @@ assert.equal((await fetch(B + x.data.url, { headers: { range: "bytes=0-9" } })).
 for (const p of [`/media/file/${films.b}/1.mkv`, `/media/cover/${films.b}.jpg`, `/media/vfile/${films.b}/1.mkv`, "/library/status", "/library/ids", "/admin/devices", "/share/mine", "/share/admin", `/share/new?video=${films.b}`, "/api/net", `/sub/${films.a}/1/start`, `/sub/${films.b}/1/cues.json`, `/media/file/${films.a}/../${films.b}/1.mkv`, "/setup"]) assert.notEqual(await code(tg, p), 200, "访客不该碰到 " + p);
 assert.equal((await edge("/api/videos", tg)).status, 0, "访客的凭证不能当登录用");
 assert.equal((await fetch(`${B}/k/${tg}/api/edge/request`, { method: "POST", body: JSON.stringify({ method: "GET", path: "/api/videos" }) })).status, 403);
-x = await get(tm, `/share/new?video=${films.b}&days=1`); const tb = "s-" + x.data.link.split("#")[1].split(".").slice(1).join("-");
+x = await get(tm, `/share/new?video=${films.b}&days=1`); const tb = "s-" + cut(x.data.link).join("-");
 x = await get(tb, `/share/guest/play?${G}`); assert.equal(x.data.kind, "hls", "MKV 切片放"); const pl = await (await fetch(B + x.data.url)).text(); assert.match(pl, /#EXTM3U/);
 assert.equal((await fetch(new URL(/^seg.*$/m.exec(pl)[0], B + x.data.url))).status, 200);
 // 申请 → 主人对话 → 批准 → 拿到的码能登录、能看全部

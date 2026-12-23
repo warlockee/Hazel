@@ -65,6 +65,8 @@ func setup(t *testing.T) *tester {
 type client struct {
 	pc   *webrtc.PeerConnection
 	dc   *webrtc.DataChannel
+	sy   *webrtc.DataChannel
+	st   chan map[string]any
 	in   chan webrtc.DataChannelMessage
 	open chan struct{}
 	gone chan struct{}
@@ -81,6 +83,15 @@ func (x *tester) dial(t *testing.T, id, secret, sid string, fix func(*offer)) (*
 	t.Cleanup(func() { pc.Close() })
 	c := &client{pc: pc, in: make(chan webrtc.DataChannelMessage, 4096), open: make(chan struct{}), gone: make(chan struct{})}
 	c.dc, _ = pc.CreateDataChannel("http", nil)
+	c.sy, _ = pc.CreateDataChannel("sync", nil)
+	c.st = make(chan map[string]any, 256)
+	c.sy.OnMessage(func(m webrtc.DataChannelMessage) {
+		var v map[string]any
+		json.Unmarshal(m.Data, &v)
+		if v["t"] == "state" {
+			c.st <- v
+		}
+	})
 	c.dc.OnOpen(func() { close(c.open) })
 	c.dc.OnClose(func() { close(c.gone) })
 	c.dc.OnMessage(func(m webrtc.DataChannelMessage) { c.in <- m })
@@ -201,5 +212,92 @@ func TestShareLink(t *testing.T) {
 	case <-c2.gone:
 	case <-time.After(8 * time.Second):
 		t.Error("停掉以后没断")
+	}
+}
+
+// say 发一句；until 等到一条满足条件的房间状态
+func (c *client) say(v map[string]any) { b, _ := json.Marshal(v); c.sy.SendText(string(b)) }
+func (c *client) until(t *testing.T, what string, ok func(map[string]any) bool) map[string]any {
+	t.Helper()
+	for end := time.After(12 * time.Second); ; {
+		select {
+		case v := <-c.st:
+			if ok(v) {
+				return v
+			}
+		case <-end:
+			t.Fatal("等不到：" + what)
+		}
+	}
+}
+
+func TestTogether(t *testing.T) {
+	x := setup(t)
+	x.ac["s:abc"] = Access{Secret: "k1", Guest: true, Max: 4}
+	x.ac["s:xyz"] = Access{Secret: "k3", Guest: true, Max: 4}
+	dial := func(id, k, sid string) *client {
+		c, e := x.dial(t, id, k, sid, nil)
+		if e != "" {
+			t.Fatal(e)
+		}
+		return c
+	}
+	n := func(k string, v float64) func(map[string]any) bool {
+		return func(m map[string]any) bool { return m[k] == v }
+	}
+	a := dial("s:abc", "k1", "session-a")
+	a.until(t, "只有我", n("here", 1))
+	b, other, member := dial("s:abc", "k1", "session-b"), dial("s:xyz", "k3", "session-c"), dial("c:dev", "k2", "session-d")
+	a.until(t, "看得到还有一个人", n("here", 2))
+	if m := other.until(t, "别的分享", n("here", 1)); m["peers"] != 0.0 {
+		t.Error("别的分享不该看到这边的人")
+	}
+	b.say(map[string]any{"t": "seek", "pos": 50}) // 没进房间的人说了不算
+	a.say(map[string]any{"t": "join", "pos": 12.5, "playing": true})
+	if m := b.until(t, "有人开了房间", n("peers", 1)); m["in"] != false || m["pos"] != 12.5 || m["me"] != false || m["did"] != "join" {
+		t.Errorf("没进来的人看到的：%v", m)
+	}
+	b.say(map[string]any{"t": "join", "pos": 99, "playing": false})
+	if m := b.until(t, "两个人", n("peers", 2)); m["in"] != true || m["pos"] != 12.5 || m["playing"] != true {
+		t.Errorf("后来的跟着先来的：%v", m)
+	}
+	b.say(map[string]any{"t": "pause", "pos": 20})
+	if m := a.until(t, "对方暂停", func(m map[string]any) bool { return m["playing"] == false }); m["did"] != "pause" || m["me"] != false || m["pos"] != 20.0 {
+		t.Errorf("暂停：%v", m)
+	}
+	a.say(map[string]any{"t": "play", "pos": 20})
+	b.until(t, "继续", func(m map[string]any) bool { return m["playing"] == true })
+	a.say(map[string]any{"t": "stall"})
+	b.until(t, "有人卡了一起等", n("waiting", 1))
+	a.say(map[string]any{"t": "ready"})
+	b.until(t, "好了一起走", n("waiting", 0))
+	a.say(map[string]any{"t": "stall"}) // 一直不好：最多等 8 秒。这期间两边都要有声音，不然先被当成不在
+	b.until(t, "又卡了", n("waiting", 1))
+	stop := make(chan bool)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(500 * time.Millisecond):
+				a.say(map[string]any{"t": "ping", "c": 1})
+				b.say(map[string]any{"t": "ping", "c": 1})
+			}
+		}
+	}()
+	t0 := time.Now()
+	b.until(t, "不再等了", n("waiting", 0))
+	if d := time.Since(t0); d < 7*time.Second {
+		t.Errorf("才等了 %v", d)
+	}
+	close(stop)
+	a.pc.Close()
+	b.until(t, "对方走了", n("peers", 1))
+	b.say(map[string]any{"t": "leave"})
+	b.until(t, "我也退出", n("peers", 0))
+	select {
+	case m := <-member.st:
+		t.Errorf("成员登录没有房间：%v", m)
+	default:
 	}
 }

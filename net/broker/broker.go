@@ -59,6 +59,7 @@ func (p *peer) send(m Msg) error {
 type Broker struct {
 	mu      sync.Mutex
 	servers map[string]*peer    // 指纹 → 在线的服务器
+	short   map[string]string   // 指纹前 10 位 → 指纹（分享链接里只有这么多）
 	waiting map[uint64]chan Msg // 询问编号 → 等答复的设备
 	nextID  atomic.Uint64
 	Stats   struct{ Dials, Answers, Offline, Web atomic.Uint64 }
@@ -66,7 +67,7 @@ type Broker struct {
 }
 
 func New() *Broker {
-	return &Broker{servers: map[string]*peer{}, waiting: map[uint64]chan Msg{}}
+	return &Broker{servers: map[string]*peer{}, short: map[string]string{}, waiting: map[uint64]chan Msg{}}
 }
 
 // Serve 在 ln 上接受连接，直到 ctx 结束。
@@ -128,6 +129,9 @@ func (b *Broker) handle(c *tls.Conn) {
 			b.mu.Lock()
 			if b.servers[fp] == p {
 				delete(b.servers, fp)
+				if b.short[fp[:10]] == fp {
+					delete(b.short, fp[:10])
+				}
 			}
 			b.mu.Unlock()
 		}
@@ -151,6 +155,9 @@ func (b *Broker) handle(c *tls.Conn) {
 			}
 			p.web = len(m.Cands) > 0 && m.Cands[0] == "web"
 			b.servers[fp] = p
+			if b.short[fp[:10]] == "" {
+				b.short[fp[:10]] = fp
+			}
 			b.mu.Unlock()
 			registered = true
 			p.send(Msg{T: "pong"})

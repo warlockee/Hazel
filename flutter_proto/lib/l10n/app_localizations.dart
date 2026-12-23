@@ -2086,12 +2086,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已复制分享链接'**
   String get shareCopied;
-
-  /// No description provided for @shareText.
-  ///
-  /// In zh, this message translates to:
-  /// **'《{title}》，点开就能看：'**
-  String shareText(String title);
 }
 
 class _AppLocalizationsDelegate

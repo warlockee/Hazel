@@ -1,17 +1,19 @@
 // 分享页：打开就放那一部片；看完了想看更多，写明理由找主人要。
-// 地址 /s/#<服务器指纹>.<分享编号>.<密钥>：# 后面的内容浏览器不会发给本站。
+// 地址 hazel.direct/s/#<服务器指纹前 10 位><分享编号 4><密钥 12>：# 后面的内容浏览器不会发给本站。
 import { Link } from "./share-link.js";
 import { Player, ready } from "./share-player.js";
+import { Together } from "./share-together.js";
 import { $, H, T, act, box, copy, el, left, painting, store, talk, when, why } from "./share-ui.js";
 
 if (location.pathname === "/s") location.replace("/s/" + location.search + location.hash);
-const [, fp, id, secret] = /^#([a-z2-7]{52})\.([0-9A-Za-z]{8})\.([0-9A-Za-z]{22})$/.exec(location.hash) || [];
+const [, fp, id, secret] = /^#([a-z2-7]{10})([0-9A-Za-z]{4})([0-9A-Za-z]{12})$/.exec(location.hash) || [];
 addEventListener("hashchange", () => location.reload());
 const more = $("more"), words = el("div"); more.hidden = true; more.classList.add("ask"); more.append(words, painting("tree"));
 let me = store.get("hz-me"); if (!/^[0-9a-f]{32}$/.test(me || "")) { me = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join(""); store.set("hz-me", me); }
 const base = `/k/s-${id}-${secret}`, api = (p, body) => link.json(`${base}/share/guest/${p}${p.includes("?") ? "&" : "?"}g=${me}`, body);
-const link = new Link({ fp, id: "s:" + id, secret, lang: T("zh-CN", "en") }), player = new Player(link, $("screen"));
+const link = new Link({ fp, id: "s:" + id, secret, lang: T("zh-CN", "en"), together: true }), player = new Player(link, $("screen"));
 window.hz = { link, player };
+let tg;
 let info, asking = false;
 
 const stop = (e) => { player.say(why(e)); if (!["expired", "denied", "browser", "old"].includes(e.message) && !e.said) $("by").replaceChildren(el("button", { className: "plain", type: "button", onclick: () => location.reload() }, T("再试一次", "Try again"))); };
@@ -75,7 +77,8 @@ async function refresh() { if (document.hidden || link.busy || info?.request?.st
     } });
     playing.catch((e) => info?.state === "ok" && stop(e));
     info = await first; head(); finePrint(); wants(false);
-    if (info.state !== "ok") { player.stop(); player.say({ full: T(`这条链接已经在 5 台设备上打开过了。请 ${info.by} 再发一条给你。`, `This link has already been opened on 5 devices. Ask ${info.by} for a new one.`), gone: T("这部片已经不在对方的片库里了。", "This film is no longer in their library."), expired: why({ message: "expired" }) }[info.state]); }
+    if (info.state === "ok") tg = window.hz.tg = new Together(link, player, $("together"), $("screen"));
+    if (info.state !== "ok") { player.stop(); player.say({ full: T(`这条链接已经在 8 台设备上打开过了。请 ${info.by} 再发一条给你。`, `This link has already been opened on 8 devices. Ask ${info.by} for a new one.`), gone: T("这部片已经不在对方的片库里了。", "This film is no longer in their library."), expired: why({ message: "expired" }) }[info.state]); }
     else if (info.subs) link.json(info.subs).then((c) => player.cues(c)).catch(() => {});
     if (info.request?.state === "pending" || info.request?.state === "approved") wants();
     setInterval(refresh, 20000); document.addEventListener("visibilitychange", () => setTimeout(refresh, 1500));
