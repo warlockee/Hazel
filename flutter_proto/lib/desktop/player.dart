@@ -76,10 +76,10 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     deskDrawer.addListener(_onDrawer);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
     unawaited(runBench(slot: () => slot, next: next, alive: () => mounted));
-    if (smoke) {
+    if (smokeWatch) {
       _smokeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         final s = slot;
-        if (s != null && s.ready && s.ctl?.value.isPlaying == true) smokePlaying(s.film.title, s.position);
+        if (s != null && s.ready && s.ctl?.value.isPlaying == true) smokePlaying(s.film, s.position);
       });
     }
   }

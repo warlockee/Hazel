@@ -1,6 +1,8 @@
 // 冒烟测试用（桌面：.github/workflows/desktop.yml、scripts/desktop/build-mac.sh；iOS 模拟器：scripts/ios/）：只有设置了下面的环境变量才生效，平时什么都不做。
 //   HAZEL_SMOKE_SERVER  测试服务器地址（scripts/android/test-server.mjs --quick）
 //   HAZEL_SMOKE_CODE    连接码；没登录时自动登录
+//   HAZEL_SMOKE_OPEN    打开这条分享链接，放起来后写一行「open ok <秒数>」（从启动到画面真的往前走了 2 秒）；不用登录，也不用上面两个。
+//                       填 1：自己不打开，只等系统转来的那条（测「点链接唤起 App」用）
 //   HAZEL_SMOKE_OUT     视频真的放起来（过了 3 秒）后往这个文件写一行，CI 据此判断能放
 // iOS 上 Platform.environment 是空的，所以也认编译时的 --dart-define（同名，只有 SERVER 和 CODE）；
 // 这时报告写到应用自己的 tmp/hazel-smoke.txt（scripts/ios/sim-smoke.sh 从模拟器的应用目录里读）。
@@ -14,6 +16,7 @@ import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../lang.dart';
+import '../links.dart';
 import '../sharelink.dart';
 import '../store.dart';
 import '../tunnel.dart';
@@ -22,6 +25,9 @@ final _env = Platform.environment;
 String _get(String k, String fallback) => (_env[k] ?? '').isNotEmpty ? _env[k]! : fallback;
 final _server = _get('HAZEL_SMOKE_SERVER', const String.fromEnvironment('HAZEL_SMOKE_SERVER'));
 final bool smoke = _server.isNotEmpty;
+final _open = _get('HAZEL_SMOKE_OPEN', '');
+/// 播放页要不要每秒报一次放到哪了（见 smokePlaying）
+final bool smokeWatch = smoke || _open.isNotEmpty;
 /// 流畅度实测（desktop/bench.dart）要几部片：环境变量 HAZEL_BENCH，或者编译时的 --dart-define（iPhone / iPad 上只能这样给）
 final int benchFilms = int.tryParse(_env['HAZEL_BENCH'] ?? '') ?? const int.fromEnvironment('HAZEL_BENCH');
 /// 实测时指定第一部放哪部片（HAZEL_BENCH_FILM=<片的 id>）：查某一部片的毛病用
@@ -29,7 +35,7 @@ final int benchFilm = int.tryParse(_env['HAZEL_BENCH_FILM'] ?? '') ?? const int.
 
 /// 实测时关掉「音画分开存放的文件另开一路读声音」（HAZEL_BENCH_NOSPLIT=1）：量改之前是什么样
 final bool benchNoSplit = _env['HAZEL_BENCH_NOSPLIT'] == '1';
-final _out = _get('HAZEL_SMOKE_OUT', smoke || benchFilms > 0 ? '${Directory.systemTemp.path}/hazel-smoke.txt' : '');
+final _out = _get('HAZEL_SMOKE_OUT', smokeWatch || benchFilms > 0 ? '${Directory.systemTemp.path}/hazel-smoke.txt' : '');
 
 Future<void> smokeLogin() async {
   // 已经连着测试服务器就不用再登录；连着别的服务器要换成测试服务器
@@ -45,11 +51,28 @@ Future<void> smokeLogin() async {
   }
 }
 
-bool _played = false;
-void smokePlaying(String title, double pos) {
+final _openClock = Stopwatch();
+/// 界面出来以后调：打开 HAZEL_SMOKE_OPEN 给的分享链接（和系统转来的走同一条路）
+void smokeOpen() {
+  if (_open.isEmpty) return;
+  _openClock.start();
+  if (_open != '1') Links.handle(_open);
+}
+
+bool _played = false, _opened = false;
+double? _openedAt;
+void smokePlaying(Film film, double pos) {
+  if (film is ShareFilm) {
+    if (_open.isEmpty || _opened) return;
+    // 续播的一上来就不在 0 秒：看它有没有往前走
+    if (pos - (_openedAt ??= pos) < 2) return;
+    _opened = true;
+    smokeReport('open ok ${(_openClock.elapsedMilliseconds / 1000).toStringAsFixed(1)}');
+    return;
+  }
   if (!smoke || _played || pos < 3) return;
   _played = true;
-  smokeReport('playing "$title" at ${pos.toStringAsFixed(1)}s');
+  smokeReport('playing "${film.title}" at ${pos.toStringAsFixed(1)}s');
   if (Platform.isWindows || Platform.isMacOS) _smokeShare();
 }
 

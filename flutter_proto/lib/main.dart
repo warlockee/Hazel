@@ -63,6 +63,7 @@ Future<void> main() async {
   if (!isDesktop) Native.orientation('portrait');
   runApp(const App());
   Links.init();
+  smokeOpen();
 }
 
 class App extends StatefulWidget {

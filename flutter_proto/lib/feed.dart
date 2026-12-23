@@ -946,10 +946,10 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
     // 流畅度实测（手机 / 平板上用 --dart-define=HAZEL_BENCH=<几部片> 开）
     unawaited(runBench(slot: () => slot, next: () => _step(1), prev: () => _step(-1), alive: () => mounted));
     // 冒烟测试（iOS 模拟器靠环境变量开；安卓设不了环境变量，等于不开）
-    if (smoke) {
+    if (smokeWatch) {
       _smokeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         final s = slot;
-        if (s != null && s.ready && s.ctl?.value.isPlaying == true) smokePlaying(s.film.title, s.position);
+        if (s != null && s.ready && s.ctl?.value.isPlaying == true) smokePlaying(s.film, s.position);
       });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
