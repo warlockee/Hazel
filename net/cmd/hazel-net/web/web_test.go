@@ -49,10 +49,11 @@ func setup(t *testing.T) *tester {
 	}}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	pc, err := net.ListenUDP("udp", nil) // 和正式的一样：所有网卡、IPv4 IPv6 都收
+	ep, err := core.NewEndpoint(ctx, ":0") // 和正式的一样：同一个端口，QUIC 和浏览器共用
 	if err != nil {
 		t.Fatal(err)
 	}
+	pc := ep.WebConn()
 	if err := x.Start(ctx, pc, func() core.WebAddrs {
 		return core.WebAddrs{LAN: []netip.AddrPort{netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(pc.LocalAddr().(*net.UDPAddr).Port))}}
 	}); err != nil {

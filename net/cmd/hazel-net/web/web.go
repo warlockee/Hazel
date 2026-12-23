@@ -74,7 +74,7 @@ type Server struct {
 
 func (s *Server) Start(ctx context.Context, conn net.PacketConn, addrs func() core.WebAddrs) error {
 	s.ctx, s.conn, s.addrs, s.peers, s.knocks = ctx, conn, addrs, map[*peer]bool{}, make(chan struct{}, 2)
-	mux := ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: conn})
+	mux := oneAddr{ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: conn})}
 	se := webrtc.SettingEngine{}
 	se.SetSCTPMaxReceiveBufferSize(1 << 20)
 	se.SetSCTPMinCwnd(1 << 20) // 路上放多少由 pace 管，别让它自带的那套（慢启动、丢一个包减半）再卡一道
@@ -105,6 +105,35 @@ type offer struct {
 }
 
 func reject(why string) string { return `{"err":"` + why + `"}` }
+
+// oneAddr：所有网卡共用一个端口时，IPv4、IPv6 各只报一个地址（系统默认出口的那个），其余的由 addCands 写进回话。
+// 不这样的话 pion 给每张网卡各建一个候选，却共用同一条收包队列，回包随机落到其中一个头上、和发出去的对不上，
+// 网卡多的机器（装了 Docker、虚拟机）要试好几秒才碰对。
+type oneAddr struct{ *ice.UDPMuxDefault }
+
+func (m oneAddr) GetListenAddresses() (out []net.Addr) {
+	all := m.UDPMuxDefault.GetListenAddresses()
+	for _, to := range []string{"192.0.2.1:9", "[2001:4860:4860::8888]:9"} {
+		v4 := to[0] != '['
+		var ip net.IP
+		if c, err := net.Dial("udp", to); err == nil { // UDP 的「连接」只查路由表，不发包
+			ip = c.LocalAddr().(*net.UDPAddr).IP
+			c.Close()
+		} else if !v4 {
+			continue // 没有 IPv6 出口
+		}
+		for _, a := range all {
+			if u, ok := a.(*net.UDPAddr); ok && (u.IP.To4() != nil) == v4 && (ip == nil || u.IP.Equal(ip)) {
+				out = append(out, u)
+				break
+			}
+		}
+	}
+	if len(out) == 0 {
+		return all
+	}
+	return out
+}
 
 // Answer 处理浏览器交来的一份连接信息。平时就一份；浏览器那头的路由器给每个目的地换端口（很多手机网络是这样）时，
 // 它一次开几十个口子、交来几十份，这头往它的公网地址批量敲门——敲中其中一个口子现在用的端口，自家路由器就放它进来了。

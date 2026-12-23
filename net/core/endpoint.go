@@ -156,8 +156,12 @@ func (e *Endpoint) toWeb(b []byte, from *net.UDPAddr) {
 	if w == nil {
 		return
 	}
+	ip := from.IP
+	if v4 := ip.To4(); v4 != nil {
+		ip = v4 // 双栈套接字给的 IPv4 来源写成 ::ffff:x.x.x.x，WebRTC 那层会当成 IPv6，对不上号
+	}
 	select {
-	case w.in <- webPacket{append([]byte(nil), b...), &net.UDPAddr{IP: from.IP, Port: from.Port, Zone: from.Zone}}:
+	case w.in <- webPacket{append([]byte(nil), b...), &net.UDPAddr{IP: ip, Port: from.Port, Zone: from.Zone}}:
 	default: // 收不过来就丢，上层会重发
 	}
 }
