@@ -129,7 +129,6 @@ const (
 // Spray 朝 ip 的 n 个随机端口各发一个打洞包，在 d 时间内均匀发完。对方是 hard 型时用：
 // 它开了很多端口等着，我们碰上其中任何一个，那条路就通了。
 func (e *Endpoint) Spray(ctx context.Context, ip netip.Addr, n int, d time.Duration) {
-	ping := append(append([]byte{}, punchMark...), punchPing)
 	perm := rand.Perm(65536 - 1024)
 	if n > len(perm) {
 		n = len(perm)
@@ -137,7 +136,7 @@ func (e *Endpoint) Spray(ctx context.Context, ip netip.Addr, n int, d time.Durat
 	const burst = 16
 	gap := d / time.Duration(n/burst+1)
 	for i := 0; i < n; i++ {
-		e.Tr.WriteTo(ping, net.UDPAddrFromAddrPort(netip.AddrPortFrom(ip, uint16(1024+perm[i]))))
+		e.knock(net.UDPAddrFromAddrPort(netip.AddrPortFrom(ip, uint16(1024+perm[i]))))
 		if i%burst == burst-1 {
 			select {
 			case <-time.After(gap):
@@ -172,8 +171,6 @@ func PunchMany(ctx context.Context, n int, targets []netip.AddrPort, d time.Dura
 	if len(socks) == 0 {
 		return nil, netip.AddrPort{}, errors.New("开不了端口")
 	}
-	ping := append(append([]byte{}, punchMark...), punchPing)
-	pong := append(append([]byte{}, punchMark...), punchPong)
 	for _, pc := range socks {
 		go func() {
 			buf := make([]byte, 64)
@@ -182,9 +179,9 @@ func PunchMany(ctx context.Context, n int, targets []netip.AddrPort, d time.Dura
 				if err != nil {
 					return
 				}
-				if k == len(punchMark)+1 && string(buf[:len(punchMark)]) == string(punchMark) {
-					if buf[len(punchMark)] == punchPing {
-						pc.WriteToUDPAddrPort(pong, from)
+				if ping, ours := isKnock(buf[:k]); ours {
+					if ping {
+						pc.WriteToUDPAddrPort(StunReply(buf[:20], unmapped(from)), from)
 					}
 					select {
 					case win <- hit{pc, netip.AddrPortFrom(from.Addr().Unmap(), from.Port())}:
@@ -207,7 +204,7 @@ func PunchMany(ctx context.Context, n int, targets []netip.AddrPort, d time.Dura
 	for {
 		for _, pc := range socks { // 反复发：既占住端口，也让对方的回包能进来
 			for _, t := range targets {
-				pc.WriteToUDPAddrPort(ping, t)
+				pc.WriteToUDPAddrPort(knockPing(), t)
 			}
 		}
 		select {
@@ -223,7 +220,7 @@ func PunchMany(ctx context.Context, n int, targets []netip.AddrPort, d time.Dura
 }
 
 // NewEndpointConn 把一个已经打通的 UDP 端口变成 Endpoint（之后 QUIC 就跑在它上面）。
-func NewEndpointConn(ctx context.Context, pc net.PacketConn) *Endpoint {
+func NewEndpointConn(ctx context.Context, pc *net.UDPConn) *Endpoint {
 	e := &Endpoint{
 		Tr:    &quic.Transport{Conn: pc},
 		stun:  map[string]chan netip.AddrPort{},

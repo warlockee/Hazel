@@ -15,26 +15,15 @@ import (
 
 const stunMagic = 0x2112A442
 
-// 打洞包：首字节高两位为 0（quic-go 据此当作非 QUIC 包），后面是固定标记。
-// 它不携带任何秘密，只用来在两边的 NAT 上打开通路；身份校验全在随后的 QUIC 握手里。
-var punchMark = []byte{0x00, 'H', 'Z', 'P', '1'}
-
-const (
-	punchPing = 1
-	punchPong = 2
-)
-
 // Endpoint 是一个本地 UDP 端口：QUIC、STUN 探测、打洞包都走它。
 type Endpoint struct {
 	Tr *quic.Transport
 
 	mu    sync.Mutex
 	stun  map[string]chan netip.AddrPort
-	hold  time.Time           // 在这之前不朝外网地址拨：先让换了外形的那个口子试（见 mask.go）
 	seen  chan netip.AddrPort // 收到过打洞包的对端地址（实际观察到的，可能与对方自报的不同）
 	known map[netip.AddrPort]bool
-	mask  *maskSide // 非空：也接换了外形的连接（见 mask.go）
-	web   *webConn  // 非空：浏览器直连（WebRTC）也走这个端口
+	web   *webConn // 非空：浏览器直连（WebRTC）也走这个端口
 }
 
 // webConn 把同一个 UDP 端口借给浏览器直连用：WebRTC 的包（STUN 请求、DTLS）首字节高两位都是 0，quic-go 会当成非 QUIC 包交出来，
@@ -114,21 +103,13 @@ func (e *Endpoint) loop(ctx context.Context) {
 		if !ok {
 			continue
 		}
-		e.mu.Lock()
-		mask := e.mask
-		e.mu.Unlock()
-		if mask != nil {
-			if in, ok := unmask(b); ok {
-				mask.give(in, ua)
-				continue
-			}
-		}
 		ap := ua.AddrPort()
 		ap = netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port())
+		ping, ours := isKnock(b)
 		switch {
-		case len(b) == len(punchMark)+1 && string(b[:len(punchMark)]) == string(punchMark):
-			if b[len(punchMark)] == punchPing {
-				e.Tr.WriteTo(append(append([]byte{}, punchMark...), punchPong), ua)
+		case ours:
+			if ping {
+				e.Tr.WriteTo(StunReply(b[:20], ap), ua)
 			}
 			e.mu.Lock()
 			first := !e.known[ap]
@@ -212,11 +193,10 @@ func (e *Endpoint) Reflexive(ctx context.Context, server net.Addr) (netip.AddrPo
 
 // Punch 在 d 时间内反复向 addrs 发打洞包：前 2 秒每 50 毫秒一次，之后每 500 毫秒一次。
 func (e *Endpoint) Punch(ctx context.Context, addrs []netip.AddrPort, d time.Duration) {
-	ping := append(append([]byte{}, punchMark...), punchPing)
 	start := time.Now()
 	for time.Since(start) < d && ctx.Err() == nil {
 		for _, a := range addrs {
-			e.Tr.WriteTo(ping, net.UDPAddrFromAddrPort(a))
+			e.knock(net.UDPAddrFromAddrPort(a))
 		}
 		gap := 50 * time.Millisecond
 		if time.Since(start) > 2*time.Second {
@@ -290,16 +270,9 @@ func (e *Endpoint) DialRace(ctx context.Context, cands []netip.AddrPort, id *Ide
 			return
 		}
 		tried[ap] = true
+		e.knock(net.UDPAddrFromAddrPort(ap)) // 每条新路的头一个包必须是它，见 knock.go
 		pending++
 		go func() {
-			if d := time.Until(e.hold); d > 0 && isWAN(ap) {
-				select {
-				case <-time.After(d):
-				case <-ctx.Done():
-					out <- res{nil, ap, via, ctx.Err()}
-					return
-				}
-			}
 			c, err := Dial(ctx, e.Tr, net.UDPAddrFromAddrPort(ap), id.ClientTLS(serverFP))
 			out <- res{c, ap, via, err}
 		}()
