@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quic-go/quic-go"
+	"hazel.direct/net/core/quic"
 )
 
 // 这一侧所在网络对 UDP 的处理方式，决定打洞该怎么打。

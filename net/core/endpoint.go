@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quic-go/quic-go"
+	"hazel.direct/net/core/quic"
 )
 
 const stunMagic = 0x2112A442

@@ -27,7 +27,7 @@ macos)
   for a in arm64 amd64; do
     c=$a; [ $a = amd64 ] && c=x86_64
     GOOS=darwin GOARCH=$a CC="clang -arch $c" CGO_CFLAGS="-mmacosx-version-min=$MIN" CGO_LDFLAGS="-mmacosx-version-min=$MIN" \
-      "$GO" build -buildmode=c-shared -ldflags "-s -w" -o "$T/$a.dylib" ./mobile
+      "$GO" build -tags app -buildmode=c-shared -ldflags "-s -w" -o "$T/$a.dylib" ./mobile
   done
   mkdir -p "$(dirname "$OUT")"
   lipo -create "$T/arm64.dylib" "$T/amd64.dylib" -output "$OUT"
@@ -40,7 +40,7 @@ ios|iossim)
   SYSROOT=$(xcrun --sdk $SDK --show-sdk-path); CLANG=$(xcrun --sdk $SDK -f clang)
   FLAGS="-target $TARGET -isysroot $SYSROOT"
   GOOS=ios GOARCH=arm64 CC="$CLANG" CGO_CFLAGS="$FLAGS" CGO_LDFLAGS="$FLAGS" \
-    "$GO" build -buildmode=c-archive -ldflags "-s -w" -o "$T/libhazelnet.a" ./mobile
+    "$GO" build -tags app -buildmode=c-archive -ldflags "-s -w" -o "$T/libhazelnet.a" ./mobile
   FW="$OUT/hazelnet.framework"; rm -rf "$FW"; mkdir -p "$FW"
   "$CLANG" $FLAGS -dynamiclib -Wl,-all_load "$T/libhazelnet.a" -framework CoreFoundation -framework Security -lresolv \
     -install_name @rpath/hazelnet.framework/hazelnet -Wl,-dead_strip_dylibs -o "$FW/hazelnet"

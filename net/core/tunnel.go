@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quic-go/quic-go"
+	"hazel.direct/net/core/quic"
 )
 
 // quicConf：窗口按高码率视频放大（默认窗口在高延迟链路上会限速）。
@@ -221,6 +221,7 @@ func serve(ctx context.Context, tr *quic.Transport, tlsConf *tls.Config, up http
 	defer srv.Close()
 
 	streams := func(conn *quic.Conn) {
+		quic.Tune(conn)
 		dev, _ := PeerFingerprint(conn.ConnectionState().TLS)
 		go watchRevoked(conn.Context().Done(), conn.ConnectionState().TLS, func() { conn.CloseWithError(1, "revoked") })
 		for {

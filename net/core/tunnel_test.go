@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quic-go/quic-go"
+	"hazel.direct/net/core/quic"
 )
 
 // pattern 是一个按偏移可算出内容的“文件”，用来核对 Range 取回的字节对不对。

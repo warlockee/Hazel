@@ -24,7 +24,7 @@ $rel = Join-Path $proj 'build\windows\x64\runner\Release'
 Write-Host "== 网络核心（hazelnet.dll）"
 Push-Location (Join-Path $root 'net')
 $env:CGO_ENABLED = '1'; $env:CC = 'gcc'
-Run go build -buildmode=c-shared -trimpath -ldflags '-s -w -extldflags "-static"' -o "$rel\hazelnet.dll" ./mobile
+Run go build -tags app -buildmode=c-shared -trimpath -ldflags '-s -w -extldflags "-static"' -o "$rel\hazelnet.dll" ./mobile
 Remove-Item "$rel\hazelnet.h" -ErrorAction SilentlyContinue
 Pop-Location
 

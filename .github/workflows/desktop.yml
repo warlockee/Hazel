@@ -55,7 +55,7 @@ jobs:
       - name: 网络核心（hazelnet.dll）
         run: |
           OUT="$PWD/build/windows/x64/runner/Release"
-          (cd ../net && CGO_ENABLED=1 go build -buildmode=c-shared -trimpath -ldflags '-s -w -extldflags "-static"' -o "$OUT/hazelnet.dll" ./mobile)
+          (cd ../net && CGO_ENABLED=1 go build -tags app -buildmode=c-shared -trimpath -ldflags '-s -w -extldflags "-static"' -o "$OUT/hazelnet.dll" ./mobile)
           rm -f "$OUT/hazelnet.h"
           ls -la "$OUT/hazelnet.dll"
           objdump -p "$OUT/hazelnet.dll" | grep "DLL Name" | sort -u

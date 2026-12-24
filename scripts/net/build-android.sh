@@ -13,7 +13,7 @@ for a in "arm64 aarch64-linux-android24-clang arm64-v8a" "amd64 x86_64-linux-and
   set -- $a
   mkdir -p "$OUT/$3"
   (cd net && CGO_ENABLED=1 GOOS=android GOARCH=$1 GOARM=7 CC="$TC/$2" \
-    go build -buildmode=c-shared -trimpath -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o "../$OUT/$3/libhazelnet.so" ./mobile)
+    go build -tags app -buildmode=c-shared -trimpath -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o "../$OUT/$3/libhazelnet.so" ./mobile)
   rm -f "$OUT/$3/libhazelnet.h"
   ls -la "$OUT/$3/libhazelnet.so" | awk '{printf "%s %.1f MB\n", $9, $5/1048576}'
 done
