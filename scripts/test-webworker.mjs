@@ -89,3 +89,15 @@ test("分享页劝人用播放器的那一条：唤起 App 不用给 CSP 开口�
   assert.equal(is(I), "ios"); assert.equal(is(I + " MicroMessenger/8.0.60"), "ios+chat"); assert.equal(is(M, { platform: "MacIntel", maxTouchPoints: 5 }), "ios"); assert.equal(is(M, { platform: "MacIntel" }), "mac");
   assert.equal(is("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"), "win"); assert.equal(is("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"), ""); assert.equal(is("Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36"), "");
 });
+
+test("牵线从本站转过去：只转 POST，地址和正文原样；别的方法、别的域名不管", async () => {
+  const old = globalThis.fetch; let got; globalThis.fetch = (u, o) => ((got = [u, o]), new Response("{}"));
+  try {
+    for (const h of ["hazel.direct", "get.hazel.direct"]) {
+      await get(`https://${h}/signal?s=abcdefghij`, { method: "POST", body: "{}", headers: { "cf-connecting-ip": "203.0.113.7" } });
+      assert.equal(got[1].headers["x-hazel-client"], "203.0.113.7");
+      assert.equal(got[0], "https://signal.hazel.direct/web?s=abcdefghij"); assert.equal(got[1].method, "POST"); assert.equal(await new Response(got[1].body).text(), "{}");
+    }
+    got = null; await get("https://demo.hazel.direct/signal?s=abcdefghij", { method: "POST", body: "{}" }); assert.ok(got[0] instanceof Request);
+  } finally { globalThis.fetch = old; }
+});

@@ -55,7 +55,7 @@ for T in "$@"; do
       go build -trimpath -ldflags="-s -w $gui" -o "/out/HazelServer$exe" ./cmd/hazel-launcher
   fi
   # 服务端本身（和 Dockerfile 里拷的是同一批文件）
-  ( cd "$ROOT/nas-backend" && cp server.mjs faststart.mjs vmkv.mjs qr.mjs subtitles.mjs codes.mjs codes-lib.mjs i18n.mjs net.mjs shares.mjs setup-page.mjs translate-llm.mjs translate.py "$D/app/" && cp -r page "$D/app/" )
+  ( cd "$ROOT/nas-backend" && cp server.mjs faststart.mjs vmkv.mjs weave.mjs qr.mjs subtitles.mjs codes.mjs codes-lib.mjs i18n.mjs net.mjs shares.mjs setup-page.mjs translate-llm.mjs translate.py "$D/app/" && cp -r page "$D/app/" )
   mv "$D/hazel-net$exe" "$D/app/"
   echo "$V" > "$D/VERSION"
   { echo "Hazel server $V — https://github.com/warlockee/Hazel"; echo

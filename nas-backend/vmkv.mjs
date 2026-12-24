@@ -6,11 +6,11 @@
 // （试过拼成分片 MP4：播放器的解封装库在「往回跳再接着播」时会跳过中间的内容、一个分片一个分片地读过去，MKV 没有这个毛病。）
 import fsp from "node:fs/promises";
 
-const MAX_MOOV = 256 * 1024 * 1024;
+export const MAX_MOOV = 256 * 1024 * 1024;
 const MIN_CLUSTER_SEC = 2, MAX_CLUSTER_SEC = 30;
-const u32 = (b, o) => b.readUInt32BE(o);
+export const u32 = (b, o) => b.readUInt32BE(o);
 
-function* boxes(buf, start, end) {
+export function* boxes(buf, start, end) {
   for (let off = start; off + 8 <= end;) {
     let len = u32(buf, off), hdr = 8;
     const type = buf.toString("latin1", off + 4, off + 8);
@@ -21,9 +21,9 @@ function* boxes(buf, start, end) {
     off += len;
   }
 }
-const child = (buf, b, type) => { for (const c of boxes(buf, b.body, b.end)) if (c.type === type) return c; return null; };
+export const child = (buf, b, type) => { for (const c of boxes(buf, b.body, b.end)) if (c.type === type) return c; return null; };
 
-async function topBoxes(fd, size) {
+export async function topBoxes(fd, size) {
   const out = [], b = Buffer.alloc(16);
   for (let off = 0; off + 8 <= size && out.length < 64;) {
     await fd.read(b, 0, 16, off);
@@ -40,7 +40,7 @@ async function topBoxes(fd, size) {
 }
 
 /** 一条轨道的采样表展开成数组：每个采样的文件偏移、大小、解码时间、时长、显示时间差、是不是关键帧 */
-function parseTrak(buf, trak) {
+export function parseTrak(buf, trak) {
   const tkhd = child(buf, trak, "tkhd"), mdia = child(buf, trak, "mdia");
   const mdhd = mdia && child(buf, mdia, "mdhd"), hdlr = mdia && child(buf, mdia, "hdlr"), minf = mdia && child(buf, mdia, "minf");
   const stbl = minf && child(buf, minf, "stbl");
@@ -168,7 +168,7 @@ function codecOf(buf, t) {
 }
 
 /** 剪辑表（edts）换算成「显示时间要加多少」（轨道时间单位）；太复杂的返回 null */
-function editShift(buf, t, movieScale) {
+export function editShift(buf, t, movieScale) {
   const elst = t.edts && child(buf, t.edts, "elst");
   if (!elst) return 0;
   const v1 = buf[elst.body] === 1, n = u32(buf, elst.body + 4);

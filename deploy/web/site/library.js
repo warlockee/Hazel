@@ -34,7 +34,7 @@ async function enter(code) {
   code = normCode(code);
   link = new Link({ fp, id: "c:" + await codeId(code), secret: code, lang }); window.hz = { link };
   const sw = ready(link);
-  try { await link.open(); } catch (e) { throw ["denied", "expired"].includes(e.message) ? Object.assign(new Error(T("连接码不对，或者已经失效。", "That access code is wrong or no longer works.")), { said: true, code: true }) : e; }
+  try { await link.start(); } catch (e) { throw ["denied", "expired"].includes(e.message) ? Object.assign(new Error(T("连接码不对，或者已经失效。", "That access code is wrong or no longer works.")), { said: true, code: true }) : e; }
   link.watch(); await sw;
   token = (await link.json("/api/edge/request", { method: "POST", path: "/api/account/loginByPassword", body: btoa(JSON.stringify({ username: "web", password: code })) })).token;
   store.set("hz-lib-" + fp, code); store.set("hz-last", fp); history.replaceState(null, "", location.pathname + location.search + "#" + fp);

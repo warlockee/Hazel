@@ -127,6 +127,11 @@ func (b *Broker) WebHandler() http.Handler {
 }
 
 func clientIP(r *http.Request) string {
+	// 分享页经本站的 Worker 转来：牵线这头看到的来源都是同一个，真正的来源由 Worker 写在头里。
+	// Cf-Worker 是 Cloudflare 自己填的，外面来的请求带不进来
+	if v := r.Header.Get("X-Hazel-Client"); v != "" && r.Header.Get("Cf-Worker") == "hazel.direct" {
+		return v
+	}
 	if v := r.Header.Get("Cf-Connecting-Ip"); v != "" {
 		return v
 	}

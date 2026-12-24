@@ -23,6 +23,7 @@ import { faststartPlan, sendParts } from "./faststart.mjs";
 import { guestMay, openShares } from "./shares.mjs";
 import { setupAsset, setupHtml } from "./setup-page.mjs";
 import { keyTimes, vmkvPlan, sendVmkv } from "./vmkv.mjs";
+import { sendWeave, weavePlan } from "./weave.mjs";
 import { normCode, idOf, formatCode, addDevice, revokeDevice, listDevices, getDeviceCode } from "./codes-lib.mjs";
 import { langOf, localize } from "./i18n.mjs";
 import { startNet, pairProof, validFp } from "./net.mjs";
@@ -874,6 +875,8 @@ async function webPlay(v, ep, hls, raw) {   // hls：对方的浏览器只会放
 /** 直接放的那份 MP4 的关键帧时刻；拿不到就给空的（照常能拖，只是慢网上多等一会儿） */
 async function webKeys(v, ep) {
   const file = v.files[ep - 1], info = await probe(file).catch(() => null), prep = prepOf(v, ep), f = info && canDirectPlay(file, info) ? file : prep;
+  const woven = f && f === file ? await weavePlan(f, probeKey(f)) : null;
+  if (woven) return { keys: woven.keys };
   const plan = f && await vmkvPlan(f, f === prep ? `prep:${f}` : probeKey(f)).catch(() => null);
   return { keys: plan ? keyTimes(plan) : [] };
 }
@@ -1151,6 +1154,9 @@ const server = http.createServer(async (req, res) => {
       // 自带 mpv 的客户端（/media/vfile/）：MP4 / MOV 拼成虚拟 MKV，起播不用先下完整个索引（见 vmkv.mjs）
       const vplan = vfile && FASTSTART_EXT.has(m[3]) ? await vmkvPlan(file, probeKey(file)).catch(() => null) : null;
       if (vplan) return sendVmkv(req, res, vplan, { "Cache-Control": "no-store" });
+      // 浏览器（/media/file/）：声音和画面在文件里离得太远的，按时间交错好再给（见 weave.mjs）
+      const woven = !vfile && FASTSTART_EXT.has(m[3]) ? await weavePlan(file, probeKey(file)) : null;
+      if (woven) return sendWeave(req, res, woven, { "Cache-Control": "no-store" });
       const plan = FASTSTART_EXT.has(m[3]) ? await faststartPlan(file, probeKey(file), path.join(CACHE_DIR, "moov")).catch(() => null) : null;
       if (plan) return sendParts(req, res, plan, ctype, { "Cache-Control": "no-store" });
       return sendFile(req, res, file, ctype, { "Cache-Control": "no-store" });

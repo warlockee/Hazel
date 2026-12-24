@@ -34,8 +34,9 @@ export class Link {
   async offer(hs, knock) {
     const o = { id: this.id, sid: this.sid, sdps: hs.map((h) => h.pc.localDescription.sdp), knock, why: this.lost || "" }; // why：这次为什么重连，服务器记一笔
     o.mac = await this.sign("hazel-web/1", this.fp, o.id, o.sid, o.knock, ...o.sdps);
-    let a;
-    try { a = await (await fetch(`${SIGNAL}/web?s=${this.fp}`, { method: "POST", signal: AbortSignal.timeout(9000), body: JSON.stringify(o) })).json(); }
+    const body = JSON.stringify(o), ask = async (u, wait) => { await sleep(wait); if (a) return; return (await fetch(`${u}?s=${this.fp}`, { method: "POST", signal: AbortSignal.timeout(9000), body })).json(); };
+    let a; // 两秒半没回音，另一条路也问一遍，谁先回听谁的
+    try { a = await Promise.any(SIGNAL.map((u, i) => ask(u, i * 2500))); }
     catch { throw err(navigator.onLine === false ? "nonet" : "signal"); }
     if (a.err) throw err(a.err);
     if (a.mac !== await this.sign("hazel-web-answer/1", o.mac, ...a.sdps)) throw err("denied");
@@ -70,6 +71,10 @@ export class Link {
     pc.onconnectionstatechange = () => { if (this.pc === pc && pc.connectionState === "failed") this.redo("failed"); };
     if (win.sy) { this.sync = win.sy; this.syncEarly = win.early; this.onsync?.(win.sy, win.early); } // 一起看走的那条
     this.mark("open");
+  }
+  /** 第一次连：跨洋的网时不时断一小会儿，多试几次再说连不上。again(第几次)：正要再试 */
+  async start(again) {
+    for (let n = 1; ; n++) try { return await this.open(); } catch (e) { if (n >= 4 || !["signal", "unreachable", "nonet", "offline"].includes(e.message)) throw e; again?.(n); await sleep(n * 700); }
   }
   /** 第一次连上以后叫一次：盯着断线和换网络 */
   watch() {

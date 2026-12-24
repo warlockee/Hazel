@@ -45,7 +45,7 @@ const csp = /const CSP = "(.*)";/.exec(fs.readFileSync(path.join(root, "deploy/w
 http.createServer((q, r) => {
   const u = new URL(q.url, "http://x");
   if (u.pathname === "/web") return void q.pipe(https.request({ host: "127.0.0.1", port: P + 1, path: q.url, method: q.method, rejectUnauthorized: false, headers: { ...q.headers, "cf-connecting-ip": String(Math.random()) } }, (a) => { r.writeHead(a.statusCode, a.headers); a.pipe(r); }).on("error", () => r.writeHead(502).end()));
-  if (u.pathname === "/share-config.js") return r.writeHead(200, { "content-type": type[".js"] }).end(`export const SIGNAL = ""; export const STUN = ${JSON.stringify((process.env.WEB_STUN ?? stun).split(",").filter(Boolean))};`);
+  if (u.pathname === "/share-config.js") return r.writeHead(200, { "content-type": type[".js"] }).end(`export const SIGNAL = ["/web"]; export const STUN = ${JSON.stringify((process.env.WEB_STUN ?? stun).split(",").filter(Boolean))};`);
   if (u.pathname === "/_self/report") return void (async () => { let b = ""; for await (const c of q) b += c; console.log(b); r.writeHead(200).end(String(process.pid)); })(); // 报的人拿这个认出「已经换了一轮」
   if (u.pathname === "/_self/next") return r.writeHead(200).end(NEXT[+u.searchParams.get("n") + 1] || "");
   if (process.env.SELF && u.pathname === "/share-sw.js") return r.writeHead(200, { "content-type": type[".js"], "content-security-policy": csp }).end(fs.readFileSync(path.join(site, "share-sw.js"), "utf8") + `

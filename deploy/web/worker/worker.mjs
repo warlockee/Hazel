@@ -22,6 +22,8 @@ export default {
   fetch(request, env, ctx) {
     ctx.passThroughOnException();
     const url = new URL(request.url);
+    // 分享页的牵线：转给牵线服务，省得对方的浏览器再单独连一次
+    if (url.pathname === "/signal" && request.method === "POST" && pages.has(url.hostname)) return fetch("https://signal.hazel.direct/web" + url.search, { method: "POST", body: request.body, headers: { "content-type": "application/json", "x-hazel-client": request.headers.get("cf-connecting-ip") || "" } }); // 限流要按真正的来源算
     const f = pages.get(url.hostname)?.get(url.pathname) ?? (pages.has(url.hostname) ? assets.get(url.pathname) : undefined);
     if (!f || (request.method !== "GET" && request.method !== "HEAD")) return fetch(request);
     if (url.protocol === "http:") { url.protocol = "https:"; return Response.redirect(url.href, 302); }

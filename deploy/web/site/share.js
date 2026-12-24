@@ -70,7 +70,7 @@ async function refresh() { if (document.hidden || link.busy || info?.request?.st
   player.say(T("正在连接…", "Connecting…"));
   const sw = ready(link);
   try {
-    await link.open(); link.watch();
+    await link.start(() => player.say(T("网络不太稳，正在再试…", "The network is shaky. Trying again…"))); link.watch();
     const first = api("open"), playing = player.play({ id, keys: () => api("keys"), ask: async (sliced) => {
       const w = api(`play?hls=${sliced ? 1 : 0}`); w.catch(() => {}); // 两件事一起问，省一个来回
       const o = await first; if (o.state !== "ok") return new Promise(() => {});
