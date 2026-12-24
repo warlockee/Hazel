@@ -547,6 +547,16 @@ func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
 	if err != nil {
 		return fail(err)
 	}
+	// 走外网先用换了外形的口子（mask.go），它一秒没通再用原来的；局域网直接用原来的
+	em, _ := NewMaskedEndpoint(context.Background())
+	if em != nil {
+		ep.hold = t0.Add(maskFirst)
+		defer func() {
+			if ep != em { // 没用上它
+				em.Close()
+			}
+		}()
+	}
 	// 三件事同时进行：直接试上次记下的地址；探测自己的外部地址；连牵线服务。
 	// 记下的地址能通（同一局域网、VPN、服务器有公网入口）就不必等牵线，牵线服务连不上也不要紧。
 	type rr struct {
@@ -559,7 +569,7 @@ func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
 	if ku, kt := t.loadKnown(); len(ku)+len(kt) > 0 {
 		racing++
 		go func() {
-			r, err := t.race(ctx, ep, ku, kt)
+			r, err := t.race(ctx, ep, em, ku, kt)
 			results <- rr{r, err}
 		}()
 	}
@@ -584,7 +594,13 @@ func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
 		var nat NATInfo
 		mine := Offer{UDP: LocalCandidates(ep.LocalPort()), Pair: t.pairProof()}
 		if t.Stun != "" {
-			nat = ep.Classify(ctx, strings.Split(t.Stun, ","))
+			stun := strings.Split(t.Stun, ",")
+			out := make(chan netip.AddrPort, 1)
+			go func() { out <- em.outside(ctx, stun[0]) }() // 那个口子的外网地址也要告诉服务器，它才好朝这边打洞
+			nat = ep.Classify(ctx, stun)
+			if a := <-out; a.IsValid() {
+				mine.UDP = append(mine.UDP, a)
+			}
 			mine.NAT = nat.Kind
 			if nat.Addr.IsValid() {
 				mine.UDP = append([]netip.AddrPort{nat.Addr}, mine.UDP...)
@@ -646,7 +662,7 @@ func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
 			t.saveKnown(l.srv.UDP, l.srv.TCP)
 			racing++
 			go func() {
-				r, err := t.race(ctx, ep, l.srv.UDP, l.srv.TCP)
+				r, err := t.race(ctx, ep, em, l.srv.UDP, l.srv.TCP)
 				results <- rr{r, err}
 			}()
 			if l.srv.Obs.IsValid() && l.srv.bport != 0 && (l.nat.Kind == NATBlocked || t.ForceTCP) {
@@ -695,7 +711,7 @@ func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
 			for ; n > 0; n-- {
 				if x := <-results; x.err == nil {
 					x.r.Client.Close()
-					if x.r.Ep != nil {
+					if x.r.Ep != nil && x.r.Ep != em {
 						x.r.Ep.Close()
 					}
 				}
@@ -716,7 +732,7 @@ func (t *Tunnel) connect(ctx context.Context) (http.Handler, error) {
 		st.Path = "lan"
 	}
 	st.Connects++
-	if r.Winner.IsValid() && (r.Via == "direct" || r.Via == "punch" || r.Via == "tcp") {
+	if r.Winner.IsValid() && (r.Via == "direct" || r.Via == "punch" || r.Via == "mask" || r.Via == "tcp") {
 		t.AddKnown(r.Winner)
 	}
 	t.report(st)
@@ -770,15 +786,28 @@ func (t *Tunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // tcpHeadStart：QUIC 先跑这么久还没通，才开始同时试 TCP 退路（QUIC 通常 100 多毫秒就通）。
 const tcpHeadStart = 1200 * time.Millisecond
 
+// maskFirst：走外网时，换了外形的口子先跑这么久，还没通才用原来的样子
+const maskFirst = 1500 * time.Millisecond
+
 // race 让 QUIC（直达 + 打洞）和 TCP 退路竞速，先通的胜出，后到的关掉。
-func (t *Tunnel) race(ctx context.Context, ep *Endpoint, udp, tcp []netip.AddrPort) (*DialResult, error) {
+func (t *Tunnel) race(ctx context.Context, ep, em *Endpoint, udp, tcp []netip.AddrPort) (*DialResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	type res struct {
 		r   *DialResult
 		err error
 	}
 	n := 0
-	ch := make(chan res, 2+len(tcp))
+	ch := make(chan res, 3+len(tcp))
+	if wan := wanOnly(udp); em != nil && len(wan) > 0 && !t.ForceTCP {
+		n++
+		go func() {
+			r, err := em.DialRace(ctx, wan, t.ID, t.ServerFP, 8*time.Second)
+			if err == nil {
+				r.Ep, r.Via = em, "mask"
+			}
+			ch <- res{r, err}
+		}()
+	}
 	if len(udp) > 0 && !t.ForceTCP {
 		n++
 		go func() {
@@ -912,10 +941,18 @@ func (t *Tunnel) dialHard(ctx context.Context, targets []netip.AddrPort) (*DialR
 	if err != nil {
 		return nil, err
 	}
-	ep := NewEndpointConn(context.Background(), pc)
-	dctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	c, err := Dial(dctx, ep.Tr, net.UDPAddrFromAddrPort(peer), t.ID.ClientTLS(t.ServerFP))
+	mc := newMaskConn(pc) // 先换个外形，三秒没通再用原来的样子
+	ep := NewEndpointConn(context.Background(), mc)
+	var c *Client
+	for _, off := range []bool{false, true} {
+		mc.off.Store(off)
+		dctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		c, err = Dial(dctx, ep.Tr, net.UDPAddrFromAddrPort(peer), t.ID.ClientTLS(t.ServerFP))
+		cancel()
+		if err == nil {
+			break
+		}
+	}
 	if err != nil {
 		ep.Close()
 		return nil, err

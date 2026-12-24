@@ -223,7 +223,7 @@ func PunchMany(ctx context.Context, n int, targets []netip.AddrPort, d time.Dura
 }
 
 // NewEndpointConn 把一个已经打通的 UDP 端口变成 Endpoint（之后 QUIC 就跑在它上面）。
-func NewEndpointConn(ctx context.Context, pc *net.UDPConn) *Endpoint {
+func NewEndpointConn(ctx context.Context, pc net.PacketConn) *Endpoint {
 	e := &Endpoint{
 		Tr:    &quic.Transport{Conn: pc},
 		stun:  map[string]chan netip.AddrPort{},

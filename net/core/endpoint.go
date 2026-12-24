@@ -30,9 +30,11 @@ type Endpoint struct {
 
 	mu    sync.Mutex
 	stun  map[string]chan netip.AddrPort
+	hold  time.Time           // 在这之前不朝外网地址拨：先让换了外形的那个口子试（见 mask.go）
 	seen  chan netip.AddrPort // 收到过打洞包的对端地址（实际观察到的，可能与对方自报的不同）
 	known map[netip.AddrPort]bool
-	web   *webConn // 非空：浏览器直连（WebRTC）也走这个端口
+	mask  *maskSide // 非空：也接换了外形的连接（见 mask.go）
+	web   *webConn  // 非空：浏览器直连（WebRTC）也走这个端口
 }
 
 // webConn 把同一个 UDP 端口借给浏览器直连用：WebRTC 的包（STUN 请求、DTLS）首字节高两位都是 0，quic-go 会当成非 QUIC 包交出来，
@@ -111,6 +113,15 @@ func (e *Endpoint) loop(ctx context.Context) {
 		ua, ok := from.(*net.UDPAddr)
 		if !ok {
 			continue
+		}
+		e.mu.Lock()
+		mask := e.mask
+		e.mu.Unlock()
+		if mask != nil {
+			if in, ok := unmask(b); ok {
+				mask.give(in, ua)
+				continue
+			}
 		}
 		ap := ua.AddrPort()
 		ap = netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port())
@@ -281,6 +292,14 @@ func (e *Endpoint) DialRace(ctx context.Context, cands []netip.AddrPort, id *Ide
 		tried[ap] = true
 		pending++
 		go func() {
+			if d := time.Until(e.hold); d > 0 && isWAN(ap) {
+				select {
+				case <-time.After(d):
+				case <-ctx.Done():
+					out <- res{nil, ap, via, ctx.Err()}
+					return
+				}
+			}
 			c, err := Dial(ctx, e.Tr, net.UDPAddrFromAddrPort(ap), id.ClientTLS(serverFP))
 			out <- res{c, ap, via, err}
 		}()

@@ -175,6 +175,7 @@ func (h *Host) Run(ctx context.Context) error {
 			h.logf("收到对端打洞包，来源=%s，来源端口 %d", kind, ap.Port())
 		}
 	}()
+	go serve(ctx, ep.Masked(), tlsConf, up, false)
 	go serve(ctx, ep.Tr, tlsConf, up, false)
 	var onWeb func(string) string
 	if h.Web != nil {

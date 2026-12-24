@@ -3,8 +3,8 @@ import { H, T, el } from "./share-ui.js";
 
 /** iPhone 版上架后把 App Store 的地址写在这里，iPhone / iPad 就跟别的设备一样有「下载」；空着就只问「已经装了？」 */
 const STORE = "";
-/** 认分享链接的那一版 App（1.9.47）能下载了才打开：装着旧版的人点了没反应 */
-const LIVE = true;
+/** 关着：国内网络会掐断 App 的直连（2026-12-24 实测 28 次连上 4 次），修好再打开 */
+const LIVE = false;
 const PAGE = "https://get.hazel.direct/" + T("?lang=zh", "");
 
 /** 什么设备；chat：聊天软件自带的浏览器，唤不起 App 也下不了安装包（安卓的 WebView 还会整页跳成错误页） */
