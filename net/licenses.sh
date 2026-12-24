@@ -7,3 +7,4 @@ go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}
   found=; for f in "$dir"/LICENSE* "$dir"/COPYING* "$dir"/NOTICE*; do [ -f "$f" ] && { cat "$f"; found=1; }; done
   [ -n "$found" ] || { echo "没有找到 $path 的许可文件" >&2; exit 1; }
 done
+echo; echo "──────── hazel-net: BBR congestion control, from github.com/apernet/hysteria v2.14.1 ────────"; cat ../../core/bbr/LICENSE

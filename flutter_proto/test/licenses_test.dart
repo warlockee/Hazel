@@ -53,7 +53,9 @@ void main() {
   test('网络内核 go.mod 里的每个模块都有条目，版本一致', () {
     final mods = RegExp(r'^\s+(\S+\.\S+/\S+)\s+(v\S+)', multiLine: true).allMatches(File('../net/go.mod').readAsStringSync()).toList();
     expect(mods.length, greaterThan(5));
-    for (final m in mods) {
+    // 只有服务器用到的，App 里没有（scripts/licenses.py 里有同一份）
+    const serverOnly = {'github.com/apernet/quic-go', 'github.com/andybalholm/brotli', 'github.com/klauspost/compress', 'github.com/refraction-networking/utls'};
+    for (final m in mods.where((m) => !serverOnly.contains(m.group(1)))) {
       expect(texts.any((t) => t.contains('\n${m.group(1)}@${m.group(2)}\n')), isTrue, reason: '${m.group(1)}@${m.group(2)}（重跑 scripts/licenses.py）');
     }
   });

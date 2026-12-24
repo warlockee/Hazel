@@ -76,10 +76,15 @@ def pinned():
     return out
 
 
+# net/go.mod 里只有服务器用到的：它们的许可在服务器安装包自己的清单里（net/licenses.sh）。test/licenses_test.dart 里有同一份
+SERVER_ONLY = {"github.com/apernet/quic-go", "github.com/andybalholm/brotli", "github.com/klauspost/compress", "github.com/refraction-networking/utls"}
+
+
 def gomods():
-    """net/go.mod 里的模块（直接和间接的都算，都编进了 hazelnet）：[(路径, 版本)]，外加 Go 自己的版本。"""
+    """编进 App 网络内核的模块：[(路径, 版本)]，外加 Go 自己的版本。只有服务器用的（net/core/quic/server.go）不算。"""
     text = open(os.path.join(ROOT, "net", "go.mod"), encoding="utf-8").read()
     mods = re.findall(r"^\s+(\S+\.\S+/\S+)\s+(v\S+)", text, re.M)
+    mods = [m for m in mods if m[0] not in SERVER_ONLY]
     return mods, re.search(r"^go\s+(\S+)", text, re.M).group(1)
 
 
