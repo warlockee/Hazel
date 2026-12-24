@@ -45,6 +45,10 @@ class AndroidVideoController extends PlatformVideoController {
     }
   }
 
+  /// Hazel：发出去，等内核办完了再来说。上面那个 setProperty 是让界面线程站着等的，而换画面输出要拆掉重建（几十到几百毫秒）：
+  /// 准备下一部、它的尺寸和上回用这个播放器放的那部不一样时，正在放的那部就跟着停这么久
+  Future<void> _set(String key, String value) => platform.command(['set', key, value], waitForInitialization: false);
+
   /// Listener for updating the --wid property.
   Future<void> widListener() {
     return lock.synchronized(() async {
@@ -56,9 +60,8 @@ class AndroidVideoController extends PlatformVideoController {
       final voValue = widValue == '0' ? 'null' : configuration.vo!;
       final vidValue = widValue == '0' ? 'no' : 'auto';
       // It is important to re-initialize --vo after --android-surface-size.
-      await setProperty('vo', 'null');
-      await setProperties(
-        {
+      await _set('vo', 'null');
+      for (final e in {
           // ORDER IS IMPORTANT.
           'android-surface-size': androidSurfaceSizeValue,
           'wid': widValue,
@@ -66,8 +69,9 @@ class AndroidVideoController extends PlatformVideoController {
           // It is important to re-initialize --vid in-case of --vo=mediacodec_embed.
           // Not doing so causes error "Could not open codec." & video never gets rendered.
           if (configuration.vo == 'mediacodec_embed') 'vid': vidValue,
-        },
-      );
+      }.entries) {
+        await _set(e.key, e.value);
+      }
       // Instead of seeking to the start (Duration.zero), seek to the current playback position
       // without jumping the user to the start of the media.
       final currentPosition = player.state.position;

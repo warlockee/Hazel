@@ -76,6 +76,7 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     deskDrawer.addListener(_onDrawer);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
     unawaited(runBench(slot: () => slot, next: next, alive: () => mounted));
+    if (swipeProbe) unawaited(autoSwipe(() => slot, next, () => mounted));
     if (smokeWatch) {
       _smokeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         final s = slot;
@@ -149,6 +150,7 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     widget.onIndex?.call(i, widget.films[i]);
     if (i >= widget.films.length - 3) widget.onNeedMore?.call();
     _sync();
+    if (swipeProbe) unawaited(probeSwipe(() => slot, () => mounted));
   }
 
   void lock() => setState(() => locked = true);

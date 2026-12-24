@@ -25,6 +25,7 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 import '../iosdiag.dart';
 import '../api.dart' show appName;
 import '../netproxy.dart';
+import 'mpv_ask.dart';
 import 'smoke.dart';
 import '../lang.dart';
 
@@ -157,7 +158,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
   @override
   Future<void> dispose(int textureId) async {
     _aheadTimers.remove(textureId)?.cancel();
-    final player = _players[textureId], vc = _videoControllers[textureId];
+    final player = _players[textureId], vc = _videoControllers[textureId], np = player?.platform;
     await Future.wait(
       _streamSubscriptions[textureId]?.map((e) => e.cancel()) ?? [],
     );
@@ -169,9 +170,11 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
         await player.stop();
         _pool.add((player, vc));
       } catch (_) {
+        await settle(player.platform as NativePlayer);
         await player.dispose().catchError((_) {});
       }
     } else {
+      if (np is NativePlayer) await settle(np);
       await player?.dispose();
     }
 
@@ -199,9 +202,9 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     if (np is NativePlayer && pooled != null) {
       // 上一部片留下的选择不带到这一部
       for (final e in const {'aid': 'auto', 'sid': 'auto', 'vid': 'auto', 'speed': '1', 'ab-loop-a': 'no', 'ab-loop-b': 'no'}.entries) {
-        await np.setProperty(e.key, e.value);
+        await tell(np, e.key, e.value);
       }
-      await np.setProperty('cache-secs', '$_aheadIdle');
+      await tell(np, 'cache-secs', '$_aheadIdle');
     }
     if (np is NativePlayer && pooled == null) {
       // 测试包（冒烟模式）：每个播放器把内核日志写到临时目录的 hazel-mpv-<序号>.log，出问题时能看到内核自己怎么说；
@@ -244,6 +247,10 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       // 这个开关是我们给内核加的（scripts/libmpv/desktop/patches/mpv-quick-first-frame.patch）。局域网软解首帧 52 → 46 毫秒、
       // 跳转 39 → 28；Windows 硬解跳转（HEVC / VP9 / AV1）30 上下 → 12 上下。画面逐帧一样，音画差和掉帧也一样
       await np.setProperty('video-quick-first-frame', 'yes');
+      // 开始放 / 继续放时画面不等声音。声音从交给设备到耳朵里要一会儿（喇叭几十毫秒，蓝牙耳机 0.2 秒上下），原版会让画面走一两帧
+      // 就停下来等这么久——每划到一部新片都顿一下就是它。现在画面照走，声音跳过已经晚了的那一小段再接上，对得一样齐。
+      // 也是我们给内核加的（scripts/libmpv/desktop/patches/mpv-align-start.patch）
+      await np.setProperty('audio-align-start', 'yes');
       // 缓存只放内存：media_kit 默认还想写磁盘，手机上建不出来，每部片白报一次错
       await np.setProperty('cache-on-disk', 'no');
     }
@@ -314,12 +321,12 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       unawaited(completer.future.then((_) async {
         st.firstMs = sw.elapsedMilliseconds;
         try {
-          final hw = await np.getProperty('hwdec-current');
+          final hw = await ask(np, 'hwdec-current');
           st.decoder = hw.isEmpty || hw == 'no' ? L.decSoft : L.decHard(hw);
-          st.video = '${await np.getProperty('video-codec')} ${await np.getProperty('width')}x${await np.getProperty('height')}';
+          st.video = '${await ask(np, 'video-codec')} ${await ask(np, 'width')}x${await ask(np, 'height')}';
         } catch (_) {}
         st.changed();
-        IosDiag.add('first frame ${st.firstMs}ms ${st.decoder} ${st.video} direct=${resource.startsWith('http://127.0.0.1')} arate=${await np.getProperty('audio-params/samplerate')} ach=${await np.getProperty('audio-params/channel-count')}');
+        IosDiag.add('first frame ${st.firstMs}ms ${st.decoder} ${st.video} direct=${resource.startsWith('http://127.0.0.1')} arate=${await ask(np, 'audio-params/samplerate')} ach=${await ask(np, 'audio-params/channel-count')}');
       }).catchError((_) {}));
     }
     final from = openAt.remove(resource);
@@ -328,16 +335,16 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       // 掐掉重连，见 netproxy 的 hold / silentMs），内核这头只管等——等得起，网络一回来就从断的地方接着放。
       // 还按 20 秒算的话，断网两分半内核就放弃这一路数据了（超时一次重连一次，五次为止）；5 分钟一次，能等半小时。
       // 不经代理的（代理出了问题时直连；远程直连在本机的入口也算）没人替它管，照旧 20 秒
-      await np.setProperty('network-timeout', MediaProxy.i.wrapped(resource) ? '300' : '20');
+      await tell(np, 'network-timeout', MediaProxy.i.wrapped(resource) ? '300' : '20');
       // WMV（ASF）的文件头里没有帧率，内核打开时会先读一段内容数帧来估（1080p 的片子要读 1MB 多），隔着外网续播白等 0.4 秒。
       // 播放按每帧自带的时间走，用不着这个估出来的数——不估，画面和声音逐帧一样。只是不估帧率，别的格式误标成 .wmv 也照常放
-      await np.setProperty('demuxer-lavf-o', [if (_lavfO.isNotEmpty) _lavfO, if (MediaProxy.isAsf(resource)) 'fpsprobesize=0'].join(','));
+      await tell(np, 'demuxer-lavf-o', [if (_lavfO.isNotEmpty) _lavfO, if (MediaProxy.isAsf(resource)) 'fpsprobesize=0'].join(','));
       if (smoke) {
         final conf = File('${Directory.systemTemp.path}/hazel-mpv.conf');
         if (conf.existsSync()) {
           for (final l in conf.readAsLinesSync()) {
             final i = l.indexOf('=');
-            if (i > 0) await np.setProperty(l.substring(0, i).trim(), l.substring(i + 1).trim());
+            if (i > 0) await tell(np, l.substring(0, i).trim(), l.substring(i + 1).trim());
           }
         }
       }
@@ -379,9 +386,9 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
   Future<void> play(int textureId) async {
     final np = _players[textureId]?.platform;
     if (np is NativePlayer && !_aheadTimers.containsKey(textureId)) {
-      unawaited(np.setProperty('cache-secs', '$_aheadStart').catchError((_) {}));
+      unawaited(tell(np, 'cache-secs', '$_aheadStart').catchError((_) {}));
       _aheadTimers[textureId] = Timer(const Duration(seconds: 20), () {
-        if (_players[textureId]?.platform == np) unawaited(np.setProperty('cache-secs', '$_aheadPlaying').catchError((_) {}));
+        if (_players[textureId]?.platform == np) unawaited(tell(np, 'cache-secs', '$_aheadPlaying').catchError((_) {}));
       });
     }
     return _players[textureId]?.play();
@@ -456,19 +463,16 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     // mpv 的 seeking 属性：从下命令到新位置的画面出来之前一直是 yes
     unawaited(() async {
       try {
-        for (var i = 0; i < 1500; i++) {
-          await Future.delayed(const Duration(milliseconds: 16));
-          if (!_players.containsKey(textureId)) return;
-          if (await np.getProperty('seeking') != 'yes') break;
-        }
+        await untilLanded(np, 24000);
+        if (!_players.containsKey(textureId)) return;
         playStatFor(url)
           ..seekMs = sw.elapsedMilliseconds
           ..changed();
         if (diag) {
           IosDiag.add('seek to=${(position.inMilliseconds / 1000).toStringAsFixed(1)} cmd=${cmdMs}ms done=${sw.elapsedMilliseconds}ms '
-              'hw=${await np.getProperty('hwdec-current')} cache=${await np.getProperty('demuxer-cache-duration')} '
-              'codec=${await np.getProperty('video-codec')} ${await np.getProperty('width')}x${await np.getProperty('height')} '
-              'fps=${await np.getProperty('container-fps')} br=${await np.getProperty('video-bitrate')} drop=${await np.getProperty('frame-drop-count')}');
+              'hw=${await ask(np, 'hwdec-current')} cache=${await ask(np, 'demuxer-cache-duration')} '
+              'codec=${await ask(np, 'video-codec')} ${await ask(np, 'width')}x${await ask(np, 'height')} '
+              'fps=${await ask(np, 'container-fps')} br=${await ask(np, 'video-bitrate')} drop=${await ask(np, 'frame-drop-count')}');
         }
       } catch (_) {}
     }());
@@ -544,17 +548,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
         () async {
           // 等这部片的第一帧真画出来再算准备好：播放器是重复用的，画面上还留着上一部的最后一帧，早一步露出来就会闪一下
           final np = player.platform;
-          if (np is NativePlayer && (width ?? 0) > 0) {
-            final sw = Stopwatch()..start();
-            while (sw.elapsedMilliseconds < 1500) {
-              try {
-                if (await np.getProperty('seeking') != 'yes') break;
-              } catch (_) {
-                break;
-              }
-              await Future.delayed(const Duration(milliseconds: 16));
-            }
-          }
+          if (np is NativePlayer && (width ?? 0) > 0) await untilLanded(np, 1500);
           if (completer.isCompleted || streamController.isClosed) return;
           streamController.add(
             VideoEvent(

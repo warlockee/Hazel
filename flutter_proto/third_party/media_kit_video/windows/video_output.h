@@ -79,7 +79,9 @@ class VideoOutput {
  private:
   void NotifyRender();
 
-  void Render();
+  void Draw();
+
+  void MarkFrameAvailable();
 
   void CheckAndResize();
 

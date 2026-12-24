@@ -60,9 +60,8 @@ public class TextureSW: NSObject, FlutterTexture, ResizableTextureProtocol {
       renderContext,
       { (ctx) in
         let that = unsafeBitCast(ctx, to: TextureSW.self)
-        DispatchQueue.main.async {
-          that.updateCallback()
-        }
+        // Hazel：直接交给出图线程，不经过主线程。主线程（界面也在上面跑）忙着的时候，画面就没人来取
+        that.updateCallback()
       },
       UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
     )
@@ -97,6 +96,18 @@ public class TextureSW: NSObject, FlutterTexture, ResizableTextureProtocol {
 
   private func disposePixelBuffer() {
     textureContexts.reinit(objects: [], skipCheckArgs: true)
+  }
+
+  public func skipFrame() {
+    if renderContext == nil { return }
+    var skip: Int32 = 1
+    withUnsafeMutablePointer(to: &skip) { p in
+      var params: [mpv_render_param] = [
+        mpv_render_param(type: MPV_RENDER_PARAM_SKIP_RENDERING, data: p),
+        mpv_render_param(type: MPV_RENDER_PARAM_INVALID, data: nil),
+      ]
+      mpv_render_context_render(renderContext, &params)
+    }
   }
 
   public func render(_ size: CGSize) {

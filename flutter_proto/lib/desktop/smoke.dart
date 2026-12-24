@@ -33,9 +33,14 @@ final int benchFilms = int.tryParse(_env['HAZEL_BENCH'] ?? '') ?? const int.from
 /// 实测时指定第一部放哪部片（HAZEL_BENCH_FILM=<片的 id>）：查某一部片的毛病用
 final int benchFilm = int.tryParse(_env['HAZEL_BENCH_FILM'] ?? '') ?? const int.fromEnvironment('HAZEL_BENCH_FILM');
 
+/// HAZEL_SWIPE_AUTO=<几下>：不用人划，隔 5 秒自己划到下一部
+final int swipeAuto = int.tryParse(_get('HAZEL_SWIPE_AUTO', const String.fromEnvironment('HAZEL_SWIPE_AUTO'))) ?? 0;
+/// 划片流畅度实测：每划到一部片，把头两秒里每一帧出现的时刻记下来（desktop/bench.dart 的 probeSwipe）；填 1 开
+final bool swipeProbe = _get('HAZEL_SWIPE', const String.fromEnvironment('HAZEL_SWIPE')) == '1';
+
 /// 实测时关掉「音画分开存放的文件另开一路读声音」（HAZEL_BENCH_NOSPLIT=1）：量改之前是什么样
 final bool benchNoSplit = _env['HAZEL_BENCH_NOSPLIT'] == '1';
-final _out = _get('HAZEL_SMOKE_OUT', smokeWatch || benchFilms > 0 ? '${Directory.systemTemp.path}/hazel-smoke.txt' : '');
+final _out = _get('HAZEL_SMOKE_OUT', smokeWatch || swipeProbe || benchFilms > 0 ? '${Directory.systemTemp.path}/hazel-smoke.txt' : '');
 
 Future<void> smokeLogin() async {
   // 已经连着测试服务器就不用再登录；连着别的服务器要换成测试服务器
@@ -156,8 +161,11 @@ Future<void> _shoot() async {
   } catch (_) {}
 }
 
+IOSink? _later;
 void smokeReport(String line) {
   if (_out.isEmpty) return;
+  // 量划片时不当场写盘：Windows 上写一行要 25 毫秒以上，自己就把画面顿住了
+  if (swipeProbe) return (_later ??= File(_out).openWrite(mode: FileMode.append)).writeln(hideKeys(line));
   try {
     File(_out).writeAsStringSync('${hideKeys(line)}\n', mode: FileMode.append, flush: true);
   } catch (_) {}

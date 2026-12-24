@@ -68,8 +68,8 @@ endfunction()
 set(LIBMPV "libmpv-windows-x86_64.7z")
 
 # Download URL & MD5 hash of the libmpv archive.
-set(LIBMPV_URL "https://github.com/warlockee/Hazel/releases/download/libmpv-0.40.0-3/${LIBMPV}")
-set(LIBMPV_MD5 "4a8bed8e6e92c2521f758922fcfb5061")
+set(LIBMPV_URL "https://github.com/warlockee/Hazel/releases/download/libmpv-0.40.0-4/${LIBMPV}")
+set(LIBMPV_MD5 "9f475446f637d405329ab08372a04767")
 
 # Download location of the libmpv archive.
 set(LIBMPV_ARCHIVE "${CMAKE_BINARY_DIR}/${LIBMPV_MD5}-${LIBMPV}")

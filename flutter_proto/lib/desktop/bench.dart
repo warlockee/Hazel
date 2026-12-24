@@ -5,13 +5,111 @@
 //   cold   连着快切两部（后一部来不及预先备好）时的 start
 //   resume 续播：最后回到最早看的那一部（它的播放器早放掉了，要重新打开），看是不是一打开就在上次看到的地方
 import 'dart:async';
+import 'dart:ui' show FramePhase, FrameTiming;
+
+import 'package:flutter/scheduler.dart';
 
 import '../feed.dart' show Slot;
+import '../iosdiag.dart';
 import '../netproxy.dart';
 import '../store.dart';
+import 'mpv_ask.dart';
 import 'smoke.dart';
 
 bool _running = false;
+
+var _swipes = 0;
+var _timings = <FrameTiming>[];
+var _timingOn = false;
+
+/// 划到一部片之后头两秒的逐帧记录（HAZEL_SWIPE=1 才开）。内核的 time-pos 就是刚上屏那一帧的时间，每 3 毫秒看一眼，变了就是换了一帧。
+///   first  从划到这一部、到画面换到第二帧（真的动起来）花了多久
+///   gaps   相邻两帧隔得比正常（帧间隔 + 25 毫秒）久的：「第几毫秒 隔了多久」。看的人觉得顿一下的就是它
+///   late   这两秒里画面一共比该走的慢了多少（走了多少秒实际时间 - 走了多少秒片子）
+///   busy   界面线程自己被占住超过 40 毫秒的：「第几毫秒 多久」（画面要它转手才上得了屏，它停画面也停）
+///   ui     界面自己超过 24 毫秒才画完的帧：「第几毫秒 花了多久」；poll 是这个探针自己被界面线程卡住最久的一次
+Future<void> probeSwipe(Slot? Function() slot, bool Function() alive) async {
+  final id = ++_swipes, sw = Stopwatch()..start(), s = slot();
+  if (s == null) return;
+  if (!_timingOn) {
+    _timingOn = true;
+    SchedulerBinding.instance.addTimingsCallback((t) => _timings.addAll(t));
+  }
+  _timings = [];
+  final wall0 = DateTime.now().microsecondsSinceEpoch, warm = s.ready;
+  final at = <int>[], pts = <double>[], av = <String>[], busy = <String>[];
+  var last = -1.0, poll = 0, prev = 0, lastAv = 0;
+  while (sw.elapsedMilliseconds < 8000 && alive() && id == _swipes && slot() == s) {
+    final now = sw.elapsedMilliseconds;
+    if (now - prev > poll) poll = now - prev;
+    if (now - prev > 40) busy.add('$prev:${now - prev}');
+    prev = now;
+    if (at.length > 1 && now - at[1] > 2500) break;
+    if (s.ready) {
+      final p = double.tryParse(await s.prop('time-pos')) ?? -1;
+      if (p >= 0 && p != last) {
+        at.add(sw.elapsedMilliseconds);
+        pts.add(p);
+        last = p;
+      }
+      if (at.length > 1 && now - lastAv >= 100 && av.length < 24) {
+        lastAv = now;
+        av.add('$now:${((double.tryParse(await s.prop('avsync')) ?? 0) * 1000).round()}');
+      }
+    }
+    await Future.delayed(const Duration(milliseconds: 3));
+  }
+  if (id != _swipes) return smokeReport('swipe #$id film=${s.film.id} cut short');
+  if (at.length < 3) return smokeReport('swipe #$id film=${s.film.id} warm=$warm no frames');
+  final fps = double.tryParse(await s.prop('container-fps')) ?? 25, step = 1000 / (fps > 0 ? fps : 25);
+  final gaps = <String>[];
+  var worst = 0;
+  for (var i = 1; i < at.length; i++) {
+    final g = at[i] - at[i - 1];
+    if (i > 1 && g > worst) worst = g;
+    if (i > 1 && g > step + 25) gaps.add('${at[i - 1] - at[1]}:$g');
+  }
+  await Future.delayed(const Duration(milliseconds: 1100)); // 帧的耗时攒一秒才报一次
+  final ui = [
+    for (final t in _timings)
+      if (t.totalSpan.inMilliseconds > 24) '${(t.timestampInMicroseconds(FramePhase.rasterFinishWallTime) - wall0) ~/ 1000 - at[1]}:${t.buildDuration.inMilliseconds}+${t.rasterDuration.inMilliseconds}'
+  ];
+  smokeReport('swipe #$id film=${s.film.id} warm=$warm first=${at[1]}ms worst=${worst}ms late=${((at.last - at[1]) - (pts.last - pts[1]) * 1000).round()}ms '
+      'gaps=[${gaps.join(' ')}] ui=[${ui.join(' ')}] poll=${poll}ms busy=[${busy.join(' ')}] drop=${await s.prop('frame-drop-count')} av=[${av.join(' ')}] '
+      'v=${await s.prop('video-codec')}|${await s.prop('width')}|${fps.toStringAsFixed(1)} hw=${await s.prop('hwdec-current')} ao=${await s.prop('current-ao')}');
+}
+
+/// 隔 5 秒划一下（HAZEL_SWIPE_AUTO），等第一部放起来 6 秒后开始
+Future<void> autoSwipe(Slot? Function() slot, void Function() next, bool Function() alive) async {
+  if (swipeAuto <= 0) return;
+  while (alive() && slot()?.ready != true) {
+    await Future.delayed(const Duration(milliseconds: 200));
+  }
+  if (slot()?.ctl?.value.isPlaying != true) slot()?.play(); // 桌面版启动后第一部是停着的
+  await Future.delayed(const Duration(seconds: 6));
+  for (var i = 0; i < swipeAuto && alive(); i++) {
+    next();
+    await Future.delayed(const Duration(seconds: 5));
+  }
+  smokeReport('swipe end');
+}
+
+/// 真机上的简版（iPhone / iPad，见 iosdiag.dart）：头一秒半里画面最久停了多久、停在第几毫秒，界面线程最久被占住多久。盯画面在后台线程上做
+Future<void> swipeDiag(Slot? Function() slot, bool Function() alive) async {
+  final id = ++_swipes, s = slot(), np = s?.core, warm = s?.ready ?? false;
+  if (s == null || np == null || !warm) return; // 现开的那种本来就要等，不算顿
+  final sw = Stopwatch()..start();
+  var prev = 0, busy = 0, busyAt = 0;
+  final tick = Timer.periodic(const Duration(milliseconds: 10), (_) {
+    final now = sw.elapsedMilliseconds;
+    if (now - prev > busy) (busy, busyAt) = (now - prev, prev);
+    prev = now;
+  });
+  final r = await watchFrames(np, 1500);
+  tick.cancel();
+  if (r == null || r.frames < 3 || id != _swipes || !alive() || slot() != s) return;
+  IosDiag.add('swipe first=${r.first}ms worst=${r.worst}ms@${r.at} frames=${r.frames} ui=${busy}ms@${busyAt - r.first} fps=${await ask(np, 'container-fps')} av=${await ask(np, 'avsync')} ${await ask(np, 'width')}x${await ask(np, 'height')}');
+}
 
 Future<void> runBench({required Slot? Function() slot, required void Function() next, void Function()? prev, required bool Function() alive}) async {
   if (benchFilms <= 0 || _running) return;

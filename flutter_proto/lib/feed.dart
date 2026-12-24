@@ -17,6 +17,7 @@ import 'brand.dart';
 import 'native.dart';
 import 'netproxy.dart';
 import 'details.dart';
+import 'desktop/mpv_ask.dart';
 import 'desktop/mpv_backend.dart' show MediaKitVideoPlayer, PlayStat, exactSeekNext, openAt, playStatFor, playStatsOn;
 import 'desktop/player.dart';
 import 'desktop/bench.dart';
@@ -576,13 +577,13 @@ class Slot extends ChangeNotifier {
       for (final k in const ['time-pos', 'audio-pts', 'core-idle', 'paused-for-cache', 'seeking', 'pause', 'eof-reached', 'demuxer-cache-duration', 'demuxer-cache-idle',
         'cache-buffering-state', 'hwdec-current', 'video-codec', 'audio-codec', 'current-ao', 'audio-params/samplerate', 'audio-params/channel-count', 'avsync',
         'frame-drop-count', 'decoder-frame-drop-count', 'vo-delayed-frame-count', 'estimated-vf-fps', 'container-fps', 'file-format', 'video-params/pixelformat', 'video-bitrate']) {
-        try { out.add('$k=${await np.getProperty(k)}'); } catch (_) {}
+        try { out.add('$k=${await ask(np, k)}'); } catch (_) {}
       }
       IosDiag.add('STALL ${_stallN}s film=${film.id} ${out.join(' ')}');
       // 内核说自己在放、缓冲也够，可声音和画面都不走：声音输出停了（画面是跟着声音走的）。把声音输出重开一次
       if (_stallN == 2) {
         try {
-          if (await np.getProperty('core-idle') == 'no' && await np.getProperty('paused-for-cache') == 'no') {
+          if (await ask(np, 'core-idle') == 'no' && await ask(np, 'paused-for-cache') == 'no') {
             await np.command(['ao-reload']);
             IosDiag.add('ao-reload');
           }
@@ -593,7 +594,10 @@ class Slot extends ChangeNotifier {
     });
   }
 
-  /// 播放内核的一个属性（实测用，见 desktop/bench.dart）；拿不到是空串
+  /// 实测用（见 desktop/bench.dart）
+  NativePlayer? get core => _mk?.platform as NativePlayer?;
+
+  /// 播放内核的一个属性（实测用，当场等回音，平时别用——见 desktop/mpv_ask.dart）；拿不到是空串
   Future<String> prop(String k) async {
     final np = _mk?.platform;
     if (np is! NativePlayer) return '';
@@ -639,15 +643,15 @@ class Slot extends ChangeNotifier {
     final np = _mk?.platform;
     if (np is! NativePlayer) return;
     try {
-      if (_wantAid != null && audioTracks.any((t) => t.id == _wantAid)) await np.setProperty('aid', _wantAid!);
-      if (_wantSid != null && (_wantSid == 'no' || subTracks.any((t) => t.id == _wantSid))) await np.setProperty('sid', _wantSid!);
-      final a = await np.getProperty('aid'), b = await np.getProperty('sid');
+      if (_wantAid != null && audioTracks.any((t) => t.id == _wantAid)) await tell(np, 'aid', _wantAid!);
+      if (_wantSid != null && (_wantSid == 'no' || subTracks.any((t) => t.id == _wantSid))) await tell(np, 'sid', _wantSid!);
+      final a = await ask(np, 'aid'), b = await ask(np, 'sid');
       if (_disposed) return;
       aid = a;
       sid = b;
       // 图片类字幕（蓝光 PGS、DVD）没有文字可取，交给内核画；文字类的内核不画，免得和界面画的重了
       final cur = subTracks.where((t) => t.id == sid).firstOrNull;
-      await np.setProperty('sub-visibility', cur != null && isBitmapSub(cur) ? 'yes' : 'no');
+      await tell(np, 'sub-visibility', cur != null && isBitmapSub(cur) ? 'yes' : 'no');
     } catch (_) {}
     if (!_disposed) notifyListeners();
   }
@@ -661,7 +665,7 @@ class Slot extends ChangeNotifier {
     if (np is! NativePlayer) return false;
     try {
       await np.command(['sub-add', path, 'select']);
-      _wantSid = await np.getProperty('sid');
+      _wantSid = await ask(np, 'sid');
       preferEmb = true;
       await _syncTracks();
       return subTracks.any((t) => t.id == sid);
@@ -945,6 +949,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
     MediaProxy.i.generation.addListener(_onProxyRestart);
     // 流畅度实测（手机 / 平板上用 --dart-define=HAZEL_BENCH=<几部片> 开）
     unawaited(runBench(slot: () => slot, next: () => _step(1), prev: () => _step(-1), alive: () => mounted));
+    if (swipeProbe) unawaited(autoSwipe(() => slot, () => pages.animateToPage(index + 1, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic), () => mounted));
     // 冒烟测试（iOS 模拟器靠环境变量开；安卓设不了环境变量，等于不开）
     if (smokeWatch) {
       _smokeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -1110,6 +1115,11 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
     widget.onIndex?.call(i, widget.films[i]);
     if (i >= widget.films.length - 3) widget.onNeedMore?.call();
     _sync();
+    if (swipeProbe) {
+      unawaited(probeSwipe(() => slot, () => mounted));
+    } else if (Platform.isIOS) {
+      unawaited(swipeDiag(() => slot, () => mounted));
+    }
   }
 
   /// 下一部停稳多久再建播放器；相邻两部停稳多久先把数据取回来（测试里调）

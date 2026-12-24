@@ -141,13 +141,27 @@ public class VideoOutput: NSObject {
     }
   }
 
+  // 在内核出画面的线程上叫的：只排队，别的都不能做
   public func updateCallback() {
-    worker.enqueue {
-      self._updateCallback()
+    worker.enqueue { [weak self] in
+      self?._updateCallback()
     }
   }
 
+  // Hazel：一定要先把这一帧收下（画出来，或者 skipFrame），再去问内核画面多大。原来是先问：内核有时要等这一帧被收走才顾得上回话，
+  // 两边互相等，直到它 0.2 秒超时。界面线程这时碰巧也在问内核什么的话就一起卡住——正在放的那一部跟着停 0.2 秒
+  //（每次准备下一部、它的第一帧出来时都这样，看着就是「新片刚放起来顿一下」）
   private func _updateCallback() {
+    if disposed {
+      return
+    }
+    var drawn = currentSize.width > 0
+    if drawn {
+      texture.render(currentSize)
+    } else {
+      texture.skipFrame()
+    }
+
     let size = videoSize
 
     if size.width == 0 || size.height == 0 {
@@ -156,9 +170,11 @@ public class VideoOutput: NSObject {
 
     if currentSize != size {
       currentSize = size
+      drawn = false
 
       texture.resize(size)
-      DispatchQueue.main.sync { [weak self] in
+      // Hazel：不等主线程办完（原来是等的）——它可能正等着内核回话，内核又等这个线程来收下一帧
+      DispatchQueue.main.async { [weak self] in
         guard let that = self else { return }
         // textureUpdateCallback must run on the main thread
         that.textureUpdateCallback(that.textureId, size)
@@ -169,8 +185,8 @@ public class VideoOutput: NSObject {
       return
     }
 
-    texture.render(size)
-    DispatchQueue.main.sync { [weak self] in
+    if !drawn { texture.render(size) }
+    DispatchQueue.main.async { [weak self] in
       guard let that = self else { return }
       // Textures must be marked as available from the main thread
       that.registry.textureFrameAvailable(that.textureId)

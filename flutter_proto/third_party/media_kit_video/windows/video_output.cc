@@ -151,11 +151,31 @@ void VideoOutput::NotifyRender() {
   if (destroyed_) {
     return;
   }
-  thread_pool_ref_->Post(std::bind(&VideoOutput::CheckAndResize, this));
-  thread_pool_ref_->Post(std::bind(&VideoOutput::Render, this));
+  thread_pool_ref_->Post([this]() {
+    // Hazel: take the frame out of mpv's hands first, then ask for its size.
+    // Until the frame is taken (or 0.2 s passed) mpv may be unable to answer
+    // |mpv_get_property|, and everybody waiting for it hangs: this thread,
+    // which draws all the players, and the UI thread.
+    const auto before = texture_id_;
+    if (before) {
+      Draw();
+    } else {
+      int skip = 1;
+      mpv_render_param params[]{
+          {MPV_RENDER_PARAM_SKIP_RENDERING, &skip},
+          {MPV_RENDER_PARAM_INVALID, nullptr},
+      };
+      mpv_render_context_render(render_context_, params);
+    }
+    CheckAndResize();
+    if (texture_id_ && texture_id_ != before) {
+      Draw();
+    }
+    MarkFrameAvailable();
+  });
 }
 
-void VideoOutput::Render() {
+void VideoOutput::Draw() {
   if (texture_id_) {
     // H/W
     if (surface_manager_ != nullptr) {
@@ -189,6 +209,11 @@ void VideoOutput::Render() {
       };
       mpv_render_context_render(render_context_, params);
     }
+  }
+}
+
+void VideoOutput::MarkFrameAvailable() {
+  if (texture_id_) {
     try {
       // Notify Flutter that a new frame is available.
       registrar_->texture_registrar()->MarkTextureFrameAvailable(texture_id_);

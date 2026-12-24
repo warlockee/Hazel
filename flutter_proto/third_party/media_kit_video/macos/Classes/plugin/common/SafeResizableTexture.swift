@@ -29,6 +29,12 @@ public class SafeResizableTexture:
     }
   }
 
+  public func skipFrame() {
+    return locked {
+      return child.skipFrame()
+    }
+  }
+
   public func copyPixelBuffer() -> Unmanaged<CVPixelBuffer>? {
     return child.copyPixelBuffer()
   }

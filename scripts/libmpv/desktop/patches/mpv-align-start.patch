@@ -1,0 +1,416 @@
+diff --git a/audio/out/ao.c b/audio/out/ao.c
+index c5d2fb4..1189e8c 100644
+--- a/audio/out/ao.c
++++ b/audio/out/ao.c
+@@ -215,6 +215,8 @@ static struct ao *ao_init(bool probing, struct mpv_global *global,
+ 
+     ao->device = talloc_strdup(ao, dev);
+     ao->stream_silence = flags & AO_INIT_STREAM_SILENCE;
++    ao->align_start = (flags & AO_INIT_ALIGN_START) && !ao->stream_silence &&
++                      !ao->driver->write && !af_fmt_is_spdif(format);
+ 
+     init_buffer_pre(ao);
+ 
+@@ -250,6 +252,9 @@ static struct ao *ao_init(bool probing, struct mpv_global *global,
+     if (ao->device_buffer)
+         MP_VERBOSE(ao, "device buffer: %d samples.\n", ao->device_buffer);
+     ao->buffer = MPMAX(ao->device_buffer, ao->def_buffer * ao->samplerate);
++    // The samples dropped on start must not leave the device short of data.
++    if (ao->align_start && ao->device_buffer > ao->samplerate / 10)
++        ao->buffer += ao->samplerate / 2;
+     ao->buffer = MPMAX(ao->buffer, 1);
+ 
+     int align = af_format_sample_alignment(ao->format);
+diff --git a/audio/out/ao.h b/audio/out/ao.h
+index 18c7cdc..67ac26c 100644
+--- a/audio/out/ao.h
++++ b/audio/out/ao.h
+@@ -58,6 +58,9 @@ enum {
+     AO_INIT_EXCLUSIVE = 1 << 3,
+     // Initialize with music role.
+     AO_INIT_MEDIA_ROLE_MUSIC = 1 << 4,
++    // Pull AOs: on start/resume, let the video clock run and drop the audio
++    // that is already late, instead of making video wait for the device latency.
++    AO_INIT_ALIGN_START = 1 << 5,
+ };
+ 
+ struct ao_device_desc {
+diff --git a/audio/out/ao_audiounit.m b/audio/out/ao_audiounit.m
+index 8d4eb4d..6c71e6b 100644
+--- a/audio/out/ao_audiounit.m
++++ b/audio/out/ao_audiounit.m
+@@ -33,6 +33,7 @@
+ struct priv {
+     AudioUnit audio_unit;
+     double device_latency;
++    dispatch_queue_t queue;     // serializes start/stop, they can block for long
+ };
+ 
+ static OSStatus au_get_ary(AudioUnit unit, AudioUnitPropertyID inID, AudioUnitScope inScope, AudioUnitElement inElement, void **data, UInt32 *outDataSize)
+@@ -120,10 +121,16 @@ static bool init_audiounit(struct ao *ao)
+         options |= AVAudioSessionCategoryOptionMixWithOthers;
+     }
+ 
+-    [instance setCategory:AVAudioSessionCategoryPlayback withOptions:options error:nil];
+-    [instance setMode:AVAudioSessionModeMoviePlayback error:nil];
++    // The session is shared by the whole app. Another player may be playing on
++    // it, and reconfiguring it can interrupt that, so change only what differs.
++    if (![instance.category isEqualToString:AVAudioSessionCategoryPlayback] ||
++        instance.categoryOptions != options)
++        [instance setCategory:AVAudioSessionCategoryPlayback withOptions:options error:nil];
++    if (![instance.mode isEqualToString:AVAudioSessionModeMoviePlayback])
++        [instance setMode:AVAudioSessionModeMoviePlayback error:nil];
+     [instance setActive:YES error:nil];
+-    [instance setPreferredOutputNumberOfChannels:prefChannels error:nil];
++    if (instance.preferredOutputNumberOfChannels != prefChannels)
++        [instance setPreferredOutputNumberOfChannels:prefChannels error:nil];
+ 
+     AudioComponentDescription desc = (AudioComponentDescription) {
+         .componentType         = kAudioUnitType_Output,
+@@ -210,30 +217,50 @@ coreaudio_error:
+     return false;
+ }
+ 
+-static void stop(struct ao *ao)
++static void stop_unit(void *ctx)
+ {
++    struct ao *ao = ctx;
+     struct priv *p = ao->priv;
+     OSStatus err = AudioOutputUnitStop(p->audio_unit);
+     CHECK_CA_WARN("can't stop audio unit");
+ }
+ 
+-static void start(struct ao *ao)
++static void start_unit(void *ctx)
+ {
++    struct ao *ao = ctx;
+     struct priv *p = ao->priv;
+-    AVAudioSession *instance = AVAudioSession.sharedInstance;
+-
+-    p->device_latency = [instance outputLatency];
+-
++    p->device_latency = AVAudioSession.sharedInstance.outputLatency;
+     OSStatus err = AudioOutputUnitStart(p->audio_unit);
+     CHECK_CA_WARN("can't start audio unit");
+ }
+ 
++static void sync_unit(void *ctx)
++{
++}
++
++// Starting and stopping the unit takes tens of milliseconds, sometimes more. Do
++// not make the player (and the picture) wait for it. A late callback after stop
++// is harmless, it gets silence.
++static void stop(struct ao *ao)
++{
++    struct priv *p = ao->priv;
++    dispatch_async_f(p->queue, ao, &stop_unit);
++}
++
++static void start(struct ao *ao)
++{
++    struct priv *p = ao->priv;
++    dispatch_async_f(p->queue, ao, &start_unit);
++}
++
+ static void uninit(struct ao *ao)
+ {
+     struct priv *p = ao->priv;
++    dispatch_sync_f(p->queue, NULL, &sync_unit);
+     AudioOutputUnitStop(p->audio_unit);
+     AudioUnitUninitialize(p->audio_unit);
+     AudioComponentInstanceDispose(p->audio_unit);
++    dispatch_release(p->queue);
+ 
+     [AVAudioSession.sharedInstance
+         setActive:NO
+@@ -243,8 +270,10 @@ static void uninit(struct ao *ao)
+ 
+ static int init(struct ao *ao)
+ {
++    struct priv *p = ao->priv;
+     if (!init_audiounit(ao))
+         goto coreaudio_error;
++    p->queue = dispatch_queue_create("mpv audiounit start/stop", DISPATCH_QUEUE_SERIAL);
+ 
+     return CONTROL_OK;
+ 
+diff --git a/audio/out/buffer.c b/audio/out/buffer.c
+index 037d286..d6fcccd 100644
+--- a/audio/out/buffer.c
++++ b/audio/out/buffer.c
+@@ -68,6 +68,12 @@ struct buffer_state {
+                                 // and is considered as a temporary solution;
+                                 // DO NOT USE IT IN OTHER PLACES.
+ 
++    // ao->align_start only. While set, no sample has reached the device since
++    // the last start/resume, and end_time_ns is the (virtual) time at which the
++    // next queued sample should have been heard if there was no latency.
++    bool aligning;
++    int64_t align_begin_ns;
++
+     bool initial_unblocked;
+ 
+     // "Push" AOs only (AOs with driver->write).
+@@ -117,6 +123,82 @@ struct mp_async_queue *ao_get_queue(struct ao *ao)
+     return p->queue;
+ }
+ 
++// Make sure p->pending has samples. Returns false if there is nothing to read.
++static bool fetch_pending(struct buffer_state *p, bool *eof)
++{
++    while (!p->pending || !mp_aframe_get_size(p->pending)) {
++        TA_FREEP(&p->pending);
++        struct mp_frame frame = mp_pin_out_read(p->input->pins[0]);
++        if (!frame.type)
++            return false; // we can't/don't want to block
++        if (frame.type != MP_FRAME_AUDIO) {
++            if (frame.type == MP_FRAME_EOF)
++                *eof = true;
++            mp_frame_unref(&frame);
++            continue;
++        }
++        p->pending = frame.data;
++    }
++    return true;
++}
++
++static int64_t samples_to_ns(struct ao *ao, int64_t samples)
++{
++    return samples * 1000000000LL / ao->samplerate;
++}
++
++static void begin_aligning(struct buffer_state *p, int64_t lead_ns)
++{
++    p->aligning = true;
++    p->align_begin_ns = mp_time_ns();
++    p->end_time_ns = p->align_begin_ns + lead_ns;
++}
++
++// Called for the first device callbacks after a start. The video clock has been
++// running since begin_aligning(); drop the samples which should have been heard
++// before this buffer reaches the speakers. Returns the number of samples of
++// leading silence, or -1 if the whole buffer should be silent (not ready yet).
++// p->aligning is cleared once a buffer was filled completely.
++static int align_audio(struct ao *ao, int samples, int64_t out_time_ns)
++{
++    struct buffer_state *p = ao->buffer_state;
++    int64_t late = out_time_ns - samples_to_ns(ao, samples) - p->end_time_ns;
++    bool eof = false;
++
++    // Bogus latency, or the decoder can't keep up: fall back to waiting.
++    if (late > 1000000000LL ||
++        mp_time_ns() - p->align_begin_ns > 1000000000LL)
++        goto done;
++
++    if (late < 0) {
++        int64_t lead = -late * ao->samplerate / 1000000000LL;
++        return lead >= samples ? -1 : lead;
++    }
++
++    int64_t drop = late * ao->samplerate / 1000000000LL;
++    while (drop > 0 && fetch_pending(p, &eof)) {
++        int n = MPMIN(drop, mp_aframe_get_size(p->pending));
++        mp_aframe_skip_samples(p->pending, n);
++        p->end_time_ns += samples_to_ns(ao, n);
++        drop -= n;
++    }
++    if (eof)
++        goto done;
++
++    // Don't start with an (almost) empty queue, it would underrun right away.
++    // Devices with huge buffers may ask for more than the queue can ever hold.
++    int64_t have = mp_async_queue_get_samples(p->queue);
++    if (p->pending)
++        have += mp_aframe_get_size(p->pending);
++    if (drop > 0 || (have < samples && samples < ao->samplerate / 10))
++        return -1;
++    return 0;
++
++done:
++    p->aligning = false;
++    return 0;
++}
++
+ // Special behavior with data==NULL: caller uses p->pending.
+ static int read_buffer(struct ao *ao, void **data, int samples, bool *eof,
+                        bool pad_silence)
+@@ -126,19 +208,8 @@ static int read_buffer(struct ao *ao, void **data, int samples, bool *eof,
+     *eof = false;
+ 
+     while (p->playing && !p->paused && pos < samples) {
+-        if (!p->pending || !mp_aframe_get_size(p->pending)) {
+-            TA_FREEP(&p->pending);
+-            struct mp_frame frame = mp_pin_out_read(p->input->pins[0]);
+-            if (!frame.type)
+-                break; // we can't/don't want to block
+-            if (frame.type != MP_FRAME_AUDIO) {
+-                if (frame.type == MP_FRAME_EOF)
+-                    *eof = true;
+-                mp_frame_unref(&frame);
+-                continue;
+-            }
+-            p->pending = frame.data;
+-        }
++        if (!fetch_pending(p, eof))
++            break;
+ 
+         if (!data)
+             break;
+@@ -183,19 +254,46 @@ static int ao_read_data_locked(struct ao *ao, void **data, int samples,
+     struct buffer_state *p = ao->buffer_state;
+     mp_assert(!ao->driver->write);
+ 
+-    int pos = read_buffer(ao, data, samples, eof, pad_silence);
++    int lead = 0;
++    if (p->aligning && p->playing && !p->paused && pad_silence) {
++        lead = align_audio(ao, samples, out_time_ns);
++        if (lead) {
++            for (int n = 0; n < ao->num_planes; n++) {
++                af_fill_silence(data[n], (lead < 0 ? samples : lead) * ao->sstride,
++                                ao->format);
++            }
++        }
++        if (lead < 0)
++            return 0;
++    }
++
++    void *rest[MP_NUM_CHANNELS] = {0};
++    for (int n = 0; n < ao->num_planes; n++)
++        rest[n] = (char *)data[n] + lead * ao->sstride;
++    samples -= lead;
++
++    int pos = read_buffer(ao, rest, samples, eof, pad_silence);
+ 
+     if (pos > 0)
+         p->end_time_ns = out_time_ns;
+ 
+     if (pos < samples && p->playing && !p->paused) {
++        if (p->aligning && !*eof) {
++            // Padded with silence; what is missing will be dropped next time.
++            if (pos > 0)
++                p->end_time_ns -= samples_to_ns(ao, samples - pos);
++            return lead + pos;
++        }
+         p->playing = false;
+         ao->wakeup_cb(ao->wakeup_ctx);
+         // For ao_drain().
+         mp_cond_broadcast(&p->wakeup);
+     }
+ 
+-    return pos;
++    if (p->playing && !p->paused)
++        p->aligning = false;
++
++    return lead + pos;
+ }
+ 
+ // Read the given amount of samples in the user-provided data buffer. Returns
+@@ -308,7 +406,10 @@ double ao_get_delay(struct ao *ao)
+     } else {
+         int64_t end = p->end_time_ns;
+         int64_t now = mp_time_ns();
+-        driver_delay = MPMAX(0, MP_TIME_NS_TO_S(end - now));
++        driver_delay = MP_TIME_NS_TO_S(end - now);
++        // Negative while aligning: time passes although nothing was read yet.
++        if (!p->aligning)
++            driver_delay = MPMAX(0, driver_delay);
+     }
+ 
+     int64_t pending = mp_async_queue_get_samples(p->queue);
+@@ -347,7 +448,9 @@ void ao_reset(struct ao *ao)
+     p->playing = false;
+     p->recover_pause = false;
+     p->hw_paused = false;
++    p->aligning = false;
+     p->end_time_ns = 0;
++    p->queued_time_ns = 0;
+ 
+     mp_mutex_unlock(&p->lock);
+ 
+@@ -374,6 +477,8 @@ void ao_start(struct ao *ao)
+     if (!ao->driver->write && !p->paused && !p->streaming) {
+         p->streaming = true;
+         do_start = true;
++        if (ao->align_start)
++            begin_aligning(p, 0);
+     }
+ 
+     mp_mutex_unlock(&p->lock);
+@@ -416,6 +521,14 @@ void ao_set_paused(struct ao *ao, bool paused, bool eof)
+                 do_change_state = true;
+                 p->streaming = false;
+                 is_hw_paused = p->hw_paused = !!ao->driver->set_pause;
++                if (ao->align_start && !is_hw_paused) {
++                    // How far the audio given to the device is ahead of what
++                    // was heard. The device drops it, so resume at that point.
++                    p->queued_time_ns = p->end_time_ns - mp_time_ns();
++                    if (!p->aligning)
++                        p->queued_time_ns = MPMAX(0, p->queued_time_ns);
++                    p->aligning = false;
++                }
+             }
+         }
+         wakeup = true;
+@@ -430,6 +543,10 @@ void ao_set_paused(struct ao *ao, bool paused, bool eof)
+             p->streaming = true;
+             is_hw_paused = p->hw_paused;
+             p->hw_paused = false;
++            if (ao->align_start && do_change_state && !is_hw_paused) {
++                begin_aligning(p, p->queued_time_ns);
++                p->queued_time_ns = 0;
++            }
+         }
+         wakeup = true;
+     }
+diff --git a/audio/out/internal.h b/audio/out/internal.h
+index 18445f6..2610733 100644
+--- a/audio/out/internal.h
++++ b/audio/out/internal.h
+@@ -46,6 +46,7 @@ struct ao {
+     struct mp_log *log; // Using e.g. "[ao/coreaudio]" as prefix
+     int init_flags; // AO_INIT_* flags
+     bool stream_silence;        // if audio inactive, just play silence
++    bool align_start;           // pull AOs: see AO_INIT_ALIGN_START
+ 
+     // The device as selected by the user, usually using ao_device_desc.name
+     // from an entry from the list returned by driver->list_devices. If the
+diff --git a/options/options.c b/options/options.c
+index 876153d..91c48eb 100644
+--- a/options/options.c
++++ b/options/options.c
+@@ -729,6 +729,7 @@ static const m_option_t mp_opts[] = {
+     {"audio-exclusive", OPT_BOOL(audio_exclusive), .flags = UPDATE_AUDIO},
+     {"audio-fallback-to-null", OPT_BOOL(ao_null_fallback)},
+     {"audio-stream-silence", OPT_BOOL(audio_stream_silence)},
++    {"audio-align-start", OPT_BOOL(audio_align_start), .flags = UPDATE_AUDIO},
+     {"audio-wait-open", OPT_FLOAT(audio_wait_open), M_RANGE(0, 60)},
+     {"force-window", OPT_CHOICE(force_vo,
+         {"no", 0}, {"yes", 1}, {"immediate", 2})},
+diff --git a/options/options.h b/options/options.h
+index 5809ed0..21b937f 100644
+--- a/options/options.h
++++ b/options/options.h
+@@ -182,6 +182,7 @@ typedef struct MPOpts {
+     bool audio_exclusive;
+     bool ao_null_fallback;
+     bool audio_stream_silence;
++    bool audio_align_start;
+     float audio_wait_open;
+     int force_vo;
+     float softvol_volume;
+diff --git a/player/audio.c b/player/audio.c
+index ec0f5ab..4db8173 100644
+--- a/player/audio.c
++++ b/player/audio.c
+@@ -425,6 +425,10 @@ static int reinit_audio_filters_and_output(struct MPContext *mpctx)
+     if (opts->audio_stream_silence)
+         ao_flags |= AO_INIT_STREAM_SILENCE;
+ 
++    // Without a picture there is nothing to align to: play every sample.
++    if (opts->audio_align_start && mpctx->vo_chain && !mpctx->vo_chain->is_sparse)
++        ao_flags |= AO_INIT_ALIGN_START;
++
+     if (opts->audio_exclusive)
+         ao_flags |= AO_INIT_EXCLUSIVE;
+ 
