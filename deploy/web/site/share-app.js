@@ -3,8 +3,6 @@ import { H, T, el } from "./share-ui.js";
 
 /** iPhone 版上架后把 App Store 的地址写在这里，iPhone / iPad 就跟别的设备一样有「下载」；空着就只问「已经装了？」 */
 const STORE = "";
-/** 关着：国内网络会掐断 App 的直连（2026-12-24 实测 28 次连上 4 次），修好再打开 */
-const LIVE = false;
 const PAGE = "https://get.hazel.direct/" + T("?lang=zh", "");
 
 /** 什么设备；chat：聊天软件自带的浏览器，唤不起 App 也下不了安装包（安卓的 WebView 还会整页跳成错误页） */
@@ -16,7 +14,7 @@ export function device({ userAgent: ua = "", platform = "", maxTouchPoints: touc
 export class App {
   /** code：地址里 # 后面那 26 个字符；tg()：一起看（可能还没有） */
   constructor({ link, player, code, box, tg }) {
-    const { os, chat } = device(), get = os === "ios" ? STORE : PAGE; if (!LIVE || !os || location.pathname === "/s/web") return; // /s/web 是 App 自己打开的（一起看），不用再劝
+    const { os, chat } = device(), get = os === "ios" ? STORE : PAGE; if (!os || location.pathname === "/s/web") return; // /s/web 是 App 自己打开的（一起看），不用再劝
     Object.assign(this, { link, player, code, box, tg, get });
     const line = el("b", {}, H("播放是不是很慢？下载 Hazel 播放器吧。", "Playing slowly? Get the Hazel player.")), have = T("已经装了 Hazel？", "Already have Hazel?");
     this.more = el("span"); this.said = el("p", { role: "status" });
