@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../brand.dart';
 
-final bool isDesktop = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+/// 不是 final：测试在 Linux 上跑，要能切到手机那套界面
+bool isDesktop = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
 class Tok {
   const Tok._(this.dark);

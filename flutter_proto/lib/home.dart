@@ -1,7 +1,8 @@
 // 首页：全屏竖滑信息流。
 // - 第一页打乱顺序；上次没看完的那部放最前面，停在续播位置的第一帧（不自动播）
 // - 播放顺序 =「已经划到过的（含当前，只增不改）」+ 待播队列 + 首页其余没放过的。
-//   当前这部和它前面的位置永远不动（PageView 的位置就不会乱）；队列变了只重排后面。
+//   当前这部和它前面的位置永远不动（PageView 的位置就不会乱）；队列变了只重排后面，
+//   补片只往末尾加（规则都在 feedorder.dart）。
 //   插队播放 = 放进队列最前 → 它就在当前后一格 → 翻一格过去；成为当前播放的一律出队。
 // - 播完：有下一部（队列优先）就自动接着放
 // - 每 60 秒（以及回到前台时）看一次片库版本：有新片 / 删片就提示并合进列表，不打断播放
@@ -19,6 +20,7 @@ import 'brand.dart';
 import 'desktop/state.dart';
 import 'desktop/theme.dart';
 import 'feed.dart';
+import 'feedorder.dart';
 import 'library.dart';
 import 'store.dart';
 import 'tunnel.dart';
@@ -51,12 +53,10 @@ class HomeController {
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final feed = FeedController();
-  /// 首页里还没放过的，按顺序
-  final rest = <Film>[];
-  /// 当前这部在 shown 里的位置；shown[0..cur] 只增不改
-  int cur = 0;
+  final order = FeedOrder();
+  int get cur => order.cur;
+  List<Film> get shown => order.shown;
   String _qSig = '';
-  List<Film> shown = const [];
   int page = 1, pages = 1;
   /// 接着播的顺序由服务器把整个片库打乱后分页给；每次进远端换一个种子
   final _seed = math.Random().nextInt(1 << 31);
@@ -180,14 +180,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         return;
       }
       Store.i.dequeue(items.first.id);
-      rest
-        ..clear()
-        ..addAll(items.skip(1));
-      shown = [items.first];
-      cur = 0;
-      started = true;
-      err = null;
-      _recompose();
+      order
+        ..start(items)
+        ..recompose(Store.i.queue);
+      if (!mounted) return;
+      setState(() {
+        started = true;
+        err = null;
+      });
       _checkLibrary();
     } on ApiError catch (e) {
       if (e.auth) return;
@@ -209,11 +209,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final p = await widget.api.videos(page + 1, seed: _seed);
       page++;
       pages = p.pages;
-      final have = {for (final f in [...shown, ...rest]) f.id};
-      rest
-        ..addAll(p.items.where((f) => !have.contains(f.id)))
-        ..shuffle(math.Random());
-      _recompose();
+      // 只接在最后，不重新洗：后一部可能已经露出来了，换掉它就是「乱序」（服务器给的顺序本来就是打乱的）
+      if (order.append(p.items) > 0 && mounted) setState(() {});
     } catch (_) {
     } finally {
       loading = false;
@@ -228,22 +225,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _recompose();
   }
 
-  /// shown = shown[0..cur]（不动）+ 队列 + rest（去掉当前这部，去重）
+  /// 队列变了 / 点播：重排当前这部后面的
   void _recompose() {
     if (!started || !mounted) return;
-    final head = shown.sublist(0, math.min(cur + 1, shown.length));
-    final seen = <int>{if (head.isNotEmpty) head.last.id};
-    final out = [...head];
-    for (final f in [...Store.i.queue, ...rest]) {
-      if (seen.add(f.id)) out.add(f);
-    }
-    if (out.length == shown.length && [for (var i = 0; i < out.length; i++) out[i].id == shown[i].id].every((x) => x)) return;
-    setState(() => shown = out);
+    if (order.recompose(Store.i.queue)) setState(() {});
   }
 
   void _onIndex(int i, Film f) {
-    cur = i;
-    rest.removeWhere((r) => r.id == f.id);
+    order.moveTo(i);
     // 正在放的不再算「待播」（不管是划到的、点的还是自动接上的）；出队会触发 _onStore 重排后面
     if (Store.i.inQueue(f.id)) Store.i.dequeue(f.id);
   }
@@ -276,7 +265,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     Store.i.enqueue(f, next: true);
     // 每次点播之后，后面接着的片重新洗一遍：不然上滑看到的总是同一串
-    rest.shuffle(math.Random());
+    order.shuffleRest(math.Random());
     _recompose();
     _more(); // 再添一页进来，下一轮备选就不是同一批
     final target = cur + 1;
@@ -297,15 +286,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (v == _libVersion) return;
       _libVersion = v;
       final ids = (await widget.api.libraryIds()).toSet();
-      rest.removeWhere((f) => !ids.contains(f.id));
       final p = await widget.api.videos(1);
-      final have = {for (final f in [...shown, ...rest]) f.id};
-      final fresh = p.items.where((f) => !have.contains(f.id)).toList();
-      rest.addAll(fresh);
+      if (!mounted) return;
+      order.prune(ids, Store.i.queue);
+      final d = order.append(p.items);
+      setState(() {});
       final total = (s['count'] as num?)?.toInt() ?? ids.length;
-      final d = fresh.length;
       toast('${L.libraryUpdated(total)}${d > 0 ? ' (+$d)' : ''}');
-      _recompose();
     } on ApiError catch (e) {
       if (e.msg == 'not_found') _libOff = true;
     } catch (_) {}
