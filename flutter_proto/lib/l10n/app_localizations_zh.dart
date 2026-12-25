@@ -167,6 +167,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localEmpty => '这台设备上还没有视频。';
 
   @override
+  String get localPartial => '只列出了你选给 Hazel 的视频';
+
+  @override
+  String get localPickMore => '再选几部';
+
+  @override
+  String get cloudFetching => '这部存在 iCloud，正在下载，下完就放';
+
+  @override
   String get openVideoFile => '打开视频文件…';
 
   @override

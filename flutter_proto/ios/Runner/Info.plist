@@ -70,6 +70,11 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Hazel connects to your media server on the local network.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Hazel lists the videos in your photo library so you can play them. They stay on this device and are never uploaded.</string>
+	<!-- 只给了一部分照片时，系统每次启动都要再问一遍；页面上有「再选几部」，不用它问 -->
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

@@ -173,6 +173,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localEmpty => 'No videos on this device yet';
 
   @override
+  String get localPartial => 'Only the videos you chose for Hazel are listed';
+
+  @override
+  String get localPickMore => 'Choose more';
+
+  @override
+  String get cloudFetching =>
+      'This video is in iCloud. It will play once it’s downloaded';
+
+  @override
   String get openVideoFile => 'Open a video file…';
 
   @override

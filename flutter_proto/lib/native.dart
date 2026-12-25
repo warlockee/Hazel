@@ -1,5 +1,5 @@
 // 原生通道 "hazel/native" 的 Dart 封装（实现见 android/app/src/main/kotlin/com/aimesh/player/MainActivity.kt；
-// iOS 只实现了 physical，见 ios/Runner/AppDelegate.swift，转屏和震动用 Flutter 自带的；
+// iOS 的见 ios/Runner/AppDelegate.swift，转屏和震动用 Flutter 自带的；
 // macOS 只有「打开方式」送来的文件和打开网页，见 macos/Runner/AppDelegate.swift）。
 import 'dart:async';
 import 'dart:io';
@@ -92,6 +92,7 @@ class Native {
       if (call.method == 'pip') pipOn.value = call.arguments == true;
       if (call.method == 'pipToggle') _pipToggle.add(null);
       if (call.method == 'pipSkip') _pipSkip.add((call.arguments as num).toDouble());
+      if (call.method == 'cloudFetch') onCloudFetch?.call();
       if (call.method == 'log') diagLog?.call('${call.arguments}');
     });
   }
@@ -130,25 +131,51 @@ class Native {
     }
   }
 
-  /// 安卓：系统媒体库里的全部视频（新的在前）：{id, uri, name, duration 毫秒, size, folder}。
-  /// 没有「读取视频」权限时 ask=true 会弹系统的授权框；用户不给就返回 null
+  /// 手机上有没有能列出来的视频库：安卓的媒体库、iPhone / iPad 的「照片」
+  static bool get hasLibrary => android || Platform.isIOS;
+
+  /// iPhone / iPad：只给了一部分照片的权限（列表里只有选过的那几部）
+  static bool partial = false;
+
+  /// 手机里的全部视频（新的在前）：{id, uri, duration 毫秒}，安卓还有 {name, size, folder}，iPhone 有 {date 毫秒}（名字和大小见 videoCard）。
+  /// 没有权限时 ask=true 会弹系统的授权框；用户不给就返回 null
   static Future<List<Map>?> localVideos({bool ask = true}) async {
     try {
-      final r = await _ch.invokeMethod<List>('localVideos', {'ask': ask});
-      return r == null ? null : [for (final v in r) v as Map];
+      final r = await _ch.invokeMethod('localVideos', {'ask': ask});
+      partial = r is Map && r['partial'] == true;
+      final l = r is Map ? r['videos'] : r;
+      return l is List ? [for (final v in l) v as Map] : null;
     } catch (_) {
       return null;
     }
   }
 
-  /// 安卓：媒体库里某个视频的缩略图（JPEG）
-  static Future<Uint8List?> videoThumb(int id) async {
+  /// 列表里的一行要现取的：thumb 缩略图（JPEG）；iPhone 上还有 name、size
+  static Future<Map> videoCard(Map v, {bool thumb = true}) async {
     try {
-      return await _ch.invokeMethod<Uint8List>('videoThumb', {'id': id});
+      if (android) return {'thumb': await _ch.invokeMethod<Uint8List>('videoThumb', {'id': v['id']})};
+      return await _ch.invokeMethod<Map>('videoCard', {'uri': v['uri'], 'thumb': thumb}) ?? const {};
     } catch (_) {
-      return null;
+      return const {};
     }
   }
+
+  /// iPhone / iPad：只给了一部分照片权限时，再挑几部
+  static Future<void> moreVideos() async {
+    try {
+      await _ch.invokeMethod('moreVideos');
+    } catch (_) {}
+  }
+
+  /// iPhone / iPad：「照片」里的一部（ph://…）换成能直接打开的文件地址。
+  /// 只存在 iCloud 的：net 为真才去下载（等它下完），否则返回 'cloud'。读不了是 null
+  static Future<String?> videoFile(String uri, {required bool net}) {
+    _listen();
+    return _ch.invokeMethod<String>('videoFile', {'uri': uri, 'net': net});
+  }
+
+  /// iPhone / iPad：开始从 iCloud 下载了
+  static void Function()? onCloudFetch;
 
   /// 安卓：系统文件选择器里挑一个视频，返回 content:// 地址；取消了是 null
   static Future<String?> pickVideo() => _ch.invokeMethod<String>('pickVideo');

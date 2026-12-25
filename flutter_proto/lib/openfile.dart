@@ -25,7 +25,8 @@ class OpenFile {
   static final _page = GlobalKey<_LocalPageState>();
 
   static bool _is(String link, String schemes) => RegExp('^($schemes):', caseSensitive: false).hasMatch(link);
-  static bool isFile(String link) => _is(link, 'content|file');
+  /// ph：iPhone / iPad「照片」里的一部（打开时才换成文件地址，见 Slot._start）
+  static bool isFile(String link) => _is(link, 'content|file|ph');
   static bool isUrl(String link) => _is(link, 'https?');
 
   /// Windows 命令行来的 file:C:\目录\片.mkv（不是合法的 URI）→ file:///C:/目录/片.mkv；其它原样
@@ -78,6 +79,7 @@ class OpenFile {
       final n = await Native.displayName(uri);
       if (n != null && n.isNotEmpty) return n;
     }
+    if (uri.startsWith('ph:')) return '${(await Native.videoCard({'uri': uri}, thumb: false))['name'] ?? L.video}';
     final u = Uri.tryParse(uri);
     final last = u == null ? '' : u.pathSegments.where((s) => s.isNotEmpty).lastOrNull ?? '';
     return last.isNotEmpty ? last : (u?.host.isNotEmpty == true ? u!.host : L.video);

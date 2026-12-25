@@ -1,8 +1,7 @@
 // 本机视频页：主界面的第一个标签，打开 App 先看到它（main.dart 的 Landing / Shell）；「我的」里也有入口。
-// - 安卓：列出系统媒体库里的全部视频（要「读取视频」权限），带缩略图、片长、大小、看到哪了；点一行就播
-// - 其它平台没有统一的媒体库：一个「打开视频文件」按钮 + 最近播放（桌面；iPhone 上文件的访问权留不住，不列）
+// - 手机：列出安卓媒体库 / iPhone「照片」里的全部视频（要权限），带缩略图、片长、大小、看到哪了；点一行就播
+// - 桌面没有统一的媒体库：一个「打开视频文件」按钮 + 最近播放
 // 播放走 openfile.dart，不经服务器。
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'api.dart' show Film;
@@ -51,7 +50,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
   }
 
   Future<void> _load({bool ask = true}) async {
-    if (!Platform.isAndroid) return;
+    if (!Native.hasLibrary) return;
     final v = await Native.localVideos(ask: ask);
     if (!mounted) return;
     setState(() {
@@ -67,9 +66,14 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
     final at = vs.indexWhere((v) => '${v['uri']}' == shown.last);
     for (var k = 1; k <= vs.length; k++) {
       final v = vs[(at + k) % vs.length];
-      if (!shown.contains('${v['uri']}')) return Film.local('${v['uri']}', '${v['name'] ?? L.video}');
+      if (!shown.contains('${v['uri']}')) return Film.local('${v['uri']}', _name(v));
     }
     return null;
+  }
+
+  Future<void> _pickMore() async {
+    await Native.moreVideos();
+    await _load(ask: false);
   }
 
   Future<void> _play(String uri, {bool fromList = false}) async {
@@ -86,7 +90,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
           title: L.localVideos,
           back: !widget.embedded,
           // 空着的时候下面有一幅大的
-          header: Platform.isAndroid ? !denied && (vs == null || vs.isNotEmpty) : recent.isNotEmpty,
+          header: Native.hasLibrary ? !denied && (vs == null || vs.isNotEmpty) : recent.isNotEmpty,
           actions: [if (widget.embedded) IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)],
           bottom: 32 + widget.bottomInset,
           onRefresh: () => _load(ask: false),
@@ -96,15 +100,23 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
               TextButton.icon(onPressed: () => OpenFile.prompt(context), icon: const Icon(Icons.folder_open_rounded, size: 18), label: Text(L.openFileOrUrl)),
             ]),
             const SizedBox(height: 4),
-            if (Platform.isAndroid) ...[
+            if (Native.hasLibrary) ...[
               if (denied)
                 _empty(L.localPermTitle, L.localPermBody, L.allowVideos, _load)
               else if (vs == null)
                 const Padding(padding: EdgeInsets.only(top: 80), child: Center(child: CircularProgressIndicator()))
+              else if (vs.isEmpty && Native.partial)
+                _empty(L.localEmpty, L.localPartial, L.localPickMore, _pickMore)
               else if (vs.isEmpty)
                 _empty(L.localEmpty, '', L.openFileOrUrl, () => OpenFile.prompt(context))
-              else
+              else ...[
+                if (Native.partial)
+                  Row(children: [
+                    Expanded(child: Text(L.localPartial, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13))),
+                    TextButton(onPressed: _pickMore, child: Text(L.localPickMore)),
+                  ]),
                 for (final v in vs) _Row(key: ValueKey(v['uri']), v: v, onTap: () => _play('${v['uri']}', fromList: true)),
+              ],
             ] else ...[
               // 有最近播放的：列表优先，不放画
               if (recent.isEmpty)
@@ -153,8 +165,23 @@ String _clock(num sec) {
 
 String _size(num b) => b >= 1 << 30 ? '${(b / (1 << 30)).toStringAsFixed(1)} GB' : '${(b / (1 << 20)).toStringAsFixed(0)} MB';
 
-/// 缩略图按视频 id 记在内存里（最多 300 张），列表来回滚不用重取
-final _thumbs = <int, Future<Uint8List?>>{};
+/// iPhone 上的名字滚到那一行才有；还没有的先写拍摄 / 存入的日期
+String _name(Map v) {
+  final n = '${v['name'] ?? ''}';
+  if (n.isNotEmpty) return n;
+  final ms = (v['date'] as num?)?.toInt() ?? 0;
+  if (ms <= 0) return L.video;
+  return _day(ms);
+}
+
+String _day(int ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
+}
+
+/// 缩略图（iPhone 上连名字、大小）按视频记在内存里（最多 300 部），列表来回滚不用重取
+final _cards = <String, Future<Map>>{};
 
 class _Row extends StatelessWidget {
   const _Row({super.key, required this.v, required this.onTap});
@@ -164,12 +191,17 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final id = (v['id'] as num).toInt();
     final dur = ((v['duration'] as num?) ?? 0) / 1000;
     final at = Store.i.localAt('${v['uri']}');
-    if (_thumbs.length > 300) _thumbs.remove(_thumbs.keys.first);
-    final thumb = _thumbs.putIfAbsent(id, () => Native.videoThumb(id));
-    return InkWell(
+    if (_cards.length > 300) _cards.remove(_cards.keys.first);
+    final card = _cards.putIfAbsent('${v['uri']}', () => Native.videoCard(v));
+    return FutureBuilder<Map>(future: card, builder: (context, s) {
+      final thumb = s.data?['thumb'] as Uint8List?;
+      for (final k in const ['name', 'size']) {
+        if (s.data?[k] != null) v[k] = s.data![k];
+      }
+      final date = (v['date'] as num?)?.toInt() ?? 0, size = (v['size'] as num?) ?? 0;
+      return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(Brand.r2),
       child: Padding(
@@ -182,12 +214,7 @@ class _Row extends StatelessWidget {
               height: 74,
               child: Stack(fit: StackFit.expand, children: [
                 ColoredBox(color: cs.surfaceContainerHighest),
-                FutureBuilder<Uint8List?>(
-                  future: thumb,
-                  builder: (_, s) => s.data == null
-                      ? Icon(Icons.movie_outlined, color: cs.onSurfaceVariant)
-                      : Image.memory(s.data!, fit: BoxFit.cover, gaplessPlayback: true),
-                ),
+                thumb == null ? Icon(Icons.movie_outlined, color: cs.onSurfaceVariant) : Image.memory(thumb, fit: BoxFit.cover, gaplessPlayback: true),
                 if (dur > 0)
                   Positioned(
                     right: 4,
@@ -208,14 +235,15 @@ class _Row extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${v['name'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.3)),
+              Text(_name(v), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.3)),
               const SizedBox(height: 4),
-              Text([_size((v['size'] as num?) ?? 0), if ('${v['folder'] ?? ''}'.isNotEmpty) '${v['folder']}'].join(' · '),
+              Text([if (size > 0) _size(size), if ('${v['folder'] ?? ''}'.isNotEmpty) '${v['folder']}', if (date > 0) _day(date).substring(0, 10)].join(' · '),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
             ]),
           ),
         ]),
       ),
     );
+    });
   }
 }

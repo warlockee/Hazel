@@ -1,6 +1,8 @@
 import AVFoundation
 import AVKit
 import Flutter
+import Photos
+import PhotosUI
 import UIKit
 import media_kit_video
 
@@ -23,16 +25,23 @@ import media_kit_video
   }
 }
 
-/// 原生通道 "hazel/native" 的 iOS 部分：报手机实际朝向（界面锁着竖屏时，横过来自动进全屏）、画中画（见 HGPip）。
+/// 原生通道 "hazel/native" 的 iOS 部分：报手机实际朝向（界面锁着竖屏时，横过来自动进全屏）、画中画（见 HGPip）、「照片」里的视频（见 HGPhotos）。
 /// 别的方法（转屏、震动）在 Dart 里用 Flutter 自带的；安卓专用的（装 APK、旧版数据）Dart 那边不会在 iOS 上调。
 final class HGNative {
   static let shared = HGNative()
   private var channel: FlutterMethodChannel?
   private var last = ""
 
+  /// 现在最上面的那一页（系统面板从它上面弹）
+  static var top: UIViewController? {
+    var top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first(where: { $0.isKeyWindow }) }).first?.rootViewController
+    while let next = top?.presentedViewController { top = next }
+    return top
+  }
+
   func attach(_ messenger: FlutterBinaryMessenger) {
     let ch = FlutterMethodChannel(name: "hazel/native", binaryMessenger: messenger)
-    ch.setMethodCallHandler { call, result in
+    ch.setMethodCallHandler { [weak self] call, result in
       if call.method == "setPip" {
         let a = call.arguments as? [String: Any]
         HGPip.shared.set(armed: a?["armed"] as? Bool ?? false, playing: a?["playing"] as? Bool ?? false)
@@ -47,9 +56,8 @@ final class HGNative {
       } else if call.method == "share" {
         let a = call.arguments as? [String: Any]
         guard let url = URL(string: a?["url"] as? String ?? ""),
-          var top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first(where: { $0.isKeyWindow }) }).first?.rootViewController
+          let top = HGNative.top
         else { return result(false) }
-        while let next = top.presentedViewController { top = next }
         let sheet = UIActivityViewController(activityItems: [HGLink(url)], applicationActivities: nil)
         // iPad 上是从某处弹出来的小窗，要给个位置：屏幕下沿正中（按钮就在那儿）
         sheet.popoverPresentationController?.sourceView = top.view
@@ -59,6 +67,17 @@ final class HGNative {
       } else if call.method == "openUrl" {
         guard let url = URL(string: (call.arguments as? [String: Any])?["url"] as? String ?? "") else { return result(false) }
         UIApplication.shared.open(url) { result($0) }
+      } else if call.method == "localVideos" {
+        HGPhotos.shared.list(ask: (call.arguments as? [String: Any])?["ask"] as? Bool ?? false, result)
+      } else if call.method == "moreVideos" {
+        guard let top = HGNative.top else { return result(nil) }
+        HGPhotos.shared.more(top) { result(nil) }
+      } else if call.method == "videoCard" {
+        let a = call.arguments as? [String: Any]
+        HGPhotos.shared.card(a?["uri"] as? String ?? "", thumb: a?["thumb"] as? Bool ?? true, result)
+      } else if call.method == "videoFile" {
+        let a = call.arguments as? [String: Any]
+        HGPhotos.shared.file(a?["uri"] as? String ?? "", net: a?["net"] as? Bool ?? false, onCloud: { [weak self] in self?.channel?.invokeMethod("cloudFetch", arguments: nil) }) { result($0) }
       } else {
         result(FlutterMethodNotImplemented)
       }
@@ -387,5 +406,137 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
     log("skip \(interval.seconds)")
     onEvent?("pipSkip", interval.seconds)
     done()
+  }
+}
+
+/// 「照片」里的视频：本机视频那一页的列表、缩略图，和点开时能直接读的文件（和安卓 MainActivity 里媒体库那几个方法对应）。
+/// 视频只在本机读，不拷贝也不上传；只存在 iCloud 的，点开时才由系统下载。
+final class HGPhotos {
+  static let shared = HGPhotos()
+  private let q = DispatchQueue(label: "hazel.photos", qos: .userInitiated)
+  /// 系统把文件的读取权挂在这个对象上：放的时候要留着它
+  private var held: [AVAsset] = []
+  private var copies: [URL] = []
+  private var status: PHAuthorizationStatus { PHPhotoLibrary.authorizationStatus(for: .readWrite) }
+
+  /// 全部视频，新的在前：{videos: [{uri, id, duration 毫秒, date 毫秒}], partial: 只给了一部分}；没有权限是 nil。
+  /// 从没问过时 ask 会弹系统的权限框；已经拒绝过的系统不会再弹，带人去设置里开
+  func list(ask: Bool, _ done: @escaping (Any?) -> Void) {
+    switch status {
+    case .authorized, .limited:
+      q.async {
+        let o = PHFetchOptions()
+        o.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        var out: [[String: Any]] = []
+        PHAsset.fetchAssets(with: .video, options: o).enumerateObjects { a, _, _ in
+          out.append([
+            "id": a.localIdentifier, "uri": "ph://" + a.localIdentifier, "duration": Int(a.duration * 1000),
+            "date": Int((a.creationDate?.timeIntervalSince1970 ?? 0) * 1000),
+          ])
+        }
+        let r: [String: Any] = ["videos": out, "partial": self.status == .limited]
+        DispatchQueue.main.async { done(r) }
+      }
+    case .notDetermined where ask:
+      PHPhotoLibrary.requestAuthorization(for: .readWrite) { s in
+        DispatchQueue.main.async { s == .authorized || s == .limited ? self.list(ask: false, done) : done(nil) }
+      }
+    default:
+      if ask, status == .denied, let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+      done(nil)
+    }
+  }
+
+  /// 只给了一部分的：再挑几部。面板关掉后回来
+  func more(_ top: UIViewController, _ done: @escaping () -> Void) {
+    PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: top) { _ in DispatchQueue.main.async(execute: done) }
+  }
+
+  private func asset(_ uri: String) -> PHAsset? {
+    PHAsset.fetchAssets(withLocalIdentifiers: [uri.replacingOccurrences(of: "ph://", with: "")], options: nil).firstObject
+  }
+
+  private func movie(_ a: PHAsset) -> PHAssetResource? {
+    let rs = PHAssetResource.assetResources(for: a)
+    return rs.first { $0.type == .fullSizeVideo } ?? rs.first { $0.type == .video }
+  }
+
+  /// 列表里的一行：缩略图（JPEG）、文件名、大小。文件名要一部一部问系统，所以滚到哪一行才问哪一行
+  func card(_ uri: String, thumb: Bool, _ done: @escaping (Any?) -> Void) {
+    q.async {
+      guard let a = self.asset(uri) else { return DispatchQueue.main.async { done(nil) } }
+      let rs = PHAssetResource.assetResources(for: a)
+      var out: [String: Any] = [:]
+      if let r = rs.first(where: { $0.type == .video }) ?? rs.first { out["name"] = r.originalFilename }
+      if let r = self.movie(a), r.responds(to: NSSelectorFromString("fileSize")), let n = r.value(forKey: "fileSize") as? NSNumber { out["size"] = n.int64Value }
+      guard thumb else { return DispatchQueue.main.async { done(out) } }
+      let o = PHImageRequestOptions()
+      o.deliveryMode = .highQualityFormat
+      o.resizeMode = .fast
+      o.isNetworkAccessAllowed = true
+      PHImageManager.default().requestImage(for: a, targetSize: CGSize(width: 396, height: 222), contentMode: .aspectFill, options: o) { img, _ in
+        self.q.async {
+          if let d = img?.jpegData(compressionQuality: 0.8) { out["thumb"] = FlutterStandardTypedData(bytes: d) }
+          DispatchQueue.main.async { done(out) }
+        }
+      }
+    }
+  }
+
+  /// 点开时：换成播放内核能直接打开的文件地址。只存在 iCloud 的，net 为真才下载（开始下载时叫一声 onCloud），否则回 "cloud"；读不了是 nil
+  func file(_ uri: String, net: Bool, onCloud: @escaping () -> Void, _ done: @escaping (String?) -> Void) {
+    q.async {
+      guard let a = self.asset(uri) else { return DispatchQueue.main.async { done(nil) } }
+      self.request(a, .current, net, onCloud) { r in DispatchQueue.main.async { done(r) } }
+    }
+  }
+
+  private func request(_ a: PHAsset, _ version: PHVideoRequestOptionsVersion, _ net: Bool, _ onCloud: @escaping () -> Void, _ done: @escaping (String?) -> Void) {
+    let o = PHVideoRequestOptions()
+    o.version = version
+    o.deliveryMode = .highQualityFormat
+    o.isNetworkAccessAllowed = net
+    var told = false
+    o.progressHandler = { p, _, _, _ in
+      DispatchQueue.main.async {
+        if !told, p < 1 { told = true; onCloud() }
+      }
+    }
+    PHImageManager.default().requestAVAsset(forVideo: a, options: o) { av, _, info in
+      self.q.async {
+        if let u = av as? AVURLAsset, u.url.isFileURL {
+          let fd = open(u.url.path, O_RDONLY)
+          if fd >= 0 {
+            close(fd)
+            self.held = Array((self.held + [u]).suffix(4))
+            return done(URL(fileURLWithPath: u.url.path).absoluteString)
+          }
+          HGCrash.trace("photos open errno=\(errno), copying")
+          return self.copy(a, net, done)
+        }
+        // 慢动作拼出来的不是一个文件：放原片
+        if av != nil, version == .current { return self.request(a, .original, net, onCloud, done) }
+        if !net, (info?[PHImageResultIsInCloudKey] as? NSNumber)?.boolValue == true { return done("cloud") }
+        HGCrash.trace("photos no file: \((info?[PHImageErrorKey] as? NSError)?.code ?? 0)")
+        done(nil)
+      }
+    }
+  }
+
+  /// 系统没让直接读：拷一份到临时目录（只留最近两份：正放的和备着的下一部；已经打开的删了也不影响它放完）
+  private func copy(_ a: PHAsset, _ net: Bool, _ done: @escaping (String?) -> Void) {
+    guard let r = movie(a) else { return done(nil) }
+    let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent("hazel-photos")
+    if copies.isEmpty { try? fm.removeItem(at: dir) }  // 上次运行留下的
+    while copies.count > 1 { try? fm.removeItem(at: copies.removeFirst()) }
+    try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    let to = dir.appendingPathComponent(UUID().uuidString + "-" + r.originalFilename)
+    copies.append(to)
+    let o = PHAssetResourceRequestOptions()
+    o.isNetworkAccessAllowed = net
+    PHAssetResourceManager.default().writeData(for: r, toFile: to, options: o) { e in
+      if let e = e as NSError? { HGCrash.trace("photos copy failed \(e.domain) \(e.code)") }
+      done(e == nil ? to.absoluteString : nil)
+    }
   }
 }

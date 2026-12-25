@@ -1,4 +1,5 @@
 /* 桌面上的应用名：中文系统 */
 "CFBundleDisplayName" = "榛子";
 "NSLocalNetworkUsageDescription" = "用来连接局域网里的 Hazel 服务器。";
+"NSPhotoLibraryUsageDescription" = "列出「照片」里的视频，方便你直接播放。视频只留在这台设备上，不会上传。";
 "CFBundleDisplayName~ipad" = "榛子 HD";

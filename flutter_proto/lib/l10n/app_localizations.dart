@@ -407,6 +407,24 @@ abstract class AppLocalizations {
   /// **'这台设备上还没有视频。'**
   String get localEmpty;
 
+  /// No description provided for @localPartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'只列出了你选给 Hazel 的视频'**
+  String get localPartial;
+
+  /// No description provided for @localPickMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'再选几部'**
+  String get localPickMore;
+
+  /// No description provided for @cloudFetching.
+  ///
+  /// In zh, this message translates to:
+  /// **'这部存在 iCloud，正在下载，下完就放'**
+  String get cloudFetching;
+
   /// No description provided for @openVideoFile.
   ///
   /// In zh, this message translates to:
