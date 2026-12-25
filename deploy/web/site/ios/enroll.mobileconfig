@@ -19,7 +19,7 @@
 	<key>PayloadDisplayName</key>
 	<string>Hazel 设备登记 Device registration</string>
 	<key>PayloadDescription</key>
-	<string>只读取这台 iPhone 的设备号（UDID）和型号，用来把它登记到榛子测试版的安装名单。不会在手机上留下任何设置。 Reads only this iPhone's device ID (UDID) and model, to add it to the Hazel beta install list. Nothing is left on the phone.</string>
+	<string>只读取这台设备的设备号（UDID）和型号，用来把它登记到榛子测试版的安装名单。不会在设备上留下任何设置。 Reads only this device's ID (UDID) and model, to add it to the Hazel beta install list. Nothing is left on the device.</string>
 	<key>PayloadVersion</key>
 	<integer>1</integer>
 	<key>PayloadUUID</key>

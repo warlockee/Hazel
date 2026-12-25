@@ -20,6 +20,13 @@ if (zh) for (const img of document.querySelectorAll("[data-alt-zh]")) {
   if (img.dataset.srcZh) img.src = img.dataset.srcZh;
 }
 
+// 标了 data-device 的地方说的是「你手里这台」：在 iPad 上把 iPhone 换成 iPad（iPad 的 Safari 默认自称 Mac，靠能不能触屏认出来）
+export const isPad = /iPad/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+if (isPad) for (const el of document.querySelectorAll("[data-device]")) {
+  const it = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  while (it.nextNode()) it.currentNode.data = it.currentNode.data.replace(/iPhone/g, "iPad").replace(/on the phone/g, "on the iPad").replace(/手机上/g, "iPad 上");
+}
+
 const siteHosts = new Set(["hazel.direct", "www.hazel.direct", "get.hazel.direct"]);
 const sitePaths = new Set(["/", "/index.html", "/support.html", "/privacy.html", "/speed", "/benchmarks", "/server", "/open-source"]);
 for (const a of document.querySelectorAll("a[href]")) {

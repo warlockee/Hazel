@@ -440,6 +440,28 @@ html.gallery-on,html.gallery-on body{overflow:hidden;overscroll-behavior:none}
 }
 @media(max-width:407px){.scene-picker .demo-note{font-size:.75rem}.scene-picker label{font-size:.82rem;min-width:38px;padding:0 .18em}}
 @media(forced-colors:active){.scene-picker input:checked+label{outline:2px solid SelectedItem}.scene-picker .cue span{background:Canvas;color:CanvasText}}
+
+/* 首屏就能换昼夜：点画里的太阳 / 月亮，或画角上那个按钮；页头滚走以后右上角留一个（theme.js 管出没和揭幕） */
+.horizon .sunspot{position:absolute;z-index:3;left:28.4%;top:27%;width:15%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.horizon .sunspot:before,.horizon .sunspot:after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #fff6d6;opacity:0;pointer-events:none}
+.horizon .sunspot:hover:before{opacity:.8;transition:opacity .25s}
+.skylight{position:absolute;z-index:3;top:clamp(10px,1.2vw,18px);right:clamp(10px,1.2vw,18px);display:inline-flex;align-items:center;gap:8px;min-height:44px;box-sizing:border-box;padding:0 17px 0 13px;border-radius:60px;cursor:pointer;color:#fffbf0;background:rgb(18 14 11 / .52);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font:500 15px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",Arial,sans-serif;white-space:nowrap;user-select:none;-webkit-user-select:none;transition:background .2s;-webkit-tap-highlight-color:transparent}
+.skylight:hover{background:rgb(18 14 11 / .74)}
+.skylight svg{width:20px;height:20px;stroke-width:1.6;color:#ffd08a}
+.skylight .toDay{display:var(--sun)}.skylight .toNight{display:var(--moon)}
+.skylight svg{display:inline-block;vertical-align:-5px;margin-right:7px}
+.horizon.wide :is(.sunspot,.skylight){display:none}
+#scheme:focus-visible~.page .skylight{outline:2px solid #fffbf0;outline-offset:2px}
+.tone-float{position:fixed;z-index:50;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));width:46px;height:46px;border-radius:50%;background:var(--surface);border:1px solid var(--rule);box-shadow:0 4px 18px var(--shade);opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .25s,transform .25s,visibility .25s}
+.tone-float.on{opacity:1;visibility:visible;transform:none}
+html.toning *,html.toning :before,html.toning :after{transition:none!important}
+html.toning::view-transition-old(root),html.toning::view-transition-new(root){animation:none;mix-blend-mode:normal}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.toned) .horizon .sunspot:after{animation:sun-ring 2.6s 1.2s ease-out 4}
+ @keyframes sun-ring{0%{opacity:0;transform:scale(.8)}25%{opacity:.85}100%{opacity:0;transform:scale(1.5)}}
+}
+@media(max-width:700px){.skylight{font-size:14px;padding:0 14px 0 11px;gap:6px}}
+@media print{.sunspot,.skylight,.tone-float{display:none!important}}
 </style><link rel="stylesheet" href="type.css"><script src="./site-language.js"></script><script defer src="./player-preview.js"></script><script defer src="./gallery-view.js"></script></head><body><input type="checkbox" id="scheme" aria-label="Toggle light and dark"><script src="theme.js"></script><div class="page" id="en" lang="en-US">
 <header class="mastnav frame"><a href="#en" class="wordmark" aria-label="Hazel"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
   <!-- 榛子 Hazel 标志：榛子（壳帽 + 果实），果实上镂空一个播放键 -->
@@ -454,6 +476,7 @@ html.gallery-on,html.gallery-on body{overflow:hidden;overscroll-behavior:none}
 <div class="cta"><a href="https://get.hazel.direct/?lang=en" class="download">Download Hazel<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 2v14m-6-6 6 6 6-6M4 17v4h16v-4"/></svg></a><a class="under" href="https://hazel.direct/benchmarks?lang=en">See the tests<span>↗</span></a></div>
 <p class="platforms">iPhone · iPad · Mac · Android · Windows</p></div><div class="horizon" role="group" aria-label="Lakeside · Interactive preview" data-locale="en">
 <div class="stage" aria-hidden="true"><canvas width="1" height="1"></canvas></div>
+<label class="sunspot" for="scheme" title="See it by moonlight / Back to daylight"></label><label class="skylight" for="scheme"><span class="toNight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M19.8 15.4A9 9 0 0 1 8 3.7a8.9 8.9 0 1 0 11.8 11.7Z"/></svg>See it by moonlight</span><span class="toDay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.2 2.2M17.6 17.6l2.2 2.2M4.2 19.8l2.2-2.2M17.6 6.4l2.2-2.2"/></svg>Back to daylight</span></label>
 <div class="transport" hidden>
 <button type="button" class="screen-play" aria-label="Play the lakeside preview"><span><svg class="start" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.6c0-1.14 1.25-1.82 2.22-1.22l12 7.4a1.44 1.44 0 0 1 0 2.44l-12 7.4A1.44 1.44 0 0 1 6 19.4z"/></svg><svg class="pause" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></span></button>
 <div class="filmbar">
@@ -501,6 +524,7 @@ html.gallery-on,html.gallery-on body{overflow:hidden;overscroll-behavior:none}
 <div class="cta"><a href="https://get.hazel.direct/?lang=zh" class="download">下载榛子<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 2v14m-6-6 6 6 6-6M4 17v4h16v-4"/></svg></a><a class="under" href="https://hazel.direct/benchmarks?lang=zh">查看实测<span>↗</span></a></div>
 <p class="platforms">iPhone · iPad · Mac · Android · Windows</p></div><div class="horizon" role="group" aria-label="湖畔 · 交互预览" data-locale="zh">
 <div class="stage" aria-hidden="true"><canvas width="1" height="1"></canvas></div>
+<label class="sunspot" for="scheme" title="看看月夜 / 回到白天"></label><label class="skylight" for="scheme"><span class="toNight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M19.8 15.4A9 9 0 0 1 8 3.7a8.9 8.9 0 1 0 11.8 11.7Z"/></svg>看看月夜</span><span class="toDay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.2 2.2M17.6 17.6l2.2 2.2M4.2 19.8l2.2-2.2M17.6 6.4l2.2-2.2"/></svg>回到白天</span></label>
 <div class="transport" hidden>
 <button type="button" class="screen-play" aria-label="播放湖畔预览"><span><svg class="start" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.6c0-1.14 1.25-1.82 2.22-1.22l12 7.4a1.44 1.44 0 0 1 0 2.44l-12 7.4A1.44 1.44 0 0 1 6 19.4z"/></svg><svg class="pause" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></span></button>
 <div class="filmbar">
