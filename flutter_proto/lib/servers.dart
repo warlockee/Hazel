@@ -69,7 +69,7 @@ class ServerChooser extends StatelessWidget {
             ] else
               Text(L.serversPick, style: TextStyle(color: hint, height: 1.5)),
             const SizedBox(height: 12),
-            for (final c in conns)
+            ...columns(context, least: 380, gap: 8, [for (final c in conns)
               Card(
                 child: ListTile(
                   key: ValueKey('conn ${c.server}'),
@@ -86,6 +86,7 @@ class ServerChooser extends StatelessWidget {
                   onTap: () => c.token.isEmpty ? onAdd(c.server) : Store.i.enter(c),
                 ),
               ),
+            ]),
             const SizedBox(height: 12),
             if (conns.isNotEmpty) Align(
               alignment: Alignment.centerLeft,

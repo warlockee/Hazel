@@ -120,7 +120,9 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
                     Expanded(child: Text(L.localPhotosOff, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13))),
                     TextButton(onPressed: _load, child: Text(L.allowVideos)),
                   ]),
-                for (final v in vs) _Row(key: ValueKey(v['uri']), v: v, onTap: () => _play('${v['uri']}', fromList: true)),
+                ...columns(context, least: 230, [
+                  for (final v in vs) _Row(key: ValueKey(v['uri']), v: v, tile: columnCount(context, least: 230) > 1, onTap: () => _play('${v['uri']}', fromList: true)),
+                ]),
               ],
             ] else ...[
               // 有最近播放的：列表优先，不放画
@@ -142,7 +144,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
                 const SizedBox(height: 28),
                 Text(L.recentlyPlayed, style: Brand.title(20, Theme.of(context).colorScheme.onSurface)),
                 const SizedBox(height: 4),
-                for (final h in recent)
+                ...columns(context, least: 360, [for (final h in recent)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.movie_outlined),
@@ -150,6 +152,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
                     subtitle: h.t > 0 && h.dur > 0 ? Text('${L.watchedTo(_clock(h.t))} / ${_clock(h.dur)}') : null,
                     onTap: () => _play(h.uri),
                   ),
+                ]),
               ],
             ],
           ],
@@ -189,8 +192,10 @@ String _day(int ms) {
 final _cards = <String, Future<Map>>{};
 
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.v, required this.onTap});
+  const _Row({super.key, required this.v, required this.onTap, this.tile = false});
   final Map v;
+  /// 宽屏上是一张卡片（图在上、字在下），手机上是一行（图在左）
+  final bool tile;
   final VoidCallback onTap;
 
   @override
@@ -206,17 +211,10 @@ class _Row extends StatelessWidget {
       }
       final dur = ((v['duration'] as num?) ?? 0) / 1000;
       final date = (v['date'] as num?)?.toInt() ?? 0, size = (v['size'] as num?) ?? 0;
-      return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Brand.r2),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(children: [
-          ClipRRect(
+      final picture = ClipRRect(
             borderRadius: BorderRadius.circular(Brand.r2),
-            child: SizedBox(
-              width: 132,
-              height: 74,
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
               child: Stack(fit: StackFit.expand, children: [
                 ColoredBox(color: cs.surfaceContainerHighest),
                 thumb == null ? Icon(Icons.movie_outlined, color: cs.onSurfaceVariant) : Image.memory(thumb, fit: BoxFit.cover, gaplessPlayback: true),
@@ -236,19 +234,23 @@ class _Row extends StatelessWidget {
                   Align(alignment: Alignment.bottomCenter, child: LinearProgressIndicator(value: (at / dur).clamp(0.0, 1.0), minHeight: 3, backgroundColor: Colors.black38)),
               ]),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          );
+      final words = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_name(v), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.3)),
               const SizedBox(height: 4),
               Text([if (size > 0) _size(size), if ('${v['folder'] ?? ''}'.isNotEmpty) '${v['folder']}', if (date > 0) _day(date).substring(0, 10)].join(' · '),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
-            ]),
-          ),
-        ]),
-      ),
-    );
+      ]);
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Brand.r2),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: tile
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [picture, const SizedBox(height: 8), words])
+              : Row(children: [SizedBox(width: 132, child: picture), const SizedBox(width: 12), Expanded(child: words)]),
+        ),
+      );
     });
   }
 }

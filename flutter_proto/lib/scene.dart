@@ -37,17 +37,25 @@ class Painting extends StatelessWidget {
 
 /// 一幅画，下沿化进页面底色里，标题压在上面，右上角放按钮
 class SceneHeader extends StatelessWidget {
-  const SceneHeader({super.key, required this.art, required this.title, this.actions = const [], this.back = false, this.height});
+  const SceneHeader({super.key, required this.art, required this.title, this.actions = const [], this.back = false, this.room});
   final Art art;
   final String title;
   final List<Widget> actions;
   final bool back;
-  final double? height;
+  /// 这一页眼下有多高（键盘弹出来会变矮）；不给就是整个屏幕
+  final double? room;
+
+  /// 画有多高。手机上是一条固定的高度，刚好露出整幅；iPad、平板横着和电脑大窗口按宽度长高，
+  /// 不然 16:9 的画只剩一条缝。最多占屏幕的四成多，下面的内容还看得见
+  static double heightOf(Size screen, double top) => math.max(top + (isDesktop ? 220 : 196), math.min(screen.width * 0.5, screen.height * 0.44));
 
   @override
   Widget build(BuildContext context) {
     final th = Theme.of(context), bg = th.scaffoldBackgroundColor, dark = th.brightness == Brightness.dark;
-    final pad = MediaQuery.paddingOf(context), top = pad.top;
+    final pad = MediaQuery.paddingOf(context), top = pad.top, screen = MediaQuery.sizeOf(context);
+    final h = heightOf(Size(screen.width, room ?? screen.height), top), size = h > 320 ? 46.0 : (isDesktop ? 36.0 : 34.0);
+    // 上下两道渐变按标题和状态栏的大小算，画长高了也只盖住那两条，中间整片留给画
+    double up(double px) => 1 - px * size / 34 / h;
     // 画上的按钮垫一层底色，画再花也看得清
     Widget on(Widget b) => IconButtonTheme(
           data: IconButtonThemeData(style: IconButton.styleFrom(backgroundColor: bg.withValues(alpha: 0.62), foregroundColor: th.colorScheme.onSurface)),
@@ -56,15 +64,15 @@ class SceneHeader extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: SizedBox(
-        height: top + (height ?? (isDesktop ? 220 : 196)),
+        height: h,
         child: Stack(fit: StackFit.expand, children: [
           Painting(art: art),
           DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, 0.22, 0.45, 0.8, 1], colors: [bg.withValues(alpha: isDesktop ? 0 : 0.6), bg.withValues(alpha: 0), bg.withValues(alpha: 0), bg.withValues(alpha: 0.72), bg]),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, math.min(56 / h, 0.22), math.max(up(140), 0.45), up(51), 1], colors: [bg.withValues(alpha: isDesktop ? 0 : 0.6), bg.withValues(alpha: 0), bg.withValues(alpha: 0), bg.withValues(alpha: 0.72), bg]),
             ),
           ),
-          Positioned(left: 16 + pad.left, right: 16 + pad.right, bottom: 6, child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Brand.title(isDesktop ? 36 : 34, th.colorScheme.onSurface))),
+          Positioned(left: 16 + pad.left, right: 16 + pad.right, bottom: 6, child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Brand.title(size, th.colorScheme.onSurface))),
           if (back) Positioned(left: 8 + pad.left, top: top + 6, child: on(const BackButton())),
           Positioned(right: 8 + pad.right, top: top + 6, child: on(Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: actions))),
         ]),
@@ -102,6 +110,24 @@ class ScenePage extends StatelessWidget {
   }
 }
 
+/// 一行一条的列表，屏幕宽了（iPad、平板、电脑）就并排放几列，别让右边空着。
+/// 一排是一个子项，列表照样滚到哪儿建到哪儿。least：一格最窄多宽
+List<Widget> columns(BuildContext context, List<Widget> items, {required double least, double gap = 16}) {
+  final n = columnCount(context, least: least, gap: gap);
+  if (n < 2) return items;
+  return [
+    for (var i = 0; i < items.length; i += n)
+      Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: gap, children: [
+        for (var j = i; j < i + n; j++) Expanded(child: j < items.length ? items[j] : const SizedBox()),
+      ]),
+  ];
+}
+
+int columnCount(BuildContext context, {required double least, double gap = 16}) {
+  final w = MediaQuery.sizeOf(context).width - MediaQuery.paddingOf(context).horizontal - 32;
+  return w < 568 ? 1 : math.max(1, (w + gap) ~/ (least + gap));
+}
+
 class QuietScene extends StatelessWidget {
   const QuietScene({super.key, required this.title, this.body = '', this.action, this.note = '', this.art = true});
   final String title, body, note;
@@ -125,24 +151,29 @@ class QuietScene extends StatelessWidget {
     if (!art) return Padding(padding: EdgeInsets.fromLTRB(8, MediaQuery.sizeOf(context).height * 0.08, 8, 0), child: words(TextAlign.center, 26));
     return LayoutBuilder(builder: (context, box) {
       final painting = ClipRRect(borderRadius: BorderRadius.circular(Brand.r2), child: const Painting());
-      // 宽窗口（桌面、平板横着）：字在左、画在右，和网站首屏一样；窄的上下排
-      if (box.maxWidth >= 720) {
-        return Center(
+      final screen = MediaQuery.sizeOf(context);
+      // 宽窗口（桌面、平板横着）：字在左、画在右，和网站首屏一样；窄的、竖着的上下排
+      if (box.maxWidth >= 720 && screen.width > screen.height) {
+        // 画占掉大半个屏幕，整块在剩下的地方居中，免得字和画都挤在上半截
+        final w = (math.min(box.maxWidth, 1480) - 56 - 48) * 0.66, h = math.min(w * 0.75, screen.height * 0.6);
+        return Container(
+          alignment: Alignment.center,
+          constraints: BoxConstraints(minHeight: screen.height * 0.68),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1180),
+            constraints: const BoxConstraints(maxWidth: 1480),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 28),
               child: Row(children: [
-                Expanded(flex: 38, child: words(TextAlign.start, 38)),
+                Expanded(flex: 34, child: words(TextAlign.start, 38)),
                 const SizedBox(width: 48),
-                Expanded(flex: 58, child: AspectRatio(aspectRatio: 16 / 10, child: painting)),
+                Expanded(flex: 66, child: SizedBox(height: h, child: painting)),
               ]),
             ),
           ),
         );
       }
       return Column(children: [
-        SizedBox(height: math.min(box.maxWidth * 0.68, MediaQuery.sizeOf(context).height * 0.34), width: double.infinity, child: painting),
+        SizedBox(height: math.min(box.maxWidth * 0.68, screen.height * (box.maxWidth >= 600 ? 0.44 : 0.34)), width: double.infinity, child: painting),
         const SizedBox(height: 26),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: words(TextAlign.center, 26)),
       ]);

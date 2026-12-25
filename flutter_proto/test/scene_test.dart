@@ -48,6 +48,27 @@ void main() {
       });
     }
   }
+
+  // 画高写死的时候，13 寸 iPad 横着只露出不到三分之一；手机上的高度不能跟着变
+  test('画跟着屏幕长高：平板横竖都露出大半幅，手机不变，下面总留一半以上给内容', () {
+    double shown(Size s, double top) => SceneHeader.heightOf(s, top) / (s.width * 9 / 16);
+    expect(SceneHeader.heightOf(const Size(393, 852), 59), (isDesktop ? 220 : 196) + 59);
+    for (final s in const [Size(1376, 1032), Size(1210, 834), Size(1133, 744), Size(1032, 1376), Size(834, 1210), Size(1280, 800)]) {
+      expect(shown(s, 24), greaterThan(0.48), reason: '$s');
+      expect(SceneHeader.heightOf(s, 24), lessThan(s.height * 0.5), reason: '$s');
+    }
+  });
+
+  testWidgets('宽屏上列表并排放，手机上还是一行一条', (t) async {
+    addTearDown(t.view.reset); t.view.devicePixelRatio = 1;
+    for (final (size, n) in const [(Size(393, 852), 1), (Size(744, 1133), 2), (Size(1376, 1032), 5)]) {
+      t.view.physicalSize = size;
+      await t.pumpWidget(MaterialApp(home: Builder(builder: (c) => ListView(padding: const EdgeInsets.all(16), children: columns(c, least: 230, [for (var i = 0; i < 7; i++) SizedBox(height: 50, child: Text('$i'))])))));
+      final y = t.getTopLeft(find.text('0')).dy;
+      expect([for (var i = 0; i < 7; i++) if (t.getTopLeft(find.text('$i')).dy == y) i].length, n, reason: '$size');
+      expect(find.text('6'), findsOneWidget);
+    }
+  });
 }
 
 List<Art> tester(WidgetTester t) => [for (final p in t.widgetList<Painting>(find.byType(Painting))) p.art];

@@ -151,7 +151,7 @@ class _ProfilePageState extends State<ProfilePage> {
             else
               GridView.count(
                 // 桌面窗口宽：每格大约 200px 宽，列数跟着变
-                crossAxisCount: isDesktop ? math.max(3, (MediaQuery.sizeOf(context).width - 300) ~/ 200) : 3,
+                crossAxisCount: isDesktop ? math.max(3, (MediaQuery.sizeOf(context).width - 300) ~/ 200) : math.max(3, columnCount(context, least: 200, gap: 8)),
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 10,

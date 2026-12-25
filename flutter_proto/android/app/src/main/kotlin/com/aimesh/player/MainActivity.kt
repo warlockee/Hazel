@@ -241,7 +241,7 @@ class MainActivity : FlutterActivity() {
                             try {
                                 val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
                                 @Suppress("DEPRECATION")
-                                val bmp = if (Build.VERSION.SDK_INT >= 29) contentResolver.loadThumbnail(uri, Size(396, 222), null)
+                                val bmp = if (Build.VERSION.SDK_INT >= 29) contentResolver.loadThumbnail(uri, if (resources.configuration.smallestScreenWidthDp >= 600) Size(640, 360) else Size(396, 222), null)
                                     else MediaStore.Video.Thumbnails.getThumbnail(contentResolver, id, MediaStore.Video.Thumbnails.MINI_KIND, null)
                                 if (bmp != null) {
                                     val out = java.io.ByteArrayOutputStream()

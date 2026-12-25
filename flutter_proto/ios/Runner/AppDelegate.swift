@@ -439,6 +439,9 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
   }
 }
 
+/// 列表缩略图有多宽（像素）：iPad 上是一张张卡片，比 iPhone 的小图大
+private let thumbWidth: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 640 : 396
+
 /// 「照片」里的视频：本机视频那一页的列表、缩略图，和点开时能直接读的文件（和安卓 MainActivity 里媒体库那几个方法对应）。
 /// 视频只在本机读，不拷贝也不上传；只存在 iCloud 的，点开时才由系统下载。
 final class HGPhotos {
@@ -504,7 +507,7 @@ final class HGPhotos {
       o.deliveryMode = .highQualityFormat
       o.resizeMode = .fast
       o.isNetworkAccessAllowed = true
-      PHImageManager.default().requestImage(for: a, targetSize: CGSize(width: 396, height: 222), contentMode: .aspectFill, options: o) { img, _ in
+      PHImageManager.default().requestImage(for: a, targetSize: CGSize(width: thumbWidth, height: thumbWidth * 9 / 16), contentMode: .aspectFill, options: o) { img, _ in
         self.q.async {
           if let d = img?.jpegData(compressionQuality: 0.8) { out["thumb"] = FlutterStandardTypedData(bytes: d) }
           DispatchQueue.main.async { done(out) }
@@ -691,7 +694,7 @@ final class HGFiles: NSObject, UIDocumentPickerDelegate {
         if thumb, d.isFinite, d > 0 {
           let g = AVAssetImageGenerator(asset: a)
           g.appliesPreferredTrackTransform = true
-          g.maximumSize = CGSize(width: 396, height: 396)
+          g.maximumSize = CGSize(width: thumbWidth, height: thumbWidth)
           if let i = try? g.copyCGImage(at: CMTime(seconds: min(d / 10, 60), preferredTimescale: 600), actualTime: nil), let j = UIImage(cgImage: i).jpegData(compressionQuality: 0.8) {
             out["thumb"] = FlutterStandardTypedData(bytes: j)
           }

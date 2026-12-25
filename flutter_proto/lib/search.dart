@@ -128,7 +128,7 @@ class _SearchPageState extends State<SearchPage> {
     return Scaffold(
       body: LayoutBuilder(builder: (context, box) => Column(children: [
         // 键盘弹出来、窗口矮的时候让位给搜索结果和输入框
-        if (keyword == null && box.maxHeight > 520) SceneHeader(art: Art.cafe, title: L.search, actions: [if (!isDesktop) const ToneButton()]) else SizedBox(height: pad.top + 8),
+        if (keyword == null && box.maxHeight > 520) SceneHeader(art: Art.cafe, title: L.search, room: box.maxHeight, actions: [if (!isDesktop) const ToneButton()]) else SizedBox(height: pad.top + 8),
         if (keyword == null && box.maxHeight > 520) const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -205,7 +205,7 @@ class _SearchPageState extends State<SearchPage> {
       },
       child: GridView.builder(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 120),
-        gridDelegate: isDesktop
+        gridDelegate: isDesktop || columnCount(context, least: 200) > 1
             ? const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: 14, crossAxisSpacing: 12, childAspectRatio: 0.98)
             : const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 10, childAspectRatio: 0.98),
         itemCount: results.length,
