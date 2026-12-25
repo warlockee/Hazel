@@ -70,6 +70,9 @@ void Function(String, int) _landJob(int ms) => (lib, at) {
       }
     };
 
+/// 一共跳转过几回（拖进度、快进快退）。盯画面时跳转过，停的那一下就是跳转本身，不是顿
+var seekCount = 0;
+
 /// 盯着画面走 ms 毫秒（从第二帧算起）：第二帧多久出来的、之后最久停了多久、停在第几毫秒、一共几帧
 Future<({int first, int worst, int at, int frames})?> watchFrames(NativePlayer np, int ms) => _with(np, _watchJob(ms)).then<({int first, int worst, int at, int frames})?>((v) => v).catchError((_) => null);
 ({int first, int worst, int at, int frames}) Function(String, int) _watchJob(int ms) => (lib, at) {

@@ -462,6 +462,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
   /// Sets the video position to a [Duration] from the start.
   @override
   Future<void> seekTo(int textureId, Duration position) async {
+    seekCount++;
     final player = _players[textureId];
     final np = player?.platform;
     final url = _urls[textureId];
