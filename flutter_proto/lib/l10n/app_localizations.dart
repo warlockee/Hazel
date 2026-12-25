@@ -1007,6 +1007,108 @@ abstract class AppLocalizations {
   /// **'切换到黑夜'**
   String get toNight;
 
+  /// No description provided for @gallery.
+  ///
+  /// In zh, this message translates to:
+  /// **'光阴集'**
+  String get gallery;
+
+  /// No description provided for @gallerySub.
+  ///
+  /// In zh, this message translates to:
+  /// **'三十幅画，各有晨光和月夜。点一幅全屏看：左右划换画，上下划换光线。'**
+  String get gallerySub;
+
+  /// No description provided for @galleryCredit.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 辅助创作，取意梵高原作'**
+  String get galleryCredit;
+
+  /// No description provided for @gallerySubDesktop.
+  ///
+  /// In zh, this message translates to:
+  /// **'三十幅画，各有晨光和月夜。点一幅全屏看：← → 换画，D 换光线，Esc 退出。'**
+  String get gallerySubDesktop;
+
+  /// No description provided for @artStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'全屏赏画'**
+  String get artStart;
+
+  /// No description provided for @artPrev.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一幅'**
+  String get artPrev;
+
+  /// No description provided for @artNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一幅'**
+  String get artNext;
+
+  /// No description provided for @artDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'晨光'**
+  String get artDay;
+
+  /// No description provided for @artNight.
+  ///
+  /// In zh, this message translates to:
+  /// **'月夜'**
+  String get artNight;
+
+  /// No description provided for @artToDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'换成晨光'**
+  String get artToDay;
+
+  /// No description provided for @artToNight.
+  ///
+  /// In zh, this message translates to:
+  /// **'换成月夜'**
+  String get artToNight;
+
+  /// No description provided for @artFill.
+  ///
+  /// In zh, this message translates to:
+  /// **'铺满屏幕'**
+  String get artFill;
+
+  /// No description provided for @artWhole.
+  ///
+  /// In zh, this message translates to:
+  /// **'完整画幅'**
+  String get artWhole;
+
+  /// No description provided for @artClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出赏画'**
+  String get artClose;
+
+  /// No description provided for @idleArt.
+  ///
+  /// In zh, this message translates to:
+  /// **'闲时挂画'**
+  String get idleArt;
+
+  /// No description provided for @idleArtOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get idleArtOff;
+
+  /// No description provided for @idleArtAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'{n} 分钟没人碰，就挂上一幅'**
+  String idleArtAfter(int n);
+
   /// No description provided for @darkMode.
   ///
   /// In zh, this message translates to:

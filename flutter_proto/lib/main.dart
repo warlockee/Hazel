@@ -35,6 +35,7 @@ import 'scene.dart';
 import 'servers.dart';
 import 'sharelink.dart';
 import 'store.dart';
+import 'gallery.dart';
 import 'tone.dart';
 import 'ui.dart';
 import 'update.dart';
@@ -108,7 +109,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
       // 安卓画中画：小窗里只留画面，盖住其余界面（iPhone / iPad 的小窗是系统单独画的，应用里不用盖——盖了回来时会闪一下）
       builder: (_, child) => ValueListenableBuilder<bool>(
         valueListenable: Native.pipOn,
-        builder: (_, on, _) => Stack(children: [if (child != null) ToneStage(child: child), if (on && Native.android) const Positioned.fill(child: PipVideo())]),
+        builder: (_, on, _) => Stack(children: [if (child != null) IdleArt(child: ToneStage(child: child)), if (on && Native.android) const Positioned.fill(child: PipVideo())]),
       ),
     ),
   );

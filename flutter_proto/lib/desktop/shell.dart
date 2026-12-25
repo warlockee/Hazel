@@ -21,6 +21,7 @@ import '../home.dart';
 import '../profile.dart';
 import '../search.dart';
 import '../store.dart';
+import '../gallery.dart';
 import '../tone.dart';
 import '../ui.dart';
 import 'crashlog.dart';
@@ -223,7 +224,7 @@ class DeskTitleBar extends StatelessWidget {
         Expanded(child: _drag(const SizedBox.expand())),
         IconButtonTheme(
           data: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: t.mut, padding: const EdgeInsets.all(7), minimumSize: const Size(32, 32), tapTargetSize: MaterialTapTargetSize.shrinkWrap)),
-          child: const ToneButton(size: 18),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [GalleryButton(size: 18), ToneButton(size: 18)]),
         ),
         if (onSearch != null) _barBtn(context, Icons.search_rounded, L.searchTip, onSearch!),
         if (!mac) ...[

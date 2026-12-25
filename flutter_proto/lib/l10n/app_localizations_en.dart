@@ -493,6 +493,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toNight => 'Switch to moonlight';
 
   @override
+  String get gallery => 'Gallery';
+
+  @override
+  String get gallerySub =>
+      'Thirty paintings, each in daylight and moonlight. Tap one to fill the screen, then swipe sideways for the next or up to change the light.';
+
+  @override
+  String get galleryCredit => 'AI-assisted, after Van Gogh’s originals';
+
+  @override
+  String get gallerySubDesktop =>
+      'Thirty paintings, each in daylight and moonlight. Click one to fill the screen: ← → for the next, D to change the light, Esc to leave.';
+
+  @override
+  String get artStart => 'View full screen';
+
+  @override
+  String get artPrev => 'Previous painting';
+
+  @override
+  String get artNext => 'Next painting';
+
+  @override
+  String get artDay => 'Daylight';
+
+  @override
+  String get artNight => 'Moonlight';
+
+  @override
+  String get artToDay => 'Show daylight';
+
+  @override
+  String get artToNight => 'Show moonlight';
+
+  @override
+  String get artFill => 'Fill the screen';
+
+  @override
+  String get artWhole => 'Show the whole painting';
+
+  @override
+  String get artClose => 'Close gallery';
+
+  @override
+  String get idleArt => 'Show a painting when idle';
+
+  @override
+  String get idleArtOff => 'Off';
+
+  @override
+  String idleArtAfter(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n minutes',
+      one: '1 minute',
+    );
+    return 'After $_temp0 without a touch';
+  }
+
+  @override
   String get darkMode => 'Dark mode';
 
   @override

@@ -469,6 +469,59 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toNight => '切换到黑夜';
 
   @override
+  String get gallery => '光阴集';
+
+  @override
+  String get gallerySub => '三十幅画，各有晨光和月夜。点一幅全屏看：左右划换画，上下划换光线。';
+
+  @override
+  String get galleryCredit => 'AI 辅助创作，取意梵高原作';
+
+  @override
+  String get gallerySubDesktop => '三十幅画，各有晨光和月夜。点一幅全屏看：← → 换画，D 换光线，Esc 退出。';
+
+  @override
+  String get artStart => '全屏赏画';
+
+  @override
+  String get artPrev => '上一幅';
+
+  @override
+  String get artNext => '下一幅';
+
+  @override
+  String get artDay => '晨光';
+
+  @override
+  String get artNight => '月夜';
+
+  @override
+  String get artToDay => '换成晨光';
+
+  @override
+  String get artToNight => '换成月夜';
+
+  @override
+  String get artFill => '铺满屏幕';
+
+  @override
+  String get artWhole => '完整画幅';
+
+  @override
+  String get artClose => '退出赏画';
+
+  @override
+  String get idleArt => '闲时挂画';
+
+  @override
+  String get idleArtOff => '关闭';
+
+  @override
+  String idleArtAfter(int n) {
+    return '$n 分钟没人碰，就挂上一幅';
+  }
+
+  @override
   String get darkMode => '深色外观';
 
   @override

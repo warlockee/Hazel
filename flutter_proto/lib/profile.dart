@@ -14,6 +14,7 @@ import 'desktop/state.dart';
 import 'desktop/theme.dart';
 import 'desktop/update.dart';
 import 'feed.dart';
+import 'gallery.dart';
 import 'native.dart';
 import 'local.dart';
 import 'scene.dart';
@@ -226,6 +227,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
   String _langName(String v) => v == 'zh' ? '中文' : (v == 'en' ? 'English' : L.langSystem);
 
+  String _idle(int n) => n == 0 ? L.idleArtOff : L.idleArtAfter(n);
+
   Widget _section(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
         child: Text(t, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 13, fontWeight: FontWeight.w600)),
@@ -243,6 +246,26 @@ class _SettingsPageState extends State<SettingsPage> {
           return ListView(children: [
             _section(L.secAppearance),
             SwitchListTile(title: Text(L.darkMode), subtitle: Text(L.darkModeSub), value: st.dark, onChanged: st.setDark),
+            ListTile(title: Text(L.gallery), subtitle: Text(L.artStart), trailing: const Icon(Icons.chevron_right_rounded), onTap: GalleryPage.open),
+            ListTile(
+              title: Text(L.idleArt),
+              subtitle: Text(_idle(st.idleArt)),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => showDialog(
+                context: context,
+                builder: (ctx) => SimpleDialog(title: Text(L.idleArt), children: [
+                  for (final v in IdleArt.choices)
+                    ListTile(
+                      title: Text(_idle(v)),
+                      trailing: st.idleArt == v ? const Icon(Icons.check_rounded) : null,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        st.setIdleArt(v);
+                      },
+                    ),
+                ]),
+              ),
+            ),
             ListTile(
               title: Text(L.language),
               subtitle: Text(_langName(st.lang)),

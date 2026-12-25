@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.9.57+1009057
+version: 1.9.58+1009058
 
 environment:
   sdk: ^3.14.0
@@ -51,6 +51,7 @@ dependencies:
   media_kit_libs_linux: ^1.2.1
   package_info_plus: ^10.2.2
   path_provider: ^2.1.6
+  wakelock_plus: ^1.8.2
   ffi: ^2.1.0
   screen_retriever: ^0.2.0
   app_links: ^7.2.2
@@ -102,6 +103,7 @@ flutter:
   assets:
     - assets/licenses/
     - assets/art/
+    - assets/gallery/
 
   # 页面大标题用的衬线字（和网站一样）：EB Garamond + 思源宋体，都是 OFL；宋体只留 GB2312 和假名
   fonts:

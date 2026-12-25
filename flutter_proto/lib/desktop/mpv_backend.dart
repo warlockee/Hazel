@@ -25,6 +25,7 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 import '../iosdiag.dart';
 import '../api.dart' show appName;
 import '../netproxy.dart';
+import '../awake.dart';
 import 'mpv_ask.dart';
 import 'smoke.dart';
 import '../lang.dart';
@@ -166,6 +167,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       _streamSubscriptions[textureId]?.map((e) => e.cancel()) ?? [],
     );
     await _streamControllers[textureId]?.close();
+    if (player != null) Awake.hold(player, false);
     // 不销毁，停掉放回去下次接着用：新建一个播放器要建显卡环境、编着色器，会把正在放的那一部卡掉几帧
     // （实测 Windows 上每部片开播 3 秒左右丢 3～5 帧，就是这时候在给下一部建播放器）
     if (player != null && vc != null && player.platform is NativePlayer && _pool.length < _poolMax) {
@@ -618,6 +620,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       streamSubscriptions.add(
         player.stream.playing.listen(
           (event) async {
+            Awake.hold(player, event, film: true); // 放着片不让熄屏；停了、暂停了照系统的来
             await completer.future;
             streamController.add(
               VideoEvent(

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import 'brand.dart';
 import 'desktop/theme.dart' show isDesktop;
+import 'gallery.dart';
 import 'tone.dart';
 
 /// 湖边的树 · 渔船 · 露天咖啡座 · 杏花。at：裁成横条时留哪一段
@@ -93,8 +94,8 @@ class ScenePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 电脑版的昼夜按钮在标题栏里
-    final actions = [if (!isDesktop) const ToneButton(), ...this.actions];
+    // 电脑版的画廊和昼夜按钮在标题栏里
+    final actions = [if (!isDesktop) ...const [GalleryButton(), ToneButton()], ...this.actions];
     final pad = MediaQuery.paddingOf(context);
     final list = CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
       if (header) SliverToBoxAdapter(child: SceneHeader(art: art, title: title, actions: actions, back: back)),
