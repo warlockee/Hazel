@@ -107,7 +107,7 @@ let manifest;
 try { manifest = JSON.parse(cur); } catch { die("服务器上的 latest.json 不是合法 JSON"); }
 manifest.ios = {
   version, signed, ipa: `releases/${name}?v=${sha256.slice(0, 12)}`, size, sha256,
-  ...(signed ? { install: `itms-services://?action=download-manifest&url=${encodeURIComponent(`${PUBLIC_URL}/releases/${manifestName}`)}` } : {}),
+  ...(signed ? { install: `itms-services://?action=download-manifest&url=${encodeURIComponent(`${PUBLIC_URL}/releases/${manifestName}?v=${sha256.slice(0, 12)}`)}` } : {}),
   notes: opt("--notes") || "", ...(opt("--notes-en") ? { notesEn: opt("--notes-en") } : {}), releasedAt: new Date().toISOString(),
 };
 const mf = join(dl, "latest.json");
