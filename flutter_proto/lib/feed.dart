@@ -15,6 +15,7 @@ import 'package:video_player/video_player.dart';
 import 'api.dart';
 import 'brand.dart';
 import 'native.dart';
+import 'picked.dart';
 import 'netproxy.dart';
 import 'details.dart';
 import 'desktop/mpv_ask.dart';
@@ -572,6 +573,25 @@ class Slot extends ChangeNotifier {
   // iPhone / iPad 诊断：在放却不往前走（卡住）超过 2 秒，把播放器当时的状态记下来
   Timer? _stallTimer;
   double _stallPos = -1;
+  /// 放着的时候每分钟记一笔：这一分钟用了几成 CPU、系统说热不热、掉没掉电、是不是在用 CPU 画（发烫时拿来找原因）
+  static num _cpu0 = 0, _up0 = 0;
+  static DateTime _heatAt = DateTime(0);
+  void _heat() {
+    final now = DateTime.now();
+    if (now.difference(_heatAt).inSeconds < 60) return;
+    _heatAt = now;
+    unawaited(() async {
+      final m = await Native.vitals(), np = core;
+      if (m.isEmpty || np == null) return;
+      final cpu = m['cpu'] as num, up = m['up'] as num, span = up - _up0;
+      final used = _up0 > 0 && span > 0 && span < 90 ? '${(100 * (cpu - _cpu0) / span).round()}%' : '-';
+      _cpu0 = cpu;
+      _up0 = up;
+      IosDiag.add('heat=${m['heat']} cpu=$used cpuDraw=${m['cpuDraw']} battery=${m['battery']} charging=${m['charging']} saver=${m['saver']} hw=${await ask(np, 'hwdec-current')} '
+          '${await ask(np, 'video-codec')} ${await ask(np, 'width')}x${await ask(np, 'height')} fps=${await ask(np, 'container-fps')} cache=${await ask(np, 'demuxer-cache-duration')} drop=${await ask(np, 'frame-drop-count')}');
+    }());
+  }
+
   int _stallN = 0;
   void _stallWatch(bool on) {
     _stallTimer?.cancel();
@@ -581,6 +601,7 @@ class Slot extends ChangeNotifier {
     _stallTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
       final c = ctl;
       if (c == null || !ready || !c.value.isPlaying) { _stallN = 0; return; }
+      _heat();
       final pos = c.value.position.inMilliseconds / 1000;
       if ((pos - _stallPos).abs() > 0.05) { _stallPos = pos; if (_stallN >= 2) IosDiag.add('stall over at ${pos.toStringAsFixed(1)} after ${_stallN}s'); _stallN = 0; return; }
       _stallN++;
@@ -2254,13 +2275,18 @@ class _OverlayState extends State<_Overlay> {
   Widget _bar() {
     final c = s.ctl;
     if (!s.ready || c == null) return const SizedBox(height: 28);
-    return ValueListenableBuilder<VideoPlayerValue>(
-      valueListenable: c,
-      builder: (_, v, _) {
+    final wide = MediaQuery.sizeOf(context).width;
+    double bufferedOf(VideoPlayerValue v) => s.duration > 0 && v.buffered.isNotEmpty ? v.buffered.last.end.inMilliseconds / 1000 / s.duration : 0.0;
+    int px(double frac) => (frac.clamp(0.0, 1.0) * wide).round();
+    return Picked(
+      of: c,
+      // 秒数、滑块和缓冲条挪了一格以上、转圈出现 / 消失：别的时候不画
+      pick: (VideoPlayerValue v) => (v.position.inSeconds, s.duration > 0 ? px(v.position.inMilliseconds / 1000 / s.duration) : 0, px(bufferedOf(v)), v.isBuffering, s.duration),
+      builder: (_, v) {
         final total = s.duration;
         final pos = v.position.inMilliseconds / 1000;
         final frac = dragFrac ?? (total > 0 ? pos / total : 0.0);
-        final buffered = total > 0 && v.buffered.isNotEmpty ? v.buffered.last.end.inMilliseconds / 1000 / total : 0.0;
+        final buffered = bufferedOf(v);
         return Row(children: [
           Text(fmtSec(frac * total), style: const TextStyle(color: Colors.white, fontSize: 12, shadows: _shadowIcon)),
           Expanded(
@@ -2331,9 +2357,10 @@ class _SubtitleLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = slot.ctl;
     if (c == null) return const SizedBox.shrink();
-    return ValueListenableBuilder<VideoPlayerValue>(
-      valueListenable: c,
-      builder: (_, v, _) => SubtitleText(
+    return Picked(
+      of: c,
+      pick: (VideoPlayerValue v) => subs.at(v.position.inMilliseconds / 1000),
+      builder: (_, v) => SubtitleText(
         cue: subs.at(v.position.inMilliseconds / 1000),
         mode: Store.i.subMode,
         translated: subs.translated,

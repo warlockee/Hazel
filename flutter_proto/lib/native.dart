@@ -40,6 +40,15 @@ class Native {
     _ch.invokeMethod('pipBreak').catchError((_) {});
   }
 
+  /// iPhone / iPad：发热、耗电的几个数（iosdiag 每分钟记一笔）：cpu 用掉的秒数、up 开机多久、heat 0～3（系统说的热不热）、cpuDraw 是不是在用 CPU 画
+  static Future<Map> vitals() async {
+    try {
+      return await _ch.invokeMethod<Map>('vitals') ?? const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// iPhone / iPad：小窗的进度条要知道放到哪了、片子多长、几倍速（暂停是 0）
   static Future<void> pipTime(double pos, double dur, double rate) async {
     if (!Platform.isIOS) return;

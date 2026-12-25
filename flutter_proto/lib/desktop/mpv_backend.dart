@@ -71,6 +71,9 @@ bool _benign(String e) {
       .any(s.contains);
 }
 
+/// 内核说这个文件没戏了（别的报错只是说一声，片子照放）
+bool _hopeless(String e) => RegExp(r'^(Failed to (open|recognize)|No video or audio|Cannot open file)', caseSensitive: false).hasMatch(e);
+
 /* 硬件渲染出问题时自动退回软件渲染：
  * media_kit 在 macOS 上建硬件纹理时，机器给不出 OpenGL 像素格式（比如虚拟机）会直接崩（Swift 里强制解包 nil），Dart 接不住。
  * 所以第一次用硬件渲染放视频前写个标记文件，第一部真的放起来后删掉并记下「这台机器硬件渲染没问题」；
@@ -677,7 +680,11 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
           (event) async {
             smokeReport('mpv error: $event');
             if (_benign(event)) return;
-            await completer.future;
+            // 本机的文件打不开（格式认不出、读不了）：马上报出去。等「准备好」是等不到的，播放页会一直转圈，转满 20 秒才说放不了
+            final local = RegExp(r'^(file|content):').hasMatch(_urls[textureId] ?? '');
+            if (!completer.isCompleted) IosDiag.add('open error: ${local ? event.split(RegExp(r'(file|content|/)')).first.trim() : event}');
+            if (!(local && _hopeless(event))) await completer.future;
+            if (streamController.isClosed) return;
             streamController.addError(
               PlatformException(
                 code: '',

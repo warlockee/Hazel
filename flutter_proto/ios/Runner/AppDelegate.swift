@@ -67,6 +67,16 @@ final class HGNative {
       } else if call.method == "openUrl" {
         guard let url = URL(string: (call.arguments as? [String: Any])?["url"] as? String ?? "") else { return result(false) }
         UIApplication.shared.open(url) { result($0) }
+      } else if call.method == "vitals" {
+        var u = rusage()
+        getrusage(RUSAGE_SELF, &u)
+        let cpu = Double(u.ru_utime.tv_sec + u.ru_stime.tv_sec) + Double(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1e6
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        result([
+          "cpu": cpu, "up": ProcessInfo.processInfo.systemUptime, "heat": ProcessInfo.processInfo.thermalState.rawValue,
+          "saver": ProcessInfo.processInfo.isLowPowerModeEnabled, "battery": Double(UIDevice.current.batteryLevel), "charging": UIDevice.current.batteryState != .unplugged,
+          "cpuDraw": HGPip.shared.pendingHardware,
+        ])
       } else if call.method == "localVideos" {
         HGPhotos.shared.list(ask: (call.arguments as? [String: Any])?["ask"] as? Bool ?? false, result)
       } else if call.method == "moreVideos" {
@@ -255,8 +265,13 @@ final class HGPip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPi
   }
 
   /// 回到应用后要把出图换回显卡，但换的那一下画面和声音会顿一下（内核要重开画面轨）。
-  /// 所以不马上换：等一个本来就会顿的时刻（暂停、拖进度、换片）再换，正放着的就先用 CPU 出图接着放
-  private var pendingHardware = false
+  /// 所以不马上换：等一个本来就会顿的时刻（暂停、拖进度、换片）再换，正放着的就先用 CPU 出图接着放。
+  /// 但最多等 2 秒：一直放下去没有这种时刻，整部片都用 CPU 画，手机会发烫
+  private(set) var pendingHardware = false {
+    didSet {
+      if pendingHardware { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.naturalBreak("settled") } }
+    }
+  }
   func naturalBreak(_ why: String) {
     guard pendingHardware, !pipActive, UIApplication.shared.applicationState == .active else { return }
     pendingHardware = false

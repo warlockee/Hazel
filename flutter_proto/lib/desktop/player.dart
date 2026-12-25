@@ -19,6 +19,7 @@ import '../brand.dart';
 import '../api.dart';
 import '../details.dart';
 import '../feed.dart';
+import '../picked.dart';
 import '../share.dart';
 import '../store.dart';
 import '../subtitles.dart';
@@ -486,9 +487,10 @@ class _StageState extends State<_Stage> {
               else if (subs?.ready == true && c != null)
                 _subLine(
                   vis,
-                  ValueListenableBuilder<VideoPlayerValue>(
-                    valueListenable: c,
-                    builder: (_, v, _) => SubtitleText(
+                  Picked(
+                    of: c,
+                    pick: (VideoPlayerValue v) => subs!.at(v.position.inMilliseconds / 1000),
+                    builder: (_, v) => SubtitleText(
                       cue: subs!.at(v.position.inMilliseconds / 1000),
                       mode: Store.i.subMode,
                       translated: subs!.translated,
@@ -731,9 +733,10 @@ class _Controls extends StatelessWidget {
                 Expanded(
                   child: c == null
                       ? const SizedBox.shrink()
-                      : ValueListenableBuilder<VideoPlayerValue>(
-                          valueListenable: c,
-                          builder: (_, v, _) => Text('${fmtDur(v.position)} / ${fmtSec(slot.duration)}',
+                      : Picked(
+                          of: c,
+                          pick: (VideoPlayerValue v) => (v.position.inSeconds, slot.duration),
+                          builder: (_, v) => Text('${fmtDur(v.position)} / ${fmtSec(slot.duration)}',
                               maxLines: 1, overflow: TextOverflow.fade, softWrap: false,
                               style: const TextStyle(color: Colors.white, fontSize: 13, fontFeatures: [FontFeature.tabularFigures()])),
                         ),
@@ -889,9 +892,13 @@ class _SeekBarState extends State<_SeekBar> {
             height: 18,
             child: c == null
                 ? null
-                : ValueListenableBuilder<VideoPlayerValue>(
-                    valueListenable: c,
-                    builder: (_, v, _) {
+                : Picked(
+                    of: c,
+                    pick: (VideoPlayerValue v) {
+                      int px(Duration d) => dur > 0 ? (d.inMilliseconds / 1000 / dur * w).round() : 0;
+                      return (px(v.position), v.buffered.isEmpty ? 0 : px(v.buffered.last.end));
+                    },
+                    builder: (_, v) {
                       final played = dragFrac ?? (dur > 0 ? (v.position.inMilliseconds / 1000 / dur).clamp(0.0, 1.0) : 0.0);
                       var buf = 0.0;
                       for (final r in v.buffered) {

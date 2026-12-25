@@ -3,6 +3,7 @@
 #elseif canImport(FlutterMacOS)
   import FlutterMacOS
 #endif
+import UIKit
 
 // This class creates and manipulates the different types of FlutterTexture,
 // handles resizing, rendering calls, and notify Flutter when a new frame is
@@ -23,6 +24,9 @@ public class VideoOutput: NSObject {
     #endif
     return isSim
   }()
+
+  /// Hazel：屏幕长边的像素数（建的时候在主线程上取）
+  private static var longest: Double = 4096
 
   private let handle: OpaquePointer
   private let enableHardwareAcceleration: Bool
@@ -69,6 +73,9 @@ public class VideoOutput: NSObject {
     self.textureUpdateCallback = textureUpdateCallback
 
     super.init()
+
+    let screen = UIScreen.main.nativeBounds.size
+    VideoOutput.longest = Double(max(screen.width, screen.height))
 
     worker.enqueue {
       self._init()
@@ -231,7 +238,7 @@ public class VideoOutput: NSObject {
         }
         
         let params = MPVHelpers.getVideoOutParams(handle)
-        return CGSize(
+        let size = CGSize(
             width: Double(width ?? (params.rotate == 0 || params.rotate == 180
                                     ? params.dw
                                     : params.dh)),
@@ -239,6 +246,9 @@ public class VideoOutput: NSObject {
                                       ? params.dh
                                       : params.dw))
         )
+        // Hazel：比屏幕还大的片（4K）按屏幕的长边画就够了：画那么大再由界面缩小，白费显卡，手机发烫
+        let k = VideoOutput.longest / max(size.width, size.height, 1)
+        return k < 1 ? CGSize(width: (size.width * k / 2).rounded() * 2, height: (size.height * k / 2).rounded() * 2) : size
   }
 
   private func makeTexture() {
