@@ -216,6 +216,18 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
         await np.setProperty('log-file', '${Directory.systemTemp.path}/hazel-mpv-${++_smokeLogs}.log');
       }
       await np.setProperty('audio-fallback-to-null', 'yes');
+      if (Platform.isIOS) {
+        // iPhone 的显卡接口只收 8 位的硬解画面。10 位的（iPhone 自己拍的 HDR 视频、10 位 HEVC / ProRes 片）原样交过去会报
+        // Format unsupported，整个画面填成蓝色。让硬解直接出 8 位：还是硬解，HDR 照样转成屏幕能显示的颜色
+        await np.setProperty('hwdec-image-format', 'nv12');
+        // 画面这一头报的错记进诊断（同一句只记一次）：模拟器走的不是真机那条出图的路，只能靠真机自己说
+        final seen = <String>{};
+        player.stream.log.listen((l) {
+          if (l.level != 'error' && l.level != 'fatal') return;
+          final t = l.text.trim();
+          if ((l.prefix.startsWith('libmpv_render') || l.prefix.startsWith('vd') || l.prefix.startsWith('vo')) && seen.length < 20 && seen.add(t)) IosDiag.add('video error [${l.prefix}] $t');
+        });
+      }
       // 本机文件：旁边名字对得上的字幕文件自动带上（片名.srt、片名.zh.ass…）。网络地址不受影响
       await np.setProperty('sub-auto', 'fuzzy');
       await np.setProperty('cache', 'yes');
