@@ -487,6 +487,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get secAppearance => 'Appearance';
 
   @override
+  String get toDay => 'Switch to daylight';
+
+  @override
+  String get toNight => 'Switch to moonlight';
+
+  @override
   String get darkMode => 'Dark mode';
 
   @override
@@ -642,12 +648,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sidebarTip => 'Sidebar (Ctrl/⌘+B)';
 
   @override
-  String get light => 'Light';
-
-  @override
-  String get dark => 'Dark';
-
-  @override
   String get searchTip => 'Search (/)';
 
   @override
@@ -765,6 +765,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lockControls => 'Lock controls';
+
+  @override
+  String get fullScreen => 'Full screen';
 
   @override
   String get landscape => 'Landscape';

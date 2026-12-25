@@ -995,6 +995,18 @@ abstract class AppLocalizations {
   /// **'外观'**
   String get secAppearance;
 
+  /// No description provided for @toDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到白天'**
+  String get toDay;
+
+  /// No description provided for @toNight.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到黑夜'**
+  String get toNight;
+
   /// No description provided for @darkMode.
   ///
   /// In zh, this message translates to:
@@ -1289,18 +1301,6 @@ abstract class AppLocalizations {
   /// **'侧边栏（Ctrl/⌘+B）'**
   String get sidebarTip;
 
-  /// No description provided for @light.
-  ///
-  /// In zh, this message translates to:
-  /// **'浅色'**
-  String get light;
-
-  /// No description provided for @dark.
-  ///
-  /// In zh, this message translates to:
-  /// **'深色'**
-  String get dark;
-
   /// No description provided for @searchTip.
   ///
   /// In zh, this message translates to:
@@ -1528,6 +1528,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'锁定操作'**
   String get lockControls;
+
+  /// No description provided for @fullScreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'全屏'**
+  String get fullScreen;
 
   /// No description provided for @landscape.
   ///

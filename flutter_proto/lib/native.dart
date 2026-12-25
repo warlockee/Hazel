@@ -3,6 +3,7 @@
 // macOS 只有「打开方式」送来的文件和打开网页，见 macos/Runner/AppDelegate.swift）。
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart';
@@ -208,8 +209,16 @@ class Native {
       android ? Map<String, dynamic>.from(await _ch.invokeMethod('exitInfo')) : null;
   static Future<void> ackExitInfo(int newest) => _ch.invokeMethod('ackExitInfo', {'newest': newest});
 
+  /// 平板（最窄的一边够 600）：整个界面跟着机器转，不锁方向；手机的界面锁竖屏，只有全屏播放横过来
+  static final bool tablet = () {
+    if (!android && !Platform.isIOS) return false;
+    final v = PlatformDispatcher.instance.views.firstOrNull;
+    return v != null && v.display.size.shortestSide / v.display.devicePixelRatio >= 600;
+  }();
+
   /// landscape / portrait / auto
   static Future<void> orientation(String mode) async {
+    if (tablet) mode = 'auto';
     if (Platform.isIOS) {
       // 引擎会自己调 requestGeometryUpdate 转过去
       return SystemChrome.setPreferredOrientations(switch (mode) {

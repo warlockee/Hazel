@@ -1269,7 +1269,8 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
   void _onPhysical(String o) {
     IosDiag.add('physical $o live=$_live fullscreen=$fullscreen ready=${slot?.ready}');
     // 横过来的时候片子还没准备好：记着，等它好了再进全屏（不然会一直停在竖屏界面上）
-    _pendingLand = o == 'landscape' && !fullscreen && slot?.ready != true;
+    // 平板常年横着架：只有放着的时候转过来才进全屏，一打开就是横的不算
+    _pendingLand = !Native.tablet && o == 'landscape' && !fullscreen && slot?.ready != true;
     if (!_live || !mounted) return;
     if (o == 'landscape' && !fullscreen && slot?.ready == true) {
       _enterFull(auto: true);
@@ -1360,7 +1361,10 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
           backConsumedAt = DateTime.now();
         }
       },
-      child: ColoredBox(
+      // 播放页一直是深色：状态栏的字用浅色，和外面选的昼夜无关
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: ColoredBox(
         color: fullscreen ? Colors.black : Brand.night,
         child: Stack(fit: StackFit.expand, children: [
           Offstage(
@@ -1393,6 +1397,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
             _FadeOut(split, child: Stack(fit: StackFit.expand, children: [widget.header!(context, index)])),
           if (current != null && !current!.local && (detailsOn || split.value > 0)) _panel(current!),
         ]),
+        ),
       ),
     );
     });
@@ -2045,7 +2050,8 @@ class _OverlayState extends State<_Overlay> {
       if (wide && feed.zoom <= 1.01)
         Positioned(
           right: 10,
-          top: MediaQuery.sizeOf(context).height / 2 + MediaQuery.sizeOf(context).width / c.value.aspectRatio / 2 - 42,
+          // 平板横着时画面可能顶到上下边：别压到底下那排按钮
+          top: math.min(feed._size.height / 2 + feed._size.width / c.value.aspectRatio / 2 - 42, feed._size.height - bottom - 190),
           child: GestureDetector(
             onTap: () => feed._enterFull(),
             behavior: HitTestBehavior.opaque,
@@ -2054,9 +2060,9 @@ class _OverlayState extends State<_Overlay> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.screen_rotation_rounded, size: 16, color: Brand.paper),
+                  Icon(Native.tablet ? Icons.fullscreen_rounded : Icons.screen_rotation_rounded, size: 16, color: Brand.paper),
                   const SizedBox(width: 6),
-                  Text(L.landscape, style: const TextStyle(color: Brand.paper, fontSize: 12)),
+                  Text(Native.tablet ? L.fullScreen : L.landscape, style: const TextStyle(color: Brand.paper, fontSize: 12)),
                 ]),
               ),
             ),
@@ -2068,6 +2074,15 @@ class _OverlayState extends State<_Overlay> {
           left: 0,
           right: 0,
           child: Center(child: GestureDetector(onTap: () => feed._setZoom(1, Offset.zero), child: _bubble(L.resetZoom(feed.zoom.toStringAsFixed(1)), 13))),
+        ),
+      // 平板横着时画面一直铺到按钮底下：垫一层暗，亮的画面上也看得清
+      if (feed._side)
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: bottom + 210,
+          child: const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black54])))),
         ),
       // 底部：标题、详情、进度条
       Positioned(
@@ -2635,7 +2650,7 @@ Future<void> showMoreMenu(BuildContext context, Slot slot, Subs? subs, {required
               if (slot.showTracks) item(Icons.graphic_eq_rounded, L.tracks, () => showTrackMenu(context, slot)),
               if (slot.shared != null && slot.ready) item(Icons.group_outlined, L.watchTogetherWeb, slot.toWeb),
               item(Icons.lock_outline_rounded, L.lockControls, onLock),
-              if (onLandscape != null) item(Icons.screen_rotation_rounded, L.landscape, onLandscape),
+              if (onLandscape != null) item(Native.tablet ? Icons.fullscreen_rounded : Icons.screen_rotation_rounded, Native.tablet ? L.fullScreen : L.landscape, onLandscape),
               const SizedBox(height: 8),
             ]),
           ),

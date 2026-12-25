@@ -463,6 +463,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get secAppearance => '外观';
 
   @override
+  String get toDay => '切换到白天';
+
+  @override
+  String get toNight => '切换到黑夜';
+
+  @override
   String get darkMode => '深色外观';
 
   @override
@@ -611,12 +617,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sidebarTip => '侧边栏（Ctrl/⌘+B）';
 
   @override
-  String get light => '浅色';
-
-  @override
-  String get dark => '深色';
-
-  @override
   String get searchTip => '搜索（/）';
 
   @override
@@ -733,6 +733,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lockControls => '锁定操作';
+
+  @override
+  String get fullScreen => '全屏';
 
   @override
   String get landscape => '横屏';

@@ -325,7 +325,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             ListTile(
               title: Text(L.about),
-              subtitle: Text(L.aboutLine(isDesktop ? (Platform.isMacOS ? 'macOS' : (Platform.isWindows ? 'Windows' : 'Linux')) : (Platform.isIOS ? 'iPhone' : L.android), version)),
+              subtitle: Text(L.aboutLine(isDesktop ? (Platform.isMacOS ? 'macOS' : (Platform.isWindows ? 'Windows' : 'Linux')) : (Platform.isIOS ? (Native.tablet ? 'iPad' : 'iPhone') : L.android), version)),
               onTap: widget.api == null
                   ? null
                   : () {

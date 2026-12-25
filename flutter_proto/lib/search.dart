@@ -7,6 +7,7 @@ import 'desktop/theme.dart';
 import 'feed.dart';
 import 'openfile.dart';
 import 'scene.dart';
+import 'tone.dart';
 import 'store.dart';
 import 'ui.dart';
 import 'lang.dart';
@@ -127,7 +128,7 @@ class _SearchPageState extends State<SearchPage> {
     return Scaffold(
       body: LayoutBuilder(builder: (context, box) => Column(children: [
         // 键盘弹出来、窗口矮的时候让位给搜索结果和输入框
-        if (keyword == null && box.maxHeight > 520) SceneHeader(art: Art.cafe, title: L.search) else SizedBox(height: pad.top + 8),
+        if (keyword == null && box.maxHeight > 520) SceneHeader(art: Art.cafe, title: L.search, actions: [if (!isDesktop) const ToneButton()]) else SizedBox(height: pad.top + 8),
         if (keyword == null && box.maxHeight > 520) const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),

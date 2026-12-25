@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import 'brand.dart';
 import 'desktop/theme.dart' show isDesktop;
+import 'tone.dart';
 
 /// 湖边的树 · 渔船 · 露天咖啡座 · 杏花。at：裁成横条时留哪一段
 enum Art {
@@ -24,10 +25,11 @@ enum Art {
 class Painting extends StatelessWidget {
   const Painting({super.key, this.art = Art.tree});
   final Art art;
+  static String asset(Art a, bool dark) => 'assets/art/${a.name}-${dark ? 'night' : 'day'}.webp';
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
         child: Image.asset(
-          'assets/art/${art.name}-${Theme.of(context).brightness == Brightness.dark ? 'night' : 'day'}.webp',
+          asset(art, Theme.of(context).brightness == Brightness.dark),
           fit: BoxFit.cover, alignment: art.at, gaplessPlayback: true,
         ),
       );
@@ -83,6 +85,8 @@ class ScenePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 电脑版的昼夜按钮在标题栏里
+    final actions = [if (!isDesktop) const ToneButton(), ...this.actions];
     final pad = MediaQuery.paddingOf(context);
     final list = CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
       if (header) SliverToBoxAdapter(child: SceneHeader(art: art, title: title, actions: actions, back: back)),
