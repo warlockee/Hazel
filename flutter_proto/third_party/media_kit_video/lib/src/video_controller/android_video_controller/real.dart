@@ -4,6 +4,8 @@
 /// All rights reserved.
 /// Use of this source code is governed by MIT license that can be found in the LICENSE file.
 import 'dart:io';
+import 'dart:math';
+import 'dart:ui' show PlatformDispatcher, Size;
 import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/services.dart';
@@ -90,8 +92,8 @@ class AndroidVideoController extends PlatformVideoController {
     wid.addListener(widListener);
     videoParamsSubscription = player.stream.videoParams.listen(
       (event) => lock.synchronized(() async {
-        final int width;
-        final int height;
+        int width;
+        int height;
         if (event.rotate == 0 || event.rotate == 180) {
           width = event.dw ?? 0;
           height = event.dh ?? 0;
@@ -100,6 +102,11 @@ class AndroidVideoController extends PlatformVideoController {
           width = event.dh ?? 0;
           height = event.dw ?? 0;
         }
+
+        // Hazel：比屏幕还大的片（4K）按屏幕的长边画就够了：画那么大再由界面缩小，白费显卡，手机发烫（iPhone 那边同样处理）
+        final fit = fitScreen(width, height, screenLongest());
+        width = fit.width.toInt();
+        height = fit.height.toInt();
 
         final isZero = width == 0 || height == 0;
         final isSame = width == rect.value?.width.toInt() &&
@@ -213,6 +220,20 @@ class AndroidVideoController extends PlatformVideoController {
 
     // Return the [PlatformVideoController].
     return controller;
+  }
+
+  /// Hazel：屏幕长边有多少个像素（折叠屏取大的那块）；问不到就是 0，不缩
+  static double screenLongest() => PlatformDispatcher.instance.displays
+      .fold(0.0, (m, d) => max(m, d.size.longestSide));
+
+  /// Hazel：长边超过 [longest] 的等比缩到那么大，边长取偶数；没超过的原样
+  static Size fitScreen(int width, int height, double longest) {
+    final k = longest / max(max(width, height), 1);
+    if (longest <= 0 || k >= 1) {
+      return Size(width.toDouble(), height.toDouble());
+    }
+    double even(int v) => max(2, (v * k / 2).round() * 2).toDouble();
+    return Size(even(width), even(height));
   }
 
   /// Sets the required size of the video output.
