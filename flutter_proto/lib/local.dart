@@ -1,5 +1,5 @@
 // 本机视频页：主界面的第一个标签，打开 App 先看到它（main.dart 的 Landing / Shell）；「我的」里也有入口。
-// - 手机：列出安卓媒体库 / iPhone「照片」里的全部视频（要权限），带缩略图、片长、大小、看到哪了；点一行就播
+// - 手机：列出安卓媒体库 / iPhone「照片」和 Hazel 文件夹里的全部视频（要权限），带缩略图、片长、大小、看到哪了；点一行就播
 // - 桌面没有统一的媒体库：一个「打开视频文件」按钮 + 最近播放
 // 播放走 openfile.dart，不经服务器。
 import 'dart:typed_data';
@@ -51,7 +51,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
 
   Future<void> _load({bool ask = true}) async {
     if (!Native.hasLibrary) return;
-    final v = await Native.localVideos(ask: ask);
+    final v = await Native.localVideos(ask: ask, exts: videoExts);
     if (!mounted) return;
     setState(() {
       denied = v == null;
@@ -114,6 +114,11 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
                   Row(children: [
                     Expanded(child: Text(L.localPartial, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13))),
                     TextButton(onPressed: _pickMore, child: Text(L.localPickMore)),
+                  ]),
+                if (Native.photosOff)
+                  Row(children: [
+                    Expanded(child: Text(L.localPhotosOff, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13))),
+                    TextButton(onPressed: _load, child: Text(L.allowVideos)),
                   ]),
                 for (final v in vs) _Row(key: ValueKey(v['uri']), v: v, onTap: () => _play('${v['uri']}', fromList: true)),
               ],
@@ -191,15 +196,15 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final dur = ((v['duration'] as num?) ?? 0) / 1000;
     final at = Store.i.localAt('${v['uri']}');
     if (_cards.length > 300) _cards.remove(_cards.keys.first);
     final card = _cards.putIfAbsent('${v['uri']}', () => Native.videoCard(v));
     return FutureBuilder<Map>(future: card, builder: (context, s) {
       final thumb = s.data?['thumb'] as Uint8List?;
-      for (final k in const ['name', 'size']) {
+      for (final k in const ['name', 'size', 'duration']) {
         if (s.data?[k] != null) v[k] = s.data![k];
       }
+      final dur = ((v['duration'] as num?) ?? 0) / 1000;
       final date = (v['date'] as num?)?.toInt() ?? 0, size = (v['size'] as num?) ?? 0;
       return InkWell(
       onTap: onTap,

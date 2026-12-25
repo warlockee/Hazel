@@ -199,6 +199,9 @@
 	<!-- 就地打开，不把整部片拷进 App（SceneDelegate 里申请访问权） -->
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<!-- 「文件」App 和访达里露出 App 自己的文件夹（我的 iPhone › Hazel）：往里放的视频列在本机视频页 -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

@@ -176,6 +176,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localPartial => 'Only the videos you chose for Hazel are listed';
 
   @override
+  String get localPhotosOff => 'Videos in Photos aren’t listed yet';
+
+  @override
+  String get filesHint =>
+      'Videos in Photos are listed on the Local tab. Put other videos in the Hazel folder in the Files app and they’ll appear there too.\nWhen choosing a file, tap ‹ at the top left to see other folders.';
+
+  @override
   String get localPickMore => 'Choose more';
 
   @override

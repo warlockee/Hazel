@@ -17,6 +17,7 @@ import 'brand.dart';
 import 'native.dart';
 import 'picked.dart';
 import 'netproxy.dart';
+import 'openfile.dart' show OpenFile;
 import 'details.dart';
 import 'desktop/mpv_ask.dart';
 import 'desktop/mpv_backend.dart' show MediaKitVideoPlayer, PlayStat, exactSeekNext, openAt, playStatFor, playStatsOn;
@@ -162,7 +163,7 @@ class Slot extends ChangeNotifier {
     MediaProxy.i.prefetch('${api.keyed}$path', at: f.playDuration > 0 ? resumeFrom(t, f.playDuration) : 0);
   }
 
-  /// 「照片」里的一部换成文件地址。只存在 iCloud 的，划到它了才下载：预先备着的下一部不偷跑流量
+  /// 「照片」、Hazel 文件夹里的一部换成文件地址。只存在 iCloud 的，划到它了才下载：预先备着的下一部不偷跑流量
   Future<String> _photo(String uri, bool Function() stale) async {
     while (!stale()) {
       if (_active) Native.onCloudFetch = () => toast(L.cloudFetching, d: const Duration(seconds: 4));
@@ -192,7 +193,7 @@ class Slot extends ChangeNotifier {
       final info = shared != null
           ? PlayInfo(shared.url, shared.duration)
           : local != null
-          ? PlayInfo(local.startsWith('ph:') ? await _photo(local, stale) : local, 0)
+          ? PlayInfo(OpenFile.isHeld(local) ? await _photo(local, stale) : local, 0)
           : direct != null ? PlayInfo('${api.keyed}$direct', film.playDuration) : await api.play(film.id, ep: ep);
       if (stale()) return;
       // 手机上本机代理的监听会被系统悄悄收走（应用被挂起过；系统在后台预先启动过应用也算），

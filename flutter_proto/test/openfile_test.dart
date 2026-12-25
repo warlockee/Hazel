@@ -18,6 +18,8 @@ void main() {
     expect(OpenFile.isFile(r'file:C:\a.mkv'), true);
     expect(OpenFile.isFile('hazel://connect?c=ABCD'), false);
     expect(OpenFile.isUrl('HTTPS://example.com/a.mp4'), true);
+    // iPhone：「照片」里的、Hazel 文件夹里的，打开时才换成真地址
+    expect([for (final l in ['ph://A/L0/001', 'doc:///a.mkv', 'file:///a.mkv']) (OpenFile.isFile(l), OpenFile.isHeld(l))], [(true, true), (true, true), (true, false)]);
   });
   test('本地片源的 id 是负数，不会和片库里的撞', () {
     final f = Film.local('file:///a.mkv', 'a.mkv');

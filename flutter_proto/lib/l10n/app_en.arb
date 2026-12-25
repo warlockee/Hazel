@@ -53,6 +53,8 @@
   "allowVideos": "Allow access to videos",
   "localEmpty": "No videos on this device yet",
   "localPartial": "Only the videos you chose for Hazel are listed",
+  "localPhotosOff": "Videos in Photos aren’t listed yet",
+  "filesHint": "Videos in Photos are listed on the Local tab. Put other videos in the Hazel folder in the Files app and they’ll appear there too.\nWhen choosing a file, tap ‹ at the top left to see other folders.",
   "localPickMore": "Choose more",
   "cloudFetching": "This video is in iCloud. It will play once it’s downloaded",
   "openVideoFile": "Open a video file…",

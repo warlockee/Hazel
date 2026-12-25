@@ -170,6 +170,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localPartial => '只列出了你选给 Hazel 的视频';
 
   @override
+  String get localPhotosOff => '「照片」里的视频还没列出来';
+
+  @override
+  String get filesHint =>
+      '「照片」里的视频在本机页直接就有。别的视频放进「文件」App 的 Hazel 文件夹，也会列在那里。\n选文件时点左上角的 ‹，能看到其他文件夹。';
+
+  @override
   String get localPickMore => '再选几部';
 
   @override

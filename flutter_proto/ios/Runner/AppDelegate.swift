@@ -4,6 +4,7 @@ import Flutter
 import Photos
 import PhotosUI
 import UIKit
+import UniformTypeIdentifiers
 import media_kit_video
 
 @main
@@ -14,6 +15,7 @@ import media_kit_video
   ) -> Bool {
     HGCrash.install()
     AVAudioSession.hzKeepActive()
+    HGFiles.shared.prepare()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -25,7 +27,7 @@ import media_kit_video
   }
 }
 
-/// 原生通道 "hazel/native" 的 iOS 部分：报手机实际朝向（界面锁着竖屏时，横过来自动进全屏）、画中画（见 HGPip）、「照片」里的视频（见 HGPhotos）。
+/// 原生通道 "hazel/native" 的 iOS 部分：报手机实际朝向（界面锁着竖屏时，横过来自动进全屏）、画中画（见 HGPip）、「照片」里的视频（见 HGPhotos）、「文件」里的视频（见 HGFiles）。
 /// 别的方法（转屏、震动）在 Dart 里用 Flutter 自带的；安卓专用的（装 APK、旧版数据）Dart 那边不会在 iOS 上调。
 final class HGNative {
   static let shared = HGNative()
@@ -78,15 +80,28 @@ final class HGNative {
           "cpuDraw": HGPip.shared.pendingHardware,
         ])
       } else if call.method == "localVideos" {
-        HGPhotos.shared.list(ask: (call.arguments as? [String: Any])?["ask"] as? Bool ?? false, result)
+        let a = call.arguments as? [String: Any]
+        HGFiles.shared.list(a?["exts"] as? [String] ?? []) { files in
+          HGPhotos.shared.list(ask: a?["ask"] as? Bool ?? false) { photos in
+            // 没给「照片」权限时，自己文件夹里的照样列
+            var r = photos as? [String: Any] ?? ["denied": true]
+            r["videos"] = files + (r["videos"] as? [[String: Any]] ?? [])
+            result(r)
+          }
+        }
+      } else if call.method == "pickVideo" {
+        guard let top = HGNative.top else { return result(FlutterError(code: "no_window", message: nil, details: nil)) }
+        HGFiles.shared.pick(top, (call.arguments as? [String: Any])?["exts"] as? [String] ?? [], slow: { [weak self] in self?.channel?.invokeMethod("cloudFetch", arguments: nil) }, result)
       } else if call.method == "moreVideos" {
         guard let top = HGNative.top else { return result(nil) }
         HGPhotos.shared.more(top) { result(nil) }
       } else if call.method == "videoCard" {
         let a = call.arguments as? [String: Any]
-        HGPhotos.shared.card(a?["uri"] as? String ?? "", thumb: a?["thumb"] as? Bool ?? true, result)
+        let uri = a?["uri"] as? String ?? "", thumb = a?["thumb"] as? Bool ?? true
+        uri.hasPrefix("doc:") ? HGFiles.shared.card(uri, thumb: thumb, result) : HGPhotos.shared.card(uri, thumb: thumb, result)
       } else if call.method == "videoFile" {
         let a = call.arguments as? [String: Any]
+        if let u = a?["uri"] as? String, u.hasPrefix("doc:") { return result(HGFiles.shared.file(u)) }
         HGPhotos.shared.file(a?["uri"] as? String ?? "", net: a?["net"] as? Bool ?? false, onCloud: { [weak self] in self?.channel?.invokeMethod("cloudFetch", arguments: nil) }) { result($0) }
       } else {
         result(FlutterMethodNotImplemented)
@@ -553,5 +568,141 @@ final class HGPhotos {
       if let e = e as NSError? { HGCrash.trace("photos copy failed \(e.domain) \(e.code)") }
       done(e == nil ? to.absoluteString : nil)
     }
+  }
+}
+
+/// 「文件」App 里的视频：选一个来放；和 App 自己的文件夹（「文件」App 里的「我的 iPhone › Hazel」，
+/// 连电脑时在访达里也能往里拖）——放进去的直接列在本机视频页。
+/// 自己文件夹里的用 doc:///相对路径 记：App 每次更新，系统都会给这个文件夹换一个绝对路径，照绝对路径记看到哪了会丢
+final class HGFiles: NSObject, UIDocumentPickerDelegate {
+  static let shared = HGFiles()
+  private let q = DispatchQueue(label: "hazel.files", qos: .userInitiated)
+  private let home = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].resolvingSymlinksInPath()
+  private var done: FlutterResult?
+  private var slow: (() -> Void)?
+  /// 选来的文件是就地读的，读它的权利要一直拿着；只留最近两个
+  private var held: [URL] = []
+
+  /// 片子动辄几个 GB，不进 iCloud 备份。头一回放一份说明进去：空文件夹看着像坏了，也看不出该怎么用
+  func prepare() {
+    var dir = home, v = URLResourceValues()
+    v.isExcludedFromBackup = true
+    try? dir.setResourceValues(v)
+    let d = UserDefaults.standard
+    if d.bool(forKey: "hz_folder_note") { return }
+    d.set(true, forKey: "hz_folder_note")
+    guard (try? FileManager.default.contentsOfDirectory(atPath: home.path).isEmpty) == true else { return }
+    let zh = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+    let name = zh ? "把视频放进这个文件夹" : "Put videos in this folder"
+    let text = zh
+      ? "放进这个文件夹的视频，会直接列在 Hazel 的「本机视频」里。\n\n· 在「文件」App 里：长按视频 → 拷贝，再到这里长按空白处 → 粘贴。\n· 用电脑：连上数据线，在访达（Windows 上用「Apple 设备」）里打开这台设备的「文件」，把视频拖到 Hazel 上。\n\n想看别的文件夹里的视频：选文件时点左上角的返回，或者底部的「浏览」。\n\n这份说明可以删掉。\n"
+      : "Videos in this folder are listed in Hazel under “Videos on this device”.\n\n· In the Files app: touch and hold a video → Copy, then touch and hold an empty area here → Paste.\n· From a computer: connect a cable, open this device’s Files in Finder (or Apple Devices on Windows) and drag videos onto Hazel.\n\nVideos in other folders: when choosing a file, tap the back button at the top left, or Browse at the bottom.\n\nYou can delete this note.\n"
+    try? text.write(to: home.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8)
+  }
+
+  func pick(_ top: UIViewController, _ exts: [String], slow: @escaping () -> Void, _ done: @escaping FlutterResult) {
+    self.done?(nil)
+    self.done = done
+    self.slow = slow
+    // 不拷贝（asCopy 会把整部片先抄进来）。系统不当成视频的格式按扩展名认，别的文件是灰的
+    let types = exts.compactMap { UTType(filenameExtension: $0) }
+    let p = UIDocumentPickerViewController(forOpeningContentTypes: [.movie, .video] + types, asCopy: false)
+    p.delegate = self
+    p.shouldShowFileExtensions = true
+    // 头一回从自己的文件夹开始。不指定的话停在「最近使用」：没用过「文件」App 的人看到的是一页空白，目录藏在底下的「浏览」里。
+    // 之后系统自己记得上回停在哪个文件夹
+    if !UserDefaults.standard.bool(forKey: "hz_picker_seen") {
+      UserDefaults.standard.set(true, forKey: "hz_picker_seen")
+      p.directoryURL = home
+    }
+    top.present(p, animated: true)
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish(nil) }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    guard let u = urls.first else { return finish(nil) }
+    if let own = mine(u) { return finish(own) }
+    if u.startAccessingSecurityScopedResource() { held.append(u) }
+    while held.count > 2 { held.removeFirst().stopAccessingSecurityScopedResource() }
+    // 还在网盘上的：这么读一下，系统就去下，下完才回来。等得久了说一声
+    let tell = DispatchWorkItem { [weak self] in self?.slow?() }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: tell)
+    q.async {
+      var err: NSError?, at: URL?
+      NSFileCoordinator().coordinate(readingItemAt: u, options: .withoutChanges, error: &err) { at = $0 }
+      if let e = err { HGCrash.trace("files read failed \(e.domain) \(e.code)") }
+      DispatchQueue.main.async {
+        tell.cancel()
+        self.finish(at?.absoluteString ?? FlutterError(code: "unreadable", message: nil, details: nil))
+      }
+    }
+  }
+
+  private func finish(_ r: Any?) {
+    done?(r)
+    done = nil
+    slow = nil
+  }
+
+  /// 在自己文件夹里的，换成 doc:/// 地址
+  private func mine(_ u: URL) -> String? {
+    let p = u.resolvingSymlinksInPath().path, root = home.path + "/"
+    guard p.hasPrefix(root) else { return nil }
+    var c = URLComponents()
+    c.scheme = "doc"
+    c.host = ""
+    c.path = "/" + p.dropFirst(root.count)
+    return c.string
+  }
+
+  private func url(_ uri: String) -> URL? {
+    guard let p = URLComponents(string: uri)?.path, !p.isEmpty else { return nil }
+    return home.appendingPathComponent(String(p.dropFirst()))
+  }
+
+  /// 自己文件夹（连子文件夹）里的视频，新放进来的在前
+  func list(_ exts: [String], _ done: @escaping ([[String: Any]]) -> Void) {
+    q.async {
+      let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .addedToDirectoryDateKey, .contentModificationDateKey]
+      var out: [[String: Any]] = []
+      let all = FileManager.default.enumerator(at: self.home, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])
+      while let u = all?.nextObject() as? URL {
+        guard exts.contains(u.pathExtension.lowercased()), let v = try? u.resourceValues(forKeys: Set(keys)), v.isRegularFile == true, let uri = self.mine(u) else { continue }
+        let folder = u.deletingLastPathComponent().resolvingSymlinksInPath().path
+        out.append([
+          "id": uri, "uri": uri, "name": u.lastPathComponent, "size": v.fileSize ?? 0, "folder": folder == self.home.path ? "Hazel" : (folder as NSString).lastPathComponent,
+          "date": Int(((v.addedToDirectoryDate ?? v.contentModificationDate)?.timeIntervalSince1970 ?? 0) * 1000),
+        ])
+      }
+      out.sort { ($0["date"] as! Int) > ($1["date"] as! Int) }
+      DispatchQueue.main.async { done(out) }
+    }
+  }
+
+  /// 缩略图和片长。系统自己读不了的格式（mkv 这些）没有
+  func card(_ uri: String, thumb: Bool, _ done: @escaping (Any?) -> Void) {
+    q.async {
+      var out: [String: Any] = [:]
+      if let u = self.url(uri) {
+        out["name"] = u.lastPathComponent
+        let a = AVURLAsset(url: u), d = a.duration.seconds
+        if d.isFinite, d > 0 { out["duration"] = Int(d * 1000) }
+        if thumb, d.isFinite, d > 0 {
+          let g = AVAssetImageGenerator(asset: a)
+          g.appliesPreferredTrackTransform = true
+          g.maximumSize = CGSize(width: 396, height: 396)
+          if let i = try? g.copyCGImage(at: CMTime(seconds: min(d / 10, 60), preferredTimescale: 600), actualTime: nil), let j = UIImage(cgImage: i).jpegData(compressionQuality: 0.8) {
+            out["thumb"] = FlutterStandardTypedData(bytes: j)
+          }
+        }
+      }
+      DispatchQueue.main.async { done(out) }
+    }
+  }
+
+  func file(_ uri: String) -> String? {
+    guard let u = url(uri), FileManager.default.isReadableFile(atPath: u.path) else { return nil }
+    return u.absoluteString
   }
 }

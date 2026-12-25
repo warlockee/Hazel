@@ -1,7 +1,7 @@
 // 直接播一个文件或网址，不经服务端（没连服务器也能用）：
 // - 系统的「打开方式」/ 默认播放器：安卓由 intent 送来 content:// 或 file://；Windows 由安装程序登记的文件关联
 //   以 `Hazel.exe "file:<路径>"` 启动（已经开着时 app_links 把这个参数转给那个窗口）。两者都从 links.dart 进到这里
-// - App 里的「打开文件或网址」：安卓用系统的文件选择器（原生通道），其它平台用 file_selector
+// - App 里的「打开文件或网址」：手机用系统的文件选择器（原生通道），桌面用 file_selector
 // - 别人分享来的链接（sharelink.dart）：点开、或者粘在任何一个能粘的地方
 // 播放页就是平常那个（手势、全屏、倍速都一样），只是没有收藏 / 待播 / 详情 / 服务端字幕；看到哪了记在本机。
 import 'dart:io';
@@ -25,8 +25,9 @@ class OpenFile {
   static final _page = GlobalKey<_LocalPageState>();
 
   static bool _is(String link, String schemes) => RegExp('^($schemes):', caseSensitive: false).hasMatch(link);
-  /// ph：iPhone / iPad「照片」里的一部（打开时才换成文件地址，见 Slot._start）
-  static bool isFile(String link) => _is(link, 'content|file|ph');
+  /// iPhone / iPad 上打开时才换成文件地址的（见 Slot._start）。ph：「照片」里的一部；doc：Hazel 自己文件夹里的一部
+  static bool isHeld(String link) => _is(link, 'ph|doc');
+  static bool isFile(String link) => _is(link, 'content|file|ph|doc');
   static bool isUrl(String link) => _is(link, 'https?');
 
   /// Windows 命令行来的 file:C:\目录\片.mkv（不是合法的 URI）→ file:///C:/目录/片.mkv；其它原样
@@ -88,8 +89,9 @@ class OpenFile {
   /// 选一个本机的视频文件来播
   static Future<void> pick() async {
     try {
-      if (Platform.isAndroid) {
-        final uri = await Native.pickVideo();
+      if (!isDesktop) {
+        Native.onCloudFetch = () => toast(L.cloudFetching, d: const Duration(seconds: 4));
+        final uri = await Native.pickVideo(videoExts);
         if (uri != null) await open(uri);
         return;
       }
@@ -110,13 +112,16 @@ class OpenFile {
       context: context,
       builder: (c) => AlertDialog(
         title: Text(L.openFileOrUrl),
-        content: TextField(
-          controller: ctl,
-          keyboardType: TextInputType.url,
-          autocorrect: false,
-          decoration: InputDecoration(hintText: L.urlHint, border: OutlineInputBorder()),
-          onSubmitted: (v) => Navigator.pop(c, v),
-        ),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(
+            controller: ctl,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            decoration: InputDecoration(hintText: L.urlHint, border: OutlineInputBorder()),
+            onSubmitted: (v) => Navigator.pop(c, v),
+          ),
+          if (Platform.isIOS) Padding(padding: const EdgeInsets.only(top: 14), child: Text(L.filesHint, style: TextStyle(color: Theme.of(c).hintColor, fontSize: 13, height: 1.45))),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, ''), child: Text(L.chooseLocalFile)),
           TextButton(onPressed: () => Navigator.pop(c), child: Text(L.cancel)),

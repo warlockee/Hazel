@@ -146,20 +146,25 @@ class Native {
   /// iPhone / iPad：只给了一部分照片的权限（列表里只有选过的那几部）
   static bool partial = false;
 
+  /// iPhone / iPad：没给「照片」权限，列表里只有放进 Hazel 文件夹的
+  static bool photosOff = false;
+
   /// 手机里的全部视频（新的在前）：{id, uri, duration 毫秒}，安卓还有 {name, size, folder}，iPhone 有 {date 毫秒}（名字和大小见 videoCard）。
+  /// iPhone 上最前面是 Hazel 自己文件夹里的（doc:///…），exts 是认哪些扩展名。
   /// 没有权限时 ask=true 会弹系统的授权框；用户不给就返回 null
-  static Future<List<Map>?> localVideos({bool ask = true}) async {
+  static Future<List<Map>?> localVideos({bool ask = true, List<String> exts = const []}) async {
     try {
-      final r = await _ch.invokeMethod('localVideos', {'ask': ask});
+      final r = await _ch.invokeMethod('localVideos', {'ask': ask, 'exts': exts});
+      photosOff = r is Map && r['denied'] == true;
       partial = r is Map && r['partial'] == true;
       final l = r is Map ? r['videos'] : r;
-      return l is List ? [for (final v in l) v as Map] : null;
+      return l is List && !(photosOff && l.isEmpty) ? [for (final v in l) v as Map] : null;
     } catch (_) {
       return null;
     }
   }
 
-  /// 列表里的一行要现取的：thumb 缩略图（JPEG）；iPhone 上还有 name、size
+  /// 列表里的一行要现取的：thumb 缩略图（JPEG）；iPhone 上还有 name、size，自己文件夹里的还有 duration
   static Future<Map> videoCard(Map v, {bool thumb = true}) async {
     try {
       if (android) return {'thumb': await _ch.invokeMethod<Uint8List>('videoThumb', {'id': v['id']})};
@@ -176,7 +181,7 @@ class Native {
     } catch (_) {}
   }
 
-  /// iPhone / iPad：「照片」里的一部（ph://…）换成能直接打开的文件地址。
+  /// iPhone / iPad：「照片」里的一部（ph://…）、Hazel 文件夹里的一部（doc:///…）换成能直接打开的文件地址。
   /// 只存在 iCloud 的：net 为真才去下载（等它下完），否则返回 'cloud'。读不了是 null
   static Future<String?> videoFile(String uri, {required bool net}) {
     _listen();
@@ -186,8 +191,12 @@ class Native {
   /// iPhone / iPad：开始从 iCloud 下载了
   static void Function()? onCloudFetch;
 
-  /// 安卓：系统文件选择器里挑一个视频，返回 content:// 地址；取消了是 null
-  static Future<String?> pickVideo() => _ch.invokeMethod<String>('pickVideo');
+  /// 手机：系统文件选择器里挑一个视频，返回能打开的地址（安卓 content://，iPhone file:// 或 doc:///）；取消了是 null。
+  /// iPhone 上 exts 是哪些扩展名可以选；选了还在网盘里的，等它下完才回来（等得久会叫一声 onCloudFetch）
+  static Future<String?> pickVideo([List<String> exts = const []]) {
+    if (Platform.isIOS) _listen();
+    return _ch.invokeMethod<String>('pickVideo', {'exts': exts});
+  }
 
   /// 安卓：系统文件选择器里挑一个字幕文件，抄到缓存目录（文字类的转成 UTF-8），返回路径；取消了是 null
   static Future<String?> pickSubtitle() => _ch.invokeMethod<String>('pickSubtitle');

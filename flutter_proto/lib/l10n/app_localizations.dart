@@ -413,6 +413,18 @@ abstract class AppLocalizations {
   /// **'只列出了你选给 Hazel 的视频'**
   String get localPartial;
 
+  /// No description provided for @localPhotosOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'「照片」里的视频还没列出来'**
+  String get localPhotosOff;
+
+  /// No description provided for @filesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'「照片」里的视频在本机页直接就有。别的视频放进「文件」App 的 Hazel 文件夹，也会列在那里。\n选文件时点左上角的 ‹，能看到其他文件夹。'**
+  String get filesHint;
+
   /// No description provided for @localPickMore.
   ///
   /// In zh, this message translates to:
