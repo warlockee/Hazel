@@ -2393,6 +2393,48 @@ abstract class AppLocalizations {
   /// **'已选 {n} 部'**
   String selectedVideos(int n);
 
+  /// No description provided for @renameVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'重命名'**
+  String get renameVideo;
+
+  /// No description provided for @renameBadChars.
+  ///
+  /// In zh, this message translates to:
+  /// **'名字里不能有 \\ / : * ? \" < > |'**
+  String get renameBadChars;
+
+  /// No description provided for @renameDot.
+  ///
+  /// In zh, this message translates to:
+  /// **'名字不能用点开头'**
+  String get renameDot;
+
+  /// No description provided for @renameTaken.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个文件夹里已经有同名的了'**
+  String get renameTaken;
+
+  /// No description provided for @renameFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没改成。文件可能已经移走，或者不让修改。'**
+  String get renameFailed;
+
+  /// No description provided for @renamePhoto.
+  ///
+  /// In zh, this message translates to:
+  /// **'「照片」里的文件名苹果不让别的 App 改，新名字只在 Hazel 里显示。'**
+  String get renamePhoto;
+
+  /// No description provided for @renamePhotoAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'只在 Hazel 里显示；清空就变回原来的名字。'**
+  String get renamePhotoAgain;
+
   /// No description provided for @removeFromList.
   ///
   /// In zh, this message translates to:

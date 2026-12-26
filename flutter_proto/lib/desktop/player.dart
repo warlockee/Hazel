@@ -31,6 +31,7 @@ import 'bench.dart';
 import 'smoke.dart';
 import 'state.dart';
 import 'theme.dart';
+import '../rename.dart';
 import '../lang.dart';
 
 class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
@@ -297,6 +298,12 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     }
   }
 
+  bool get canRename => slot != null && current != null && LocalNames.can(current!);
+  Future<void> rename() async {
+    await LocalNames.rename(context, current!.localUri!, current!.title, slot: slot);
+    if (mounted) setState(() {});
+  }
+
   bool _onKey(KeyEvent e) {
     if (!widget.active || typing || ctrlOrCmd) return false;
     final k = e.logicalKey;
@@ -343,6 +350,8 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
       cycleSubs();
     } else if ((k == LogicalKeyboardKey.delete || Platform.isMacOS && k == LogicalKeyboardKey.backspace) && !repeat && canDelete) {
       delete();
+    } else if (k == LogicalKeyboardKey.f2 && !repeat && canRename) {
+      rename();
     } else {
       return false;
     }
@@ -625,7 +634,7 @@ class _StageState extends State<_Stage> {
         ],
         _railItem(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
         if (feed.canDelete) _railItem(Icons.delete_outline_rounded, L.delete, feed.delete),
-        _railItem(Icons.more_horiz_rounded, L.more, () => showMoreMenu(context, s, subs, onLock: feed.lock)),
+        _railItem(Icons.more_horiz_rounded, L.more, () => showMoreMenu(context, s, subs, onLock: feed.lock, onRename: feed.canRename ? feed.rename : null)),
       ]),
     );
   }

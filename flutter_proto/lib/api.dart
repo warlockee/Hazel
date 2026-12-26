@@ -25,13 +25,15 @@ class Film {
   /// 不经服务端、直接播的文件或网址（从系统的「打开方式」、「打开文件」进来的）：没有收藏 / 待播 / 详情 / 服务端字幕
   Film.local(String uri, String title) : this(id: -1 - (uri.hashCode & 0x3fffffff), title: title, localUri: uri);
   final int id;
-  final String title, cover, duration, description;
+  /// 本机的可以改名（rename.dart），改了地址也跟着变
+  String title;
+  String? localUri;
+  final String cover, duration, description;
   final List<String> tags;
   final num? score;
 
   /// 服务端在列表里直接给的播放地址（相对路径，只有能直接给文件的片子才有）：点播时不用再问一次
   final String? playPath;
-  final String? localUri;
   bool get local => localUri != null;
   final double playDuration;
 

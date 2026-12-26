@@ -87,6 +87,8 @@ class Store extends ChangeNotifier {
   List<Film> queue = [];
   /// 直接打开过的文件 / 网址（最近的在前，最多 50 个）：名字、看到哪了
   List<LocalHist> locals = [];
+  /// iPhone「照片」里的视频在这里起的名字（ph:// 地址 → 名字）
+  Map<String, String> names = {};
 
   // 设置
   bool muted = true;
@@ -156,6 +158,7 @@ class Store extends ChangeNotifier {
         if (q is Map && q['id'] is num) _queueItem(q)
     ];
     locals = [for (final l in (j['locals'] as List? ?? const [])) if (l is Map && l['u'] is String) LocalHist('${l['u']}', '${l['n'] ?? ''}', (l['t'] as num?)?.toDouble() ?? 0, (l['d'] as num?)?.toDouble() ?? 0)];
+    names = {for (final e in (j['names'] as Map? ?? const {}).entries) '${e.key}': '${e.value}'};
     muted = j['muted'] != false;
     volume = ((j[_desk ? 'volume' : 'appVolume'] as num?)?.toDouble() ?? volume).clamp(0.0, 1.0);
     muteOnStartup = j['muteOnStartup'] != false;
@@ -228,6 +231,7 @@ class Store extends ChangeNotifier {
         'history': [for (final h in history) h.toJson()],
         'searchHist': searchHist,
         'queue': [for (final q in queue) q.toJson()],
+        if (names.isNotEmpty) 'names': names,
         'locals': [for (final l in locals) {'u': l.uri, 'n': l.title, 't': l.t, 'd': l.dur}],
         'muted': muted,
         (_desk ? 'volume' : 'appVolume'): volume,
@@ -363,6 +367,18 @@ class Store extends ChangeNotifier {
     if (locals.length > 50) locals = locals.sublist(0, 50);
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 400), () => _p.setString('state_v1', jsonEncode(_json())));
+  }
+
+  /// 改了名字（或者只是给「照片」里的一部起了名字，地址没变）：看到哪跟着走
+  void renameLocal(String from, String to, String title) {
+    if (from != to) locals.removeWhere((l) => l.uri == to);
+    locals = [for (final l in locals) l.uri == from ? LocalHist(to, title, l.t, l.dur) : l];
+    changed();
+  }
+
+  void setName(String uri, String name) {
+    name.isEmpty ? names.remove(uri) : names[uri] = name;
+    changed();
   }
 
   /// 从「最近播放」里去掉（人自己去掉的，或者文件已经删了）

@@ -40,6 +40,7 @@ abstract final class LocalVideos {
     }
     final gone = r.toSet();
     if (gone.isEmpty) return gone;
+    Store.i.names.removeWhere((k, _) => gone.contains(k));
     Store.i.forgetLocals(gone);
     _gone.add(gone);
     toast(L.deleted);

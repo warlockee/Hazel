@@ -13,6 +13,7 @@ import 'api.dart';
 import 'desktop/theme.dart';
 import 'feed.dart';
 import 'native.dart';
+import 'rename.dart';
 import 'sharelink.dart';
 import 'store.dart';
 import 'ui.dart';
@@ -78,7 +79,7 @@ class OpenFile {
       final n = await Native.displayName(uri);
       if (n != null && n.isNotEmpty) return n;
     }
-    if (uri.startsWith('ph:')) return '${(await Native.videoCard({'uri': uri}, thumb: false))['name'] ?? L.video}';
+    if (uri.startsWith('ph:')) return Store.i.names[uri] ?? '${(await Native.videoCard({'uri': uri}, thumb: false))['name'] ?? L.video}';
     final u = Uri.tryParse(uri);
     final last = u == null ? '' : u.pathSegments.where((s) => s.isNotEmpty).lastOrNull ?? '';
     return last.isNotEmpty ? last : (u?.host.isNotEmpty == true ? u!.host : L.video);
@@ -151,6 +152,23 @@ class _LocalPageState extends State<_LocalPage> {
   late final shown = <String>[film.localUri!];
   /// 换一次加一：同一条分享链接再点一次（上回没打开）也要重新来
   int gen = 0;
+  late final _named = LocalNames.done.listen((r) {
+    final at = shown.indexOf(r.from);
+    if (at >= 0) shown[at] = r.to;
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _named;
+  }
+
+  @override
+  void dispose() {
+    _named.cancel();
+    super.dispose();
+  }
+
   void show(Film f, Film? Function(List<String> shown)? n) {
     final cur = film;
     if (cur is ShareFilm && cur.localUri == f.localUri && !cur.failed) return; // 正放着的就是它
@@ -178,5 +196,5 @@ class _LocalPageState extends State<_LocalPage> {
   }
 
   Widget _player() =>
-      PlayerPage(key: ValueKey((film.localUri, gen)), api: Store.i.api ?? Api(''), films: [film], index: 0, title: film.title, loadMore: next == null ? null : _more);
+      PlayerPage(key: ValueKey((film.id, gen)), api: Store.i.api ?? Api(''), films: [film], index: 0, title: film.title, loadMore: next == null ? null : _more);
 }

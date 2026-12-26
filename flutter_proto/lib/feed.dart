@@ -15,6 +15,7 @@ import 'package:video_player/video_player.dart';
 import 'api.dart';
 import 'brand.dart';
 import 'native.dart';
+import 'rename.dart';
 import 'picked.dart';
 import 'netproxy.dart';
 import 'openfile.dart' show OpenFile;
@@ -2170,10 +2171,15 @@ class _OverlayState extends State<_Overlay> {
     feed.widget.onGone!(widget.film);
   }
 
+  Future<void> _rename() async {
+    await LocalNames.rename(context, widget.film.localUri!, widget.film.title, slot: s);
+    if (feed.mounted) feed.setState(() {}); // 左上角的名字
+  }
+
   void _share() => showShareSheet(context, widget.api, widget.film, ep: s.ep, at: s.ctl?.value.position ?? Duration.zero);
 
   /// 「更多」：字幕、音轨、锁定操作，竖屏时还有横屏
-  void _moreMenu() => showMoreMenu(context, s, subs, onLock: () => feed.setState(() => feed.locked = true), onLandscape: widget.fullscreen ? null : feed._enterFull);
+  void _moreMenu() => showMoreMenu(context, s, subs, onLock: () => feed.setState(() => feed.locked = true), onLandscape: widget.fullscreen ? null : feed._enterFull, onRename: (!widget.fullscreen || Native.tablet) && LocalNames.can(widget.film) ? _rename : null);
 
   /// 横屏底栏右边的一个按钮；on：橙色，text：图标旁边带字
   Widget _fullBtn(IconData icon, String label, VoidCallback onTap, {bool on = false, bool text = false}) {
@@ -2523,6 +2529,8 @@ class _PlayerPageState extends State<PlayerPage> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: Colors.black,
+        // 改名时键盘弹出来：背后的画面别跟着往上挤
+        resizeToAvoidBottomInset: false,
         body: ValueListenableBuilder<int>(
           valueListenable: pageDepth,
           builder: (_, depth, _) => FeedView(
@@ -2666,8 +2674,8 @@ class _VolumeButtonState extends State<_VolumeButton> {
   }
 }
 
-/// 播放页的「更多」，手机和桌面共用：字幕、音轨、在网页里一起看、锁定、横屏（没有的那几样不列）
-Future<void> showMoreMenu(BuildContext context, Slot slot, Subs? subs, {required VoidCallback onLock, VoidCallback? onLandscape}) {
+/// 播放页的「更多」，手机和桌面共用：字幕、音轨、在网页里一起看、重命名、锁定、横屏（没有的那几样不列；手机横着时键盘一弹就没地方了，也不列重命名）
+Future<void> showMoreMenu(BuildContext context, Slot slot, Subs? subs, {required VoidCallback onLock, VoidCallback? onLandscape, VoidCallback? onRename}) {
   final on = subs?.ready == true && Store.i.subMode != SubMode.off;
   return showModalBottomSheet<void>(
     context: context,
@@ -2695,6 +2703,7 @@ Future<void> showMoreMenu(BuildContext context, Slot slot, Subs? subs, {required
                 item(Icons.subtitles_outlined, L.subtitles, () => showSubtitleMenu(context, subs!), on: on, value: subs?.ready == true ? subModeName(Store.i.subMode) : null),
               if (slot.showTracks) item(Icons.graphic_eq_rounded, L.tracks, () => showTrackMenu(context, slot)),
               if (slot.shared != null && slot.ready) item(Icons.group_outlined, L.watchTogetherWeb, slot.toWeb),
+              if (onRename != null) item(Icons.edit_outlined, L.renameVideo, onRename),
               item(Icons.lock_outline_rounded, L.lockControls, onLock),
               if (onLandscape != null) item(Native.tablet ? Icons.fullscreen_rounded : Icons.screen_rotation_rounded, Native.tablet ? L.fullScreen : L.landscape, onLandscape),
               const SizedBox(height: 8),

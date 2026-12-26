@@ -1284,6 +1284,27 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get renameVideo => '重命名';
+
+  @override
+  String get renameBadChars => '名字里不能有 \\ / : * ? \" < > |';
+
+  @override
+  String get renameDot => '名字不能用点开头';
+
+  @override
+  String get renameTaken => '这个文件夹里已经有同名的了';
+
+  @override
+  String get renameFailed => '没改成。文件可能已经移走，或者不让修改。';
+
+  @override
+  String get renamePhoto => '「照片」里的文件名苹果不让别的 App 改，新名字只在 Hazel 里显示。';
+
+  @override
+  String get renamePhotoAgain => '只在 Hazel 里显示；清空就变回原来的名字。';
+
+  @override
   String get removeFromList => '从列表中移除';
 
   @override

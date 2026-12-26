@@ -3,6 +3,7 @@ package com.aimesh.player
 import android.Manifest
 import android.app.ActivityManager
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.provider.DocumentsContract
@@ -238,6 +239,7 @@ class MainActivity : FlutterActivity() {
                         videosResult = result
                         requestPermissions(arrayOf(videoPermission), ASK_VIDEO)
                     }
+                    "renameVideo" -> renameVideo(call.argument<String>("uri")!!, call.argument<String>("name")!!, result)
                     "deleteVideos" -> deleteVideos(call.argument<List<String>>("uris")!!, call.argument<Boolean>("sure") == true, result)
                     "videoThumb" -> {
                         val id = (call.argument<Number>("id") ?: 0).toLong()
@@ -437,7 +439,7 @@ class MainActivity : FlutterActivity() {
         }.start()
     }
 
-    /** 系统弹的框（删除确认 / 写权限）等回话：点了同意是 true */
+    /** 系统弹的框（删除确认、改名确认 / 写权限）等回话：点了同意是 true */
     private var deleteAnswered: ((Boolean) -> Unit)? = null
 
     /**
@@ -485,6 +487,72 @@ class MainActivity : FlutterActivity() {
         if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) go()
         else {
             deleteAnswered = { ok -> if (ok) go() else result.success(gone) }
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), ASK_WRITE)
+        }
+    }
+
+    /**
+     * 改名（name 带扩展名）：回 {uri, name}；有同名的回 {taken: true}；在系统的框里点了取消回 null。
+     * 媒体库里的地址不变；别的应用给的文档，地址可能跟着变。
+     */
+    private fun renameVideo(uri: String, name: String, result: MethodChannel.Result) {
+        val u = Uri.parse(uri)
+        val media = if (u.authority == MediaStore.AUTHORITY) u
+            else if (Build.VERSION.SDK_INT >= 30 && DocumentsContract.isDocumentUri(this, u)) try { MediaStore.getMediaUri(this, u) } catch (_: Exception) { null }
+            else null
+        fun fail(e: Throwable? = null) = runOnUiThread { result.error("native", "rename", e?.toString()) }
+        fun done(at: String, n: String) = runOnUiThread { result.success(mapOf("uri" to at, "name" to n)) }
+        if (media == null) {
+            Thread {
+                try {
+                    val to = DocumentsContract.renameDocument(contentResolver, u, name)
+                    done((to ?: u).toString(), name)
+                } catch (e: Exception) { fail(e) }
+            }.start()
+            return
+        }
+        @Suppress("DEPRECATION")
+        val path = try {
+            contentResolver.query(media, arrayOf(MediaStore.Video.Media.DATA), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        } catch (_: Exception) { null }
+        val from = path?.let { File(it) }
+        val to = from?.parentFile?.let { File(it, name) }
+        // 只改大小写时，存储卡不分大小写，「新名字」就是它自己
+        if (to != null && to.exists() && !name.equals(from.name, ignoreCase = true)) { result.success(mapOf("taken" to true)); return }
+        deleteAnswered?.invoke(false)
+        if (Build.VERSION.SDK_INT >= 30) {
+            deleteAnswered = { ok ->
+                if (!ok) result.success(null)
+                else Thread {
+                    try {
+                        contentResolver.update(media, ContentValues().apply { put(MediaStore.Video.Media.DISPLAY_NAME, name) }, null, null)
+                        // 系统可能自己又添了点什么：以它记下的为准
+                        val now = contentResolver.query(media, arrayOf(MediaStore.Video.Media.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+                        if (now == null || now == from?.name) fail() else done(uri, now)
+                    } catch (e: Exception) { fail(e) }
+                }.start()
+            }
+            startIntentSenderForResult(MediaStore.createWriteRequest(contentResolver, listOf(media)).intentSender, DELETE, null, 0, 0, 0)
+            return
+        }
+        // 安卓 10 及以前：自己改文件，再把媒体库里那一条改过来（和删除一样要写权限）
+        fun go() = Thread {
+            try {
+                if (from == null || to == null || !from.renameTo(to)) fail()
+                else {
+                    @Suppress("DEPRECATION")
+                    contentResolver.update(media, ContentValues().apply {
+                        put(MediaStore.Video.Media.DATA, to.path)
+                        put(MediaStore.Video.Media.DISPLAY_NAME, name)
+                        put(MediaStore.Video.Media.TITLE, to.nameWithoutExtension)
+                    }, null, null)
+                    done(uri, name)
+                }
+            } catch (e: Exception) { fail(e) }
+        }.start()
+        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) go()
+        else {
+            deleteAnswered = { ok -> if (ok) go() else result.success(null) }
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), ASK_WRITE)
         }
     }

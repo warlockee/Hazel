@@ -108,6 +108,8 @@ final class HGNative {
             done.isEmpty && gone.isEmpty ? result(FlutterError(code: "delete", message: nil, details: nil)) : result(gone + done)
           }
         }
+      } else if call.method == "docUri" {
+        result(HGFiles.shared.mine(URL(fileURLWithPath: (call.arguments as? [String: Any])?["path"] as? String ?? "")))
       } else if call.method == "videoCard" {
         let a = call.arguments as? [String: Any]
         let uri = a?["uri"] as? String ?? "", thumb = a?["thumb"] as? Bool ?? true
@@ -674,7 +676,7 @@ final class HGFiles: NSObject, UIDocumentPickerDelegate {
   }
 
   /// 在自己文件夹里的，换成 doc:/// 地址
-  private func mine(_ u: URL) -> String? {
+  func mine(_ u: URL) -> String? {
     let p = u.resolvingSymlinksInPath().path, root = home.path + "/"
     guard p.hasPrefix(root) else { return nil }
     var c = URLComponents()

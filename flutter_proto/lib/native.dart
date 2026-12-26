@@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'desktop/recycle.dart';
+import 'movefile.dart';
+import 'openfile.dart' show videoExts;
 import 'thumbs.dart';
 
 const _ch = MethodChannel('hazel/native');
@@ -180,6 +182,21 @@ class Native {
     } catch (_) {
       return null;
     }
+  }
+
+  /// 给一个视频改名（name 带扩展名），返回现在的地址和名字；在系统的框里点了取消是 null。
+  /// 有同名的抛 NameTaken，改不了抛别的。测试里换掉
+  static Future<(String, String)?> Function(String uri, String name) renameVideo = _renameVideo;
+  static Future<(String, String)?> _renameVideo(String uri, String name) async {
+    if (android && !uri.startsWith('file:')) {
+      final r = await _ch.invokeMethod<Map>('renameVideo', {'uri': uri, 'name': name});
+      if (r?['taken'] == true) throw NameTaken();
+      return r == null ? null : ('${r['uri']}', '${r['name']}');
+    }
+    final doc = uri.startsWith('doc:');
+    final at = doc ? await videoFile(uri, net: false) : uri;
+    final to = await moveFile(File(Uri.parse(at!).toFilePath()), name, videos: videoExts);
+    return (doc ? '${await _ch.invokeMethod('docUri', {'path': to.path})}' : to.uri.toString(), name);
   }
 
   /// 列表里的一行要现取的：thumb 缩略图（JPEG）；iPhone 上还有 name、size，自己文件夹里的还有 duration

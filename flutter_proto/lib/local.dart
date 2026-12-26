@@ -1,5 +1,5 @@
 // 本机视频页：主界面的第一个标签，打开 App 先看到它（main.dart 的 Landing / Shell）；「我的」里也有入口。
-// - 手机：列出安卓媒体库 / iPhone「照片」和 Hazel 文件夹里的全部视频（要权限），带缩略图、片长、大小、看到哪了；点一行就播，长按（或点「选择」）挑几部删
+// - 手机：列出安卓媒体库 / iPhone「照片」和 Hazel 文件夹里的全部视频（要权限），带缩略图、片长、大小、看到哪了；点一行就播，长按（或点「选择」）挑几部删，只挑一部还能改名
 // - 桌面没有统一的媒体库：一个「打开视频文件」按钮 + 最近播放
 // 播放走 openfile.dart，不经服务器。
 import 'dart:async';
@@ -19,6 +19,7 @@ import 'native.dart';
 import 'openfile.dart';
 import 'scene.dart';
 import 'profile.dart';
+import 'rename.dart';
 import 'store.dart';
 import 'lang.dart';
 
@@ -34,9 +35,10 @@ class LocalHome extends StatefulWidget {
 class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
   List<Map>? videos;
   bool denied = false;
-  /// 正在挑要删的：挑中的地址；null 是平常的样子
+  /// 正在挑的：挑中的地址；null 是平常的样子
   Set<String>? picked;
   StreamSubscription<Set<String>>? _gone;
+  late final _renamed = LocalNames.done.listen(_named);
   late final _cover = CoverStage.linkOf(context);
 
   @override
@@ -47,6 +49,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
           videos?.removeWhere((v) => g.contains('${v['uri']}'));
           _cards.removeWhere((k, _) => g.contains(k));
         }) : null);
+    _renamed;
     // 不一打开就弹系统的权限框：先说明要它做什么，点了「允许」才问
     _load(ask: false);
   }
@@ -55,6 +58,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _gone?.cancel();
+    _renamed.cancel();
     super.dispose();
   }
 
@@ -96,6 +100,19 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
     final p = picked!;
     final gone = await LocalVideos.delete(context, {for (final v in videos!) if (p.contains('${v['uri']}')) '${v['uri']}': _name(v)});
     if (mounted && gone.isNotEmpty) setState(() => picked = null);
+  }
+
+  /// 名字改好了（在这儿改的，或者边看边改的）：那一行换成新的，图不用重取
+  void _named(({String from, String to, String name}) r) {
+    if (!mounted) return;
+    final card = _cards.remove(r.from);
+    if (card != null) _cards[r.to] = card.then((m) => {...m, 'name': r.name});
+    setState(() {
+      for (final v in videos ?? const <Map>[]) {
+        if ('${v['uri']}' == r.from) v..['uri'] = r.to..['name'] = r.name;
+      }
+      if (picked?.contains(r.from) == true) picked = null;
+    });
   }
 
   Future<void> _pickMore() async {
@@ -185,12 +202,13 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
                     v: {'uri': h.uri, 'name': h.title, 'duration': h.dur * 1000, 'folder': _where(h.uri)},
                     tile: columnCount(context, least: 230) > 1,
                     onTap: () => _play(h.uri),
-                    more: PopupMenuButton<bool>(
+                    more: PopupMenuButton<bool?>(
                       tooltip: L.more,
                       padding: EdgeInsets.zero,
                       icon: Icon(Icons.more_horiz_rounded, size: 20, color: Theme.of(context).hintColor),
-                      onSelected: (del) => del ? LocalVideos.delete(context, {h.uri: h.title}) : setState(() => Store.i.forgetLocals({h.uri})),
+                      onSelected: (del) => del == null ? null : del ? LocalVideos.delete(context, {h.uri: h.title}) : setState(() => Store.i.forgetLocals({h.uri})),
                       itemBuilder: (_) => [
+                        if (h.uri.startsWith('file:')) PopupMenuItem(onTap: () => LocalNames.rename(context, h.uri, h.title), child: Text(L.renameVideo)),
                         PopupMenuItem(value: false, child: Text(L.removeFromList)),
                         if (h.uri.startsWith('file:')) PopupMenuItem(value: true, child: Text(Platform.isMacOS ? L.moveToTrash : L.moveToBin)),
                       ],
@@ -212,9 +230,11 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
     );
   }
 
-  /// 挑的时候底下的一条：挑了几部、共多大，全选，删除
+  /// 挑的时候底下的一条：挑了几部、共多大，全选，重命名（只挑了一部才能点），删除
   Widget _pickBar(Set<String> sel, List<Map> vs) {
     final cs = Theme.of(context).colorScheme;
+    final one = sel.length == 1 ? vs.where((v) => '${v['uri']}' == sel.first).firstOrNull : null;
+    final tight = TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(44, 40));
     final size = [for (final v in vs) if (sel.contains('${v['uri']}')) (v['size'] as num?) ?? 0].fold<num>(0, (a, b) => a + b);
     return Positioned(
       left: 12, right: 12, bottom: 12 + widget.bottomInset + MediaQuery.paddingOf(context).bottom,
@@ -227,12 +247,22 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
             borderRadius: BorderRadius.circular(Brand.r3),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-              child: Row(children: [
-                Expanded(child: Text([L.selectedVideos(sel.length), if (size > 0) _size(size)].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                TextButton(onPressed: () => setState(() => picked = {for (final v in vs) '${v['uri']}'}), child: Text(L.selectAll)),
-                const SizedBox(width: 4),
-                FilledButton.icon(onPressed: sel.isEmpty ? null : _deletePicked, icon: const Icon(Icons.delete_outline_rounded, size: 18), label: Text(L.delete)),
-              ]),
+              // 字调得很大、屏幕又窄：右边几个按钮一起缩一点，别挤出去
+              child: LayoutBuilder(builder: (context, box) => Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(L.selectedVideos(sel.length), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (size > 0) Text(_size(size), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+                ])),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: math.max(0, box.maxWidth - 72)),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Row(children: [
+                    TextButton(style: tight, onPressed: () => setState(() => picked = {for (final v in vs) '${v['uri']}'}), child: Text(L.selectAll)),
+                    TextButton(style: tight, onPressed: one == null ? null : () => LocalNames.rename(context, '${one['uri']}', _name(one)), child: Text(L.renameVideo)),
+                    const SizedBox(width: 6),
+                    FilledButton.icon(onPressed: sel.isEmpty ? null : _deletePicked, icon: const Icon(Icons.delete_outline_rounded, size: 18), label: Text(L.delete)),
+                  ])),
+                ),
+              ])),
             ),
           ),
         ),
@@ -256,7 +286,7 @@ String _size(num b) => b >= 1 << 30 ? '${(b / (1 << 30)).toStringAsFixed(1)} GB'
 
 /// iPhone 上的名字滚到那一行才有；还没有的先写拍摄 / 存入的日期
 String _name(Map v) {
-  final n = '${v['name'] ?? ''}';
+  final n = Store.i.names['${v['uri']}'] ?? '${v['name'] ?? ''}';
   if (n.isNotEmpty) return n;
   final ms = (v['date'] as num?)?.toInt() ?? 0;
   if (ms <= 0) return L.video;

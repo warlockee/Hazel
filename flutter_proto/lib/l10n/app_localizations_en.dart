@@ -1351,6 +1351,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get renameVideo => 'Rename';
+
+  @override
+  String get renameBadChars => 'Names can’t include \\ / : * ? \" < > |';
+
+  @override
+  String get renameDot => 'Names can’t start with a period.';
+
+  @override
+  String get renameTaken => 'This folder already has a file with that name.';
+
+  @override
+  String get renameFailed =>
+      'Couldn’t rename. The file may have moved, or it can’t be changed.';
+
+  @override
+  String get renamePhoto =>
+      'iOS doesn’t let apps change file names in Photos. The new name shows only in Hazel.';
+
+  @override
+  String get renamePhotoAgain =>
+      'Shows only in Hazel. Clear it to go back to the original name.';
+
+  @override
   String get removeFromList => 'Remove from list';
 
   @override
