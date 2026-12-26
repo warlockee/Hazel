@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.9.59+1009059
+version: 1.9.60+1009060
 
 environment:
   sdk: ^3.14.0
@@ -64,6 +64,7 @@ dependencies:
   qr_flutter: ^4.1.0
   media_kit_libs_android_video: ^1.3.8
   media_kit_libs_ios_video: ^1.1.4
+  image: ^4.14.0
 # 播放内核换成自己编的（mpv 0.40 + FFmpeg 7.1.6）：这三个包是 media_kit 官方包的拷贝，只改了库的下载地址和校验和。
 # 安卓的内核另放在 android/app/src/main/jniLibs（见 scripts/libmpv/android）。
 dependency_overrides:

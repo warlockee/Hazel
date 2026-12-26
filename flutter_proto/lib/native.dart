@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'desktop/recycle.dart';
+import 'thumbs.dart';
 
 const _ch = MethodChannel('hazel/native');
 
@@ -184,8 +185,18 @@ class Native {
   /// 列表里的一行要现取的：thumb 缩略图（JPEG）；iPhone 上还有 name、size，自己文件夹里的还有 duration
   static Future<Map> videoCard(Map v, {bool thumb = true}) async {
     try {
-      if (android) return {'thumb': await _ch.invokeMethod<Uint8List>('videoThumb', {'id': v['id']})};
-      return await _ch.invokeMethod<Map>('videoCard', {'uri': v['uri'], 'thumb': thumb}) ?? const {};
+      final uri = '${v['uri']}';
+      if (!hasLibrary) {
+        // 电脑：只有真文件才有
+        final f = uri.startsWith('file:') ? File(Uri.parse(uri).toFilePath()) : null, s = await f?.stat();
+        if (s == null || s.type == FileSystemEntityType.notFound) return const {};
+        return {'size': s.size, 'thumb': await Thumbs.of(uri, '${s.size} ${s.modified.millisecondsSinceEpoch}')};
+      }
+      if (android) return {'thumb': await _ch.invokeMethod<Uint8List>('videoThumb', {'id': v['id']}) ?? await Thumbs.of(uri, '${v['size']}')};
+      final r = await _ch.invokeMethod<Map>('videoCard', {'uri': uri, 'thumb': thumb}) ?? const {};
+      if (!thumb || r['thumb'] != null || !uri.startsWith('doc:')) return r;
+      final f = await videoFile(uri, net: false);
+      return f == null ? r : {...r, 'thumb': await Thumbs.of(f, '${v['size']}', key: uri)};
     } catch (_) {
       return const {};
     }

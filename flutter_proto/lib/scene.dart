@@ -48,7 +48,7 @@ class SceneHeader extends StatelessWidget {
 
   /// 画有多高。手机上是一条固定的高度，刚好露出整幅；iPad、平板横着和电脑大窗口按宽度长高，
   /// 不然 16:9 的画只剩一条缝。最多占屏幕的四成多，下面的内容还看得见
-  static double heightOf(Size screen, double top) => math.max(top + (isDesktop ? 220 : 196), math.min(screen.width * 0.5, screen.height * 0.44));
+  static double heightOf(Size screen, double top) => math.max(top + (isDesktop ? 220 : 196), math.min(screen.width * 0.5, screen.height * (isDesktop ? 0.36 : 0.44)));
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +129,41 @@ int columnCount(BuildContext context, {required double least, double gap = 16}) 
   return w < 568 ? 1 : math.max(1, (w + gap) ~/ (least + gap));
 }
 
+/// 大标题：两行的先看能不能在逗号那儿断；不能就在行数不变的前提下把每行收窄到差不多长，免得最后一行只剩一两个字（「就开 / 始看」）
+class Balanced extends StatelessWidget {
+  const Balanced(this.text, {super.key, required this.style, this.align = TextAlign.start});
+  final String text;
+  final TextStyle style;
+  final TextAlign align;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final p = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context))..layout(maxWidth: box.maxWidth);
+        final lines = p.computeLineMetrics().length;
+        var w = box.maxWidth;
+        final cut = text.indexOf('，') + 1;
+        if (lines == 2 && cut > 0) {
+          final two = '${text.substring(0, cut)}\n${text.substring(cut)}';
+          p.text = TextSpan(text: two, style: style);
+          p.layout(maxWidth: w);
+          if (p.computeLineMetrics().length == 2) {
+            p.dispose();
+            return Text(two, textAlign: align, style: style, semanticsLabel: text);
+          }
+          p.text = TextSpan(text: text, style: style);
+        }
+        if (lines > 1 && w.isFinite) {
+          for (var lo = w / lines, hi = w, i = 0; i < 9; i++) {
+            final mid = (lo + hi) / 2;
+            p.layout(maxWidth: mid);
+            p.computeLineMetrics().length > lines ? lo = mid : hi = w = mid;
+          }
+        }
+        p.dispose();
+        return SizedBox(width: lines > 1 ? w : null, child: Text(text, textAlign: align, style: style));
+      });
+}
+
 class QuietScene extends StatelessWidget {
   const QuietScene({super.key, required this.title, this.body = '', this.action, this.note = '', this.art = true});
   final String title, body, note;
@@ -143,7 +178,7 @@ class QuietScene extends StatelessWidget {
           crossAxisAlignment: align == TextAlign.start ? CrossAxisAlignment.start : CrossAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(title, textAlign: align, style: Brand.title(size, cs.onSurface).copyWith(height: 1.3)),
+            Balanced(title, align: align, style: Brand.title(size, cs.onSurface).copyWith(height: 1.3)),
             if (body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(body, textAlign: align, style: TextStyle(color: cs.onSurfaceVariant, height: 1.65))),
             if (action != null) Padding(padding: const EdgeInsets.only(top: 22), child: action),
             if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(note, textAlign: align, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13))),

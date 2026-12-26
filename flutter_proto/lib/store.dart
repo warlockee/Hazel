@@ -97,6 +97,8 @@ class Store extends ChangeNotifier {
   int idleArt = 5;
   /// 上次看到第几幅
   int artAt = 0;
+  /// 打开过光阴集：右上角的画框以后少跳几下
+  bool artSeen = false;
   /// 播放页上显示起播 / 跳转耗时和解码方式（排查「慢」用）
   bool showStats = false;
   /// 播放手势的提示看过了（只出现一次）
@@ -153,6 +155,7 @@ class Store extends ChangeNotifier {
     muted = j['muted'] != false;
     volume = ((j[_desk ? 'volume' : 'appVolume'] as num?)?.toDouble() ?? volume).clamp(0.0, 1.0);
     muteOnStartup = j['muteOnStartup'] != false;
+    artSeen = j['artSeen'] == true;
     idleArt = (j['idleArt'] as num?)?.toInt() ?? 5;
     artAt = (j['artAt'] as num?)?.toInt() ?? 0;
     showStats = j['showStats'] == true;
@@ -224,6 +227,7 @@ class Store extends ChangeNotifier {
         (_desk ? 'volume' : 'appVolume'): volume,
         'muteOnStartup': muteOnStartup,
         'idleArt': idleArt,
+        'artSeen': artSeen,
         'artAt': artAt,
         'showStats': showStats,
         'gestureHintSeen': gestureHintSeen,
@@ -278,6 +282,12 @@ class Store extends ChangeNotifier {
     isAdmin = false;
     wantRemote = true;
     changed(now: true);
+  }
+
+  void seenArt() {
+    if (artSeen) return;
+    artSeen = true;
+    changed();
   }
 
   void seenGestureHint() {

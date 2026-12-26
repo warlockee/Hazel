@@ -50,6 +50,7 @@ ThemeData buildDeskTheme(bool dark) {
   const fonts = ['Segoe UI Variable', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC'];
   return ThemeData(
     useMaterial3: true,
+    textTheme: brandWords,
     brightness: dark ? Brightness.dark : Brightness.light,
     colorScheme: cs,
     scaffoldBackgroundColor: t.bg,

@@ -123,13 +123,14 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
           onRefresh: () => _load(ask: false),
           children: [
             // 一行放不下（字调得很大）就各占一行
-            OverflowBar(alignment: vs != null && vs.isNotEmpty ? MainAxisAlignment.spaceBetween : MainAxisAlignment.end, overflowAlignment: OverflowBarAlignment.end, children: [
+            OverflowBar(alignment: vs != null && vs.isNotEmpty || recent.isNotEmpty ? MainAxisAlignment.spaceBetween : MainAxisAlignment.end, overflowAlignment: OverflowBarAlignment.end, children: [
               if (vs != null && vs.isNotEmpty)
                 TextButton.icon(
                   onPressed: () => setState(() => picked = sel == null ? {} : null),
                   icon: Icon(sel == null ? Icons.checklist_rounded : Icons.close_rounded, size: 18),
                   label: Text(sel == null ? L.selectVideos : L.cancel),
                 ),
+              if (recent.isNotEmpty) FilledButton.icon(onPressed: OpenFile.pick, icon: const Icon(Icons.play_circle_outline_rounded), label: Text(L.openVideoFile)),
               TextButton.icon(onPressed: () => OpenFile.prompt(context), icon: const Icon(Icons.folder_open_rounded, size: 18), label: Text(L.openFileOrUrl)),
             ]),
             const SizedBox(height: 4),
@@ -170,26 +171,21 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
                     note: isDesktop ? L.openWithDesktop : L.openWithMobile,
                     action: FilledButton.icon(onPressed: OpenFile.pick, icon: const Icon(Icons.play_circle_outline_rounded), label: Text(L.openVideoFile)),
                   ),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Align(alignment: Alignment.centerLeft, child: FilledButton.icon(onPressed: OpenFile.pick, icon: const Icon(Icons.play_circle_outline_rounded), label: Text(L.openVideoFile))),
                 ),
               if (recent.isNotEmpty) ...[
-                const SizedBox(height: 28),
+                const SizedBox(height: 14),
                 Text(L.recentlyPlayed, style: Brand.title(20, Theme.of(context).colorScheme.onSurface)),
                 const SizedBox(height: 4),
-                ...columns(context, least: 360, [for (final h in recent)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.movie_outlined),
-                    title: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: h.t > 0 && h.dur > 0 ? Text('${L.watchedTo(_clock(h.t))} / ${_clock(h.dur)}') : null,
+                ...columns(context, least: 230, [for (final h in recent)
+                  _Row(
+                    key: ValueKey(h.uri),
+                    v: {'uri': h.uri, 'name': h.title, 'duration': h.dur * 1000, 'folder': _where(h.uri)},
+                    tile: columnCount(context, least: 230) > 1,
                     onTap: () => _play(h.uri),
-                    trailing: PopupMenuButton<bool>(
+                    more: PopupMenuButton<bool>(
                       tooltip: L.more,
-                      icon: const Icon(Icons.more_horiz_rounded),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(Icons.more_horiz_rounded, size: 20, color: Theme.of(context).hintColor),
                       onSelected: (del) => del ? LocalVideos.delete(context, {h.uri: h.title}) : setState(() => Store.i.forgetLocals({h.uri})),
                       itemBuilder: (_) => [
                         PopupMenuItem(value: false, child: Text(L.removeFromList)),
@@ -270,11 +266,20 @@ String _day(int ms) {
   return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
 }
 
+/// 电脑上的一部在哪个文件夹；网址写主机名
+String _where(String uri) {
+  final u = Uri.tryParse(uri);
+  if (u == null) return '';
+  if (u.host.isNotEmpty) return u.host;
+  final s = [for (final p in u.pathSegments) if (p.isNotEmpty) p];
+  return s.length > 1 ? s[s.length - 2] : '';
+}
+
 /// 缩略图（iPhone 上连名字、大小）按视频记在内存里（最多 300 部），列表来回滚不用重取
 final _cards = <String, Future<Map>>{};
 
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.v, required this.onTap, this.onLongPress, this.picked, this.tile = false});
+  const _Row({super.key, required this.v, required this.onTap, this.onLongPress, this.picked, this.more, this.tile = false});
   final Map v;
   /// 宽屏上是一张卡片（图在上、字在下），手机上是一行（图在左）
   final bool tile;
@@ -282,6 +287,8 @@ class _Row extends StatelessWidget {
   final VoidCallback? onLongPress;
   /// 正在挑：挑没挑中；null 是没在挑
   final bool? picked;
+  /// 右下角的「…」
+  final Widget? more;
 
   @override
   Widget build(BuildContext context) {
@@ -344,8 +351,8 @@ class _Row extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: tile
-              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [picture, const SizedBox(height: 8), words])
-              : Row(children: [SizedBox(width: 132, child: picture), const SizedBox(width: 12), Expanded(child: words)]),
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [picture, const SizedBox(height: 8), if (more == null) words else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: words), SizedBox(width: 32, height: 28, child: more)])])
+              : Row(children: [SizedBox(width: 132, child: picture), const SizedBox(width: 12), Expanded(child: words), ?more]),
         ),
       ));
     });

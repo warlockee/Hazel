@@ -200,6 +200,65 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
   }
 }
 
+/// 没连服务器时的外壳：标题栏 + 下面的子导航。设置、画廊、播放页都开在子导航里——
+/// 直接压在最外层的话会盖住标题栏，返回键和标题正好落在 Mac 的红绿灯底下，窗口也拖不动
+class DeskOutside extends StatefulWidget {
+  const DeskOutside({super.key, required this.child});
+  final Widget child;
+  @override
+  State<DeskOutside> createState() => _DeskOutsideState();
+}
+
+class _DeskOutsideState extends State<DeskOutside> with WindowListener {
+  final pages = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    pageNavKey = pages;
+    windowManager.addListener(this);
+    addKeyHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    windowManager.removeListener(this);
+    removeKeyHandler(_onKey);
+    if (pageNavKey == pages) pageNavKey = null;
+    super.dispose();
+  }
+
+  @override
+  void onWindowLeaveFullScreen() => deskFull.value = false;
+  @override
+  void onWindowEnterFullScreen() => deskFull.value = true;
+
+  bool _onKey(KeyEvent e) {
+    if (e.logicalKey != LogicalKeyboardKey.escape) return false;
+    if (typing) {
+      leaveTyping();
+      return true;
+    }
+    if (deskFull.value) {
+      setFullscreen(false);
+      return true;
+    }
+    final nav = pages.currentState;
+    if (nav == null || !nav.canPop() || navKey.currentState?.canPop() == true) return false; // 上面开着弹窗：Esc 是关弹窗
+    nav.maybePop();
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: ValueListenableBuilder<bool>(
+          valueListenable: deskFull,
+          builder: (_, full, child) => Column(children: [if (!full) const DeskTitleBar(), Expanded(child: child!)]),
+          child: ClipRect(child: Navigator(key: pages, onGenerateRoute: (_) => PageRouteBuilder(pageBuilder: (_, _, _) => widget.child))),
+        ),
+      );
+}
+
 /* ───────────── 标题栏 ───────────── */
 
 class DeskTitleBar extends StatelessWidget {

@@ -321,7 +321,7 @@ class _GalleryStageState extends State<GalleryStage> {
                         child: Container(
                           padding: EdgeInsets.fromLTRB(28, 24 + MediaQuery.paddingOf(context).top, 28, 56),
                           decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x99000000), Color(0x00000000)])),
-                          child: Text('${paintingName(i)} · ${night ? L.artNight : L.artDay}', style: Brand.title(24, Colors.white)),
+                          child: Text('${paintingName(i)} · ${night ? L.artNight : L.artDay}', textAlign: TextAlign.center, style: Brand.title(24, Colors.white)),
                         ),
                       ),
                     Positioned(
@@ -355,11 +355,61 @@ class _GalleryStageState extends State<GalleryStage> {
 
 /* ───────────── 一页小图 ───────────── */
 
-class GalleryButton extends StatelessWidget {
+/// 右上角的画框。偶尔自己跳一下，让人知道有它：没打开过光阴集的，来了 5 秒跳一次、之后每 45 秒一次；
+/// 打开过的，每 5 分钟才一次。放着片、开着别的页面、系统设了「减弱动态效果」都不跳
+class GalleryButton extends StatefulWidget {
   const GalleryButton({super.key, this.size});
   final double? size;
+  static const first = Duration(seconds: 5), often = Duration(seconds: 45), rarely = Duration(minutes: 5);
   @override
-  Widget build(BuildContext context) => IconButton(onPressed: GalleryPage.open, icon: Icon(Icons.filter_frames_outlined, size: size), tooltip: L.gallery);
+  State<GalleryButton> createState() => _GalleryButtonState();
+}
+
+class _GalleryButtonState extends State<GalleryButton> with SingleTickerProviderStateMixin {
+  late final hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  Timer? _next;
+
+  // 起跳、落地、再小跳一下
+  static final _up = TweenSequence<double>([
+    for (final (a, b, c, w) in const [(0.0, 1.0, Curves.easeOutQuad, 22.0), (1.0, 0.0, Curves.easeInQuad, 20.0), (0.0, 0.45, Curves.easeOutQuad, 15.0), (0.45, 0.0, Curves.easeInQuad, 14.0), (0.0, 0.0, Curves.linear, 29.0)])
+      TweenSequenceItem(tween: Tween(begin: a, end: b).chain(CurveTween(curve: c)), weight: w),
+  ]);
+  // 挂着的画被碰了一下：左右晃两下停住
+  static double _tilt(double t) => math.sin(t * math.pi * 4) * 0.16 * (1 - t);
+
+  @override
+  void initState() {
+    super.initState();
+    _wait(Store.i.artSeen ? GalleryButton.rarely : GalleryButton.first);
+  }
+
+  @override
+  void dispose() {
+    _next?.cancel();
+    hop.dispose();
+    super.dispose();
+  }
+
+  void _wait(Duration d) => _next = Timer(d, () {
+        if (!mounted) return;
+        final here = Visibility.of(context) && ModalRoute.of(context)?.isCurrent != false && pageDepth.value == 0;
+        final life = WidgetsBinding.instance.lifecycleState;
+        if (here && !Awake.playing && !MediaQuery.disableAnimationsOf(context) && (life == null || life == AppLifecycleState.resumed)) hop.forward(from: 0);
+        _wait(Store.i.artSeen ? GalleryButton.rarely : GalleryButton.often);
+      });
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        onPressed: GalleryPage.open,
+        tooltip: L.gallery,
+        icon: AnimatedBuilder(
+          animation: hop,
+          child: Icon(Icons.filter_frames_outlined, size: widget.size),
+          builder: (_, child) => hop.isAnimating
+              ? Transform.translate(offset: Offset(0, -_up.evaluate(hop) * (widget.size ?? 24) * 0.42), child: Transform.rotate(angle: _tilt(hop.value), child: child))
+              : child!,
+        ),
+      );
 }
 
 class GalleryPage extends StatelessWidget {
@@ -368,6 +418,7 @@ class GalleryPage extends StatelessWidget {
   static Future<void> open() async {
     if (_open) return;
     _open = true;
+    Store.i.seenArt();
     try {
       await pushPage(const GalleryPage());
     } finally {

@@ -125,14 +125,7 @@ class Gate extends StatelessWidget {
       final api = Store.i.api;
       if (isDesktop) {
         return api == null
-            ? Scaffold(
-                body: Column(
-                  children: const [
-                    DeskTitleBar(),
-                    Expanded(child: Landing()),
-                  ],
-                ),
-              )
+            ? const DeskOutside(child: Landing())
             : DeskShell(key: ValueKey(api.token), api: api);
       }
       return api == null ? const Landing() : Shell(key: ValueKey(api.token), api: api);

@@ -21,6 +21,7 @@ ThemeData buildTheme(bool dark) {
     scaffoldBackgroundColor: cs.surface,
     appBarTheme: AppBarTheme(centerTitle: false, titleTextStyle: Brand.title(26, cs.onSurface)),
     useMaterial3: true,
+    textTheme: brandWords,
     filledButtonTheme: brandFilled(cs.onSurface, cs.surface),
     outlinedButtonTheme: brandOutlined(cs.onSurface),
     textButtonTheme: brandText,

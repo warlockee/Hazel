@@ -53,6 +53,7 @@ void main() {
   test('画跟着屏幕长高：平板横竖都露出大半幅，手机不变，下面总留一半以上给内容', () {
     double shown(Size s, double top) => SceneHeader.heightOf(s, top) / (s.width * 9 / 16);
     expect(SceneHeader.heightOf(const Size(393, 852), 59), (isDesktop ? 220 : 196) + 59);
+    final desk = isDesktop; addTearDown(() => isDesktop = desk); isDesktop = false; // 电脑上矮一点，把「最近播放」露出来
     for (final s in const [Size(1376, 1032), Size(1210, 834), Size(1133, 744), Size(1032, 1376), Size(834, 1210), Size(1280, 800)]) {
       expect(shown(s, 24), greaterThan(0.48), reason: '$s');
       expect(SceneHeader.heightOf(s, 24), lessThan(s.height * 0.5), reason: '$s');

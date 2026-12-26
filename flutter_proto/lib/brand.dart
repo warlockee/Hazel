@@ -41,6 +41,13 @@ abstract final class Brand {
   static TextStyle film(Color color) => title(18, color);
 }
 
+/// Material 给每一档字都加了字距，是按 Roboto 配的；用在苹果的 SF、Windows 的 Segoe 和中文上，字就一个个散开了。全部归零
+TextTheme _t(TextStyle s) => TextTheme(
+      displayLarge: s, displayMedium: s, displaySmall: s, headlineLarge: s, headlineMedium: s, headlineSmall: s, titleLarge: s, titleMedium: s,
+      titleSmall: s, bodyLarge: s, bodyMedium: s, bodySmall: s, labelLarge: s, labelMedium: s, labelSmall: s,
+    );
+final brandWords = _t(const TextStyle(letterSpacing: 0));
+
 /// 实心按钮用中性色（深色界面里浅底深字，浅色界面里反过来），橙色留给进度、选中和收藏
 FilledButtonThemeData brandFilled(Color on, Color bg) => FilledButtonThemeData(
       style: ButtonStyle(

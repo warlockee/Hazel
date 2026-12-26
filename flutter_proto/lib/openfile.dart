@@ -10,7 +10,6 @@ import 'package:file_selector_platform_interface/file_selector_platform_interfac
 import 'package:flutter/material.dart';
 
 import 'api.dart';
-import 'desktop/shell.dart';
 import 'desktop/theme.dart';
 import 'feed.dart';
 import 'native.dart';
@@ -53,8 +52,7 @@ class OpenFile {
     final cur = _page.currentState;
     if (cur != null) return cur.show(film, next);
     final page = _LocalPage(key: _page, film: film, next: next);
-    // 桌面版没连服务器时没有外壳，播放页自己带标题栏（不然窗口拖不动、关不掉）
-    await pushPage(isDesktop && pageNavKey == null ? Scaffold(body: Column(children: [const DeskTitleBar(), Expanded(child: page)])) : page);
+    await pushPage(page);
   }
 
   /// 冷启动时链接可能比第一帧界面先到：等界面出来
