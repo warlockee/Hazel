@@ -2410,6 +2410,42 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'移到回收站'**
   String get moveToBin;
+
+  /// No description provided for @coverName.
+  ///
+  /// In zh, this message translates to:
+  /// **'榛子'**
+  String get coverName;
+
+  /// No description provided for @coverLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'一眨眼，已入戏。'**
+  String get coverLine;
+
+  /// No description provided for @coverResume.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续看《{title}》'**
+  String coverResume(String title);
+
+  /// No description provided for @coverOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起画，进入本机视频'**
+  String get coverOpen;
+
+  /// No description provided for @coverSetting.
+  ///
+  /// In zh, this message translates to:
+  /// **'开场画'**
+  String get coverSetting;
+
+  /// No description provided for @coverSettingSub.
+  ///
+  /// In zh, this message translates to:
+  /// **'隔几小时再打开时，先看一整幅画，点一下收起'**
+  String get coverSettingSub;
 }
 
 class _AppLocalizationsDelegate

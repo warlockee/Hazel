@@ -1358,4 +1358,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get moveToBin => 'Move to Recycle Bin';
+
+  @override
+  String get coverName => 'Hazel';
+
+  @override
+  String get coverLine => 'Blink, and you’re in the story.';
+
+  @override
+  String coverResume(String title) {
+    return 'Continue $title';
+  }
+
+  @override
+  String get coverOpen => 'Roll up the painting and go to your videos';
+
+  @override
+  String get coverSetting => 'Opening painting';
+
+  @override
+  String get coverSettingSub =>
+      'After a few hours away, open to a full painting. Tap to roll it up';
 }

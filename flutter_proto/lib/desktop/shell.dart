@@ -15,6 +15,7 @@ import 'package:window_manager/window_manager.dart';
 import '../brand.dart';
 import '../logo.dart';
 import '../api.dart';
+import '../cover.dart';
 import '../crash.dart';
 import '../feed.dart';
 import '../home.dart';
@@ -172,12 +173,12 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
                           onGenerateRoute: (_) => PageRouteBuilder(
                             pageBuilder: (_, _, _) => AnimatedBuilder(
                               animation: Listenable.merge([tabN, pageDepth]),
-                              builder: (_, _) => IndexedStack(index: tabN.value, children: [
+                              builder: (_, _) => CoverStage(here: tabN.value == 3, child: IndexedStack(index: tabN.value, children: [
                                 HomePage(api: widget.api, active: tabN.value == 0 && pageDepth.value == 0, bottomInset: 0, onSearch: () => goTab(1), controller: home),
                                 SearchPage(api: widget.api, focus: searchFocus),
                                 ProfilePage(api: widget.api, onSignOut: _signOut),
                                 const LocalHome(embedded: true),
-                              ]),
+                              ])),
                             ),
                           ),
                         ),

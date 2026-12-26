@@ -716,5 +716,12 @@
   "@selectedVideos": {"placeholders": {"n": {"type": "int"}}},
   "removeFromList": "从列表中移除",
   "moveToTrash": "移到废纸篓",
-  "moveToBin": "移到回收站"
+  "moveToBin": "移到回收站",
+  "coverName": "榛子",
+  "coverLine": "一眨眼，已入戏。",
+  "coverResume": "继续看《{title}》",
+  "@coverResume": {"placeholders": {"title": {"type": "String"}}},
+  "coverOpen": "收起画，进入本机视频",
+  "coverSetting": "开场画",
+  "coverSettingSub": "隔几小时再打开时，先看一整幅画，点一下收起"
 }

@@ -42,7 +42,7 @@ class ToneStage extends StatefulWidget {
     s._busy = true;
     // 另一套画先解好码，不然换过去那一瞬间画的位置是空的
     try {
-      await Future.wait([for (final a in Art.values) precacheImage(AssetImage(Painting.asset(a, to)), context)]).timeout(const Duration(milliseconds: 600));
+      await Future.wait([for (final a in Art.values) precacheImage(Painting.image(a, to, context), context)]).timeout(const Duration(milliseconds: 600));
     } catch (_) {}
     await s._run(to, from);
   }

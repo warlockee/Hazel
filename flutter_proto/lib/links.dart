@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
+import 'cover.dart';
 import 'invite.dart';
 import 'native.dart';
 import 'openfile.dart';
@@ -28,6 +29,7 @@ class Links {
   }
 
   static Future<void> handle(String link) async {
+    OpeningArt.skip(); // 带着事来的，不看画
     if (OpenFile.isFile(link)) return OpenFile.open(link);
     // 分享链接：直接放那一部，登没登录都一样，正连着的服务器不动
     if (OpenFile.tryShare(link)) return;

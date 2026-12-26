@@ -416,5 +416,12 @@
   "selectedVideos": "{n} selected",
   "removeFromList": "Remove from list",
   "moveToTrash": "Move to Trash",
-  "moveToBin": "Move to Recycle Bin"
+  "moveToBin": "Move to Recycle Bin",
+  "coverName": "Hazel",
+  "coverLine": "Blink, and you’re in the story.",
+  "coverResume": "Continue {title}",
+  "@coverResume": {"placeholders": {"title": {"type": "String"}}},
+  "coverOpen": "Roll up the painting and go to your videos",
+  "coverSetting": "Opening painting",
+  "coverSettingSub": "After a few hours away, open to a full painting. Tap to roll it up"
 }

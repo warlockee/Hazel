@@ -37,6 +37,7 @@ import 'sharelink.dart';
 import 'store.dart';
 import 'gallery.dart';
 import 'tone.dart';
+import 'cover.dart';
 import 'ui.dart';
 import 'update.dart';
 import 'l10n/app_localizations.dart';
@@ -63,6 +64,8 @@ Future<void> main() async {
   unawaited(MediaProxy.i.start().then((_) { final s = Store.i.api?.base; if (s != null) MediaProxy.i.warm(s); }, onError: (_) {}));
   Api.onAuthLost = () => Store.i.signOut(notice: L.errCodeExpired);
   if (!isDesktop) Native.orientation('portrait');
+  final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+  if (view != null) await OpeningArt.ready(view.physicalSize);
   runApp(const App());
   Links.init();
   smokeOpen();
@@ -85,6 +88,11 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.hidden || s == AppLifecycleState.detached) Store.i.leaveNow();
   }
 
   // 系统语言变了（设置里选的是「跟随系统」时才有影响）
@@ -185,7 +193,7 @@ class _LandingState extends State<Landing> {
         if (did) return;
         // 本机视频页正在挑要删的：这一下是退出挑选
         await Future<void>.delayed(Duration.zero);
-        if (backJustConsumed || !mounted) return;
+        if (backJustConsumed || !mounted || OpeningArt.back()) return;
         if (tab != 3) {
           setState(() => tab = 3);
         } else {
@@ -193,9 +201,11 @@ class _LandingState extends State<Landing> {
         }
       },
       child: Scaffold(
-      body: Stack(fit: StackFit.expand, children: [
+      body: CoverStage(
+        here: tab == 3,
+        bar: _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: false),
         // 页面序号和进了服务器之后一样（0 远端 · 1 搜索 · 2 我的 · 3 本机），底部四个标签的位置不变
-        IndexedStack(index: tab, children: [
+        child: IndexedStack(index: tab, children: [
           ServerChooser(
             bottomInset: barH,
             onAdd: ([server]) => setState(() {
@@ -207,8 +217,7 @@ class _LandingState extends State<Landing> {
           _Outside(art: Art.blossom, title: L.tabMe, text: L.outsideMe, onRemote: () => setState(() => tab = 0)),
           const LocalHome(embedded: true, bottomInset: barH),
         ]),
-        Positioned(left: 0, right: 0, bottom: 0, child: _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: false)),
-      ]),
+      ),
       ),
     );
   }
@@ -542,7 +551,7 @@ class _ShellState extends State<Shell> {
         if (did) return;
         // 播放页先处理（退出全屏等）；它没用掉才轮到这里
         await Future<void>.delayed(Duration.zero);
-        if (backJustConsumed) return;
+        if (backJustConsumed || OpeningArt.back()) return;
         // 返回键：先回首页；在首页再按一次（3.5 秒内）退出
         if (tab == 1 && (searchBack?.call() ?? false)) return;
         // 远端：片库开着就收起；刚从片库挑了片在播，就回到片库原来的位置
@@ -558,10 +567,13 @@ class _ShellState extends State<Shell> {
         builder: (context, full, _) => Scaffold(
           backgroundColor: Colors.black,
           resizeToAvoidBottomInset: false,
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              ValueListenableBuilder<int>(
+          body: CoverStage(
+            here: tab == 3,
+            bar: full ? null : ValueListenableBuilder<bool>(
+              valueListenable: remoteLibOpen,
+              builder: (_, lib, _) => _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: tab == 0 && !lib),
+            ),
+            child: ValueListenableBuilder<int>(
                 valueListenable: pageDepth,
                 builder: (_, depth, _) => IndexedStack(
                   index: tab,
@@ -573,17 +585,6 @@ class _ShellState extends State<Shell> {
                   ],
                 ),
               ),
-              if (!full)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: remoteLibOpen,
-                    builder: (_, lib, _) => _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: tab == 0 && !lib),
-                  ),
-                ),
-            ],
           ),
         ),
       ),

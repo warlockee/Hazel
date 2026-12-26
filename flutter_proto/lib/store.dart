@@ -99,6 +99,10 @@ class Store extends ChangeNotifier {
   int artAt = 0;
   /// 打开过光阴集：右上角的画框以后少跳几下
   bool artSeen = false;
+  /// 隔几小时再打开时先看一整幅画（cover.dart）
+  bool coverOn = true;
+  /// 上回用是什么时候（毫秒）；这次启动期间不变，存盘时写当时的钟点
+  int lastUsed = 0;
   /// 播放页上显示起播 / 跳转耗时和解码方式（排查「慢」用）
   bool showStats = false;
   /// 播放手势的提示看过了（只出现一次）
@@ -156,6 +160,8 @@ class Store extends ChangeNotifier {
     volume = ((j[_desk ? 'volume' : 'appVolume'] as num?)?.toDouble() ?? volume).clamp(0.0, 1.0);
     muteOnStartup = j['muteOnStartup'] != false;
     artSeen = j['artSeen'] == true;
+    coverOn = j['coverOn'] != false;
+    lastUsed = (j['lastUsed'] as num?)?.toInt() ?? 0;
     idleArt = (j['idleArt'] as num?)?.toInt() ?? 5;
     artAt = (j['artAt'] as num?)?.toInt() ?? 0;
     showStats = j['showStats'] == true;
@@ -228,6 +234,8 @@ class Store extends ChangeNotifier {
         'muteOnStartup': muteOnStartup,
         'idleArt': idleArt,
         'artSeen': artSeen,
+        'coverOn': coverOn,
+        'lastUsed': DateTime.now().millisecondsSinceEpoch,
         'artAt': artAt,
         'showStats': showStats,
         'gestureHintSeen': gestureHintSeen,
@@ -439,6 +447,17 @@ class Store extends ChangeNotifier {
   void setIdleArt(int v) {
     idleArt = v;
     changed();
+  }
+
+  void setCoverOn(bool v) {
+    coverOn = v;
+    changed();
+  }
+
+  /// 切走、关掉的时候记一下钟点
+  void leaveNow() {
+    _saveTimer?.cancel();
+    _p.setString('state_v1', jsonEncode(_json()));
   }
 
   void setDark(bool v) {

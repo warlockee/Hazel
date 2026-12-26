@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'api.dart' show Film;
 import 'brand.dart';
+import 'cover.dart';
 import 'package:flutter/material.dart';
 
 import 'delete.dart';
@@ -36,6 +37,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
   /// 正在挑要删的：挑中的地址；null 是平常的样子
   Set<String>? picked;
   StreamSubscription<Set<String>>? _gone;
+  late final _cover = CoverStage.linkOf(context);
 
   @override
   void initState() {
@@ -121,6 +123,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
           actions: [if (widget.embedded) IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)],
           bottom: 32 + widget.bottomInset + (sel == null ? 0 : 76),
           onRefresh: () => _load(ask: false),
+          cover: (widget.embedded ? _cover : null)?..busy = sel != null,
           children: [
             // 一行放不下（字调得很大）就各占一行
             OverflowBar(alignment: vs != null && vs.isNotEmpty || recent.isNotEmpty ? MainAxisAlignment.spaceBetween : MainAxisAlignment.end, overflowAlignment: OverflowBarAlignment.end, children: [

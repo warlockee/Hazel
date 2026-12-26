@@ -104,6 +104,7 @@ flutter:
   assets:
     - assets/licenses/
     - assets/art/
+    - assets/cover/
     - assets/gallery/
 
   # 页面大标题用的衬线字（和网站一样）：EB Garamond + 思源宋体，都是 OFL；宋体只留 GB2312 和假名

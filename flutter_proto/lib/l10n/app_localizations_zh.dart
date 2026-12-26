@@ -1291,4 +1291,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get moveToBin => '移到回收站';
+
+  @override
+  String get coverName => '榛子';
+
+  @override
+  String get coverLine => '一眨眼，已入戏。';
+
+  @override
+  String coverResume(String title) {
+    return '继续看《$title》';
+  }
+
+  @override
+  String get coverOpen => '收起画，进入本机视频';
+
+  @override
+  String get coverSetting => '开场画';
+
+  @override
+  String get coverSettingSub => '隔几小时再打开时，先看一整幅画，点一下收起';
 }

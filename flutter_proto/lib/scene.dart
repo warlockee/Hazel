@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'brand.dart';
+import 'cover.dart';
 import 'desktop/theme.dart' show isDesktop;
 import 'gallery.dart';
 import 'tone.dart';
@@ -26,25 +27,29 @@ enum Art {
 class Painting extends StatelessWidget {
   const Painting({super.key, this.art = Art.tree});
   final Art art;
-  static String asset(Art a, bool dark) => 'assets/art/${a.name}-${dark ? 'night' : 'day'}.webp';
+  /// 湖边的树也是打开 App 时那一整幅（cover.dart），用同一张
+  static ImageProvider image(Art a, bool dark, BuildContext context) => a == Art.tree
+      ? wideImage(dark, MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+      : AssetImage('assets/art/${a.name}-${dark ? 'night' : 'day'}.webp');
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: Image.asset(
-          asset(art, Theme.of(context).brightness == Brightness.dark),
-          fit: BoxFit.cover, alignment: art.at, gaplessPlayback: true,
-        ),
+        child: Image(image: image(art, Theme.of(context).brightness == Brightness.dark, context), fit: BoxFit.cover, alignment: art.at, gaplessPlayback: true),
       );
 }
 
 /// 一幅画，下沿化进页面底色里，标题压在上面，右上角放按钮
 class SceneHeader extends StatelessWidget {
-  const SceneHeader({super.key, required this.art, required this.title, this.actions = const [], this.back = false, this.room});
+  const SceneHeader({super.key, required this.art, required this.title, this.actions = const [], this.back = false, this.room, this.painting = true, this.onTap});
   final Art art;
   final String title;
   final List<Widget> actions;
   final bool back;
   /// 这一页眼下有多高（键盘弹出来会变矮）；不给就是整个屏幕
   final double? room;
+  /// 不要画，只要压在画上的那些（cover.dart 收画的时候用）
+  final bool painting;
+  /// 点画
+  final VoidCallback? onTap;
 
   /// 画有多高。手机上是一条固定的高度，刚好露出整幅；iPad、平板横着和电脑大窗口按宽度长高，
   /// 不然 16:9 的画只剩一条缝。最多占屏幕的四成多，下面的内容还看得见
@@ -67,13 +72,13 @@ class SceneHeader extends StatelessWidget {
       child: SizedBox(
         height: h,
         child: Stack(fit: StackFit.expand, children: [
-          Painting(art: art),
-          DecoratedBox(
+          if (painting) GestureDetector(onTap: onTap, child: Painting(art: art)),
+          IgnorePointer(child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, math.min(56 / h, 0.22), math.max(up(140), 0.45), up(51), 1], colors: [bg.withValues(alpha: isDesktop ? 0 : 0.6), bg.withValues(alpha: 0), bg.withValues(alpha: 0), bg.withValues(alpha: 0.72), bg]),
             ),
-          ),
-          Positioned(left: 16 + pad.left, right: 16 + pad.right, bottom: 6, child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Brand.title(size, th.colorScheme.onSurface))),
+          )),
+          Positioned(left: 16 + pad.left, right: 16 + pad.right, bottom: 6, child: IgnorePointer(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Brand.title(size, th.colorScheme.onSurface)))),
           if (back) Positioned(left: 8 + pad.left, top: top + 6, child: on(const BackButton())),
           Positioned(right: 8 + pad.right, top: top + 6, child: on(Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: actions))),
         ]),
@@ -84,21 +89,28 @@ class SceneHeader extends StatelessWidget {
 
 /// 顶上一幅画的整页列表。空着、要放大画（QuietScene）的时候 header 给 false，换成普通标题栏，免得一页两幅
 class ScenePage extends StatelessWidget {
-  const ScenePage({super.key, required this.art, required this.title, required this.children, this.actions = const [], this.back = false, this.bottom = 32, this.header = true, this.onRefresh});
+  const ScenePage({super.key, required this.art, required this.title, required this.children, this.actions = const [], this.back = false, this.bottom = 32, this.header = true, this.onRefresh, this.cover});
   final Art art;
   final String title;
   final List<Widget> children, actions;
   final bool back, header;
   final double bottom;
   final Future<void> Function()? onRefresh;
+  /// 这一页的画能拉成一整幅（cover.dart）：往下拉由它接管，列表的位置也给它
+  final CoverLink? cover;
 
   @override
   Widget build(BuildContext context) {
     // 电脑版的画廊和昼夜按钮在标题栏里
     final actions = [if (!isDesktop) ...const [GalleryButton(), ToneButton()], ...this.actions];
     final pad = MediaQuery.paddingOf(context);
-    final list = CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
-      if (header) SliverToBoxAdapter(child: SceneHeader(art: art, title: title, actions: actions, back: back)),
+    final cover = this.cover;
+    cover
+      ?..header = header
+      ..chrome = header ? SceneHeader(art: art, title: title, actions: actions, back: back, painting: false) : null
+      ..refresh = onRefresh;
+    final list = CustomScrollView(controller: cover?.scroll, physics: const AlwaysScrollableScrollPhysics(), slivers: [
+      if (header) SliverToBoxAdapter(child: SceneHeader(art: art, title: title, actions: actions, back: back, onTap: cover == null ? null : () => OpeningArt.show(context))),
       SliverPadding(
         padding: EdgeInsets.fromLTRB(16 + pad.left, 8, 16 + pad.right, bottom + pad.bottom),
         sliver: SliverList.list(children: children),
@@ -106,7 +118,7 @@ class ScenePage extends StatelessWidget {
     ]);
     return Scaffold(
       appBar: header ? null : AppBar(title: Text(title), automaticallyImplyLeading: back, actions: actions),
-      body: onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list),
+      body: onRefresh == null || cover != null && header ? list : RefreshIndicator(onRefresh: onRefresh!, child: list),
     );
   }
 }

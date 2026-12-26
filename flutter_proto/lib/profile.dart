@@ -249,6 +249,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _section(L.secAppearance),
             SwitchListTile(title: Text(L.darkMode), subtitle: Text(L.darkModeSub), value: st.dark, onChanged: st.setDark),
             ListTile(title: Text(L.gallery), subtitle: Text(L.artStart), trailing: const Icon(Icons.chevron_right_rounded), onTap: GalleryPage.open),
+            SwitchListTile(title: Text(L.coverSetting), subtitle: Text(L.coverSettingSub), value: st.coverOn, onChanged: st.setCoverOn),
             ListTile(
               title: Text(L.idleArt),
               subtitle: Text(_idle(st.idleArt)),
