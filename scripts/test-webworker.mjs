@@ -40,7 +40,7 @@ test("页面、样式、脚本里引用的本站文件，在它自己那个域�
   const visit = async (u) => {
     const key = u.split("?")[0].split("#")[0]; if (seen.has(key)) return; seen.add(key);
     const r = await get(u); if (r === PASS) { // 交给源站的，只能是源站确实有的那几类
-      assert.match(new URL(u).pathname, /^\/(favicon\.png|apple-touch-icon\.png|latest\.json|server\.json|install\.sh|releases\/|ios\/enroll)/, "没有打进 Worker：" + u); return;
+      assert.match(new URL(u).pathname, /^\/(favicon\.png|apple-touch-icon\.png|latest\.json|server\.json|install\.sh|releases\/|gallery\/4k\/[0-3]\d-(day|night)\.webp$|ios\/enroll)/, "没有打进 Worker：" + u); return;
     }
     if (!/text|javascript/.test(r.headers.get("content-type"))) return;
     const s = (await r.text()).replace(/"data:[^"]*"/g, '""').replace(/url\((["']?)data:.*?\1\)/g, "");
