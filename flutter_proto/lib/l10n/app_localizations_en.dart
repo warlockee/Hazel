@@ -497,14 +497,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gallerySub =>
-      'Thirty paintings, each in daylight and moonlight. Tap one to fill the screen, then swipe sideways for the next or up to change the light.';
+      'Thirty paintings, each in daylight and moonlight. Tap one to view it full screen, then swipe sideways for the next or up to change the light.';
 
   @override
   String get galleryCredit => 'AI-assisted, after Van Gogh’s originals';
 
   @override
   String get gallerySubDesktop =>
-      'Thirty paintings, each in daylight and moonlight. Click one to fill the screen: ← → for the next, D to change the light, Esc to leave.';
+      'Thirty paintings, each in daylight and moonlight. Click one to view it full screen: ← → for the next, D to change the light, Esc to leave.';
 
   @override
   String get artStart => 'View full screen';
@@ -528,7 +528,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get artToNight => 'Show moonlight';
 
   @override
-  String get artFill => 'Fill the screen';
+  String get artFill => 'Fill the screen (crops the edges)';
 
   @override
   String get artWhole => 'Show the whole painting';
@@ -1311,4 +1311,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareWhyOther => 'Something went wrong. Try again.';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get deleted => 'Deleted';
+
+  @override
+  String get deleteFailed => 'This video can’t be deleted';
+
+  @override
+  String get deleteOneTitle => 'Delete this video?';
+
+  @override
+  String deleteManyTitle(int n) {
+    return 'Delete $n videos?';
+  }
+
+  @override
+  String get deleteForever =>
+      'Permanently removed from this device. This can’t be undone.';
+
+  @override
+  String get deleteToTrash => 'Moved to the Trash.';
+
+  @override
+  String get deleteToBin => 'Moved to the Recycle Bin.';
+
+  @override
+  String get selectVideos => 'Select';
+
+  @override
+  String get selectAll => 'Select all';
+
+  @override
+  String selectedVideos(int n) {
+    return '$n selected';
+  }
+
+  @override
+  String get removeFromList => 'Remove from list';
+
+  @override
+  String get moveToTrash => 'Move to Trash';
+
+  @override
+  String get moveToBin => 'Move to Recycle Bin';
 }

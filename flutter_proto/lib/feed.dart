@@ -18,6 +18,7 @@ import 'native.dart';
 import 'picked.dart';
 import 'netproxy.dart';
 import 'openfile.dart' show OpenFile;
+import 'delete.dart';
 import 'details.dart';
 import 'desktop/mpv_ask.dart';
 import 'desktop/mpv_backend.dart' show MediaKitVideoPlayer, PlayStat, exactSeekNext, openAt, playStatFor, playStatsOn;
@@ -139,7 +140,10 @@ class Slot extends ChangeNotifier {
 
   double get position => (ctl?.value.position.inMilliseconds ?? 0) / 1000;
 
+  /// 这部已经从本机删了：别再记它看到哪
+  bool gone = false;
   void _save(double t, double dur) {
+    if (gone) return;
     final u = film.localUri;
     u != null ? Store.i.saveLocal(u, film.title, t, dur) : Store.i.addHistory(film.id, ep, t, dur);
   }
@@ -547,6 +551,22 @@ class Slot extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 放开这个文件（电脑上正放着的删不掉）；没删成的话 retry() 从原处接着放
+  Future<void> letGo() async {
+    final old = ctl;
+    if (old == null) return;
+    if (ready) {
+      _resumeAt = _lastSeek ?? _at;
+      _exactResume = true;
+    }
+    ctl = null;
+    ready = false;
+    _netOff(tell: false);
+    notifyListeners();
+    old.removeListener(_onTick);
+    await old.dispose();
+  }
+
   /// 「在网页里一起看」（只有分享来的片子有）：一起看只有网页会。这边停下，切回来也不自己接着放——不然两边一起出声
   Future<void> toWeb() async {
     final f = shared;
@@ -851,6 +871,7 @@ class FeedView extends StatefulWidget {
     this.autoNext = false,
     this.onSearch,
     this.onPick,
+    this.onGone,
   });
   final Api api;
   final List<Film> films;
@@ -872,6 +893,8 @@ class FeedView extends StatefulWidget {
   final VoidCallback? onSearch;
   /// 详情面板里点了一部推荐：外面把它插到当前这部后面并切过去（就地换片，面板和全屏都不动）
   final void Function(Film film)? onPick;
+  /// 正放着的这部从本机删掉了：外面把它从列表里拿走，后面一部接上来
+  final void Function(Film film)? onGone;
 
   /// 桌面上换成桌面版播放器（同样的参数和回调，外面的首页 / 播放页逻辑不用变）
   @override
@@ -2109,6 +2132,7 @@ class _OverlayState extends State<_Overlay> {
                 if (Share.on(widget.api)) _actBtn(Icons.ios_share_rounded, L.share, _share),
               ],
               _actBtn(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
+              if (_canDelete) _actBtn(Icons.delete_outline_rounded, L.delete, _delete),
               _actBtn(Icons.more_horiz_rounded, L.more, _moreMenu),
             ]),
           ]),
@@ -2136,6 +2160,14 @@ class _OverlayState extends State<_Overlay> {
     final st = Store.i, id = widget.film.id;
     st.toggleFav(id);
     toast(st.isFav(id) ? L.favorited : L.unfavorited);
+  }
+
+  bool get _canDelete => feed.widget.onGone != null && LocalVideos.canDelete(widget.film);
+  Future<void> _delete() async {
+    if (!await LocalVideos.deletePlaying(context, s) || !feed.mounted) return;
+    feed._setSpeed(1, lock: false);
+    feed._setZoom(1, Offset.zero);
+    feed.widget.onGone!(widget.film);
   }
 
   void _share() => showShareSheet(context, widget.api, widget.film, ep: s.ep, at: s.ctl?.value.position ?? Duration.zero);
@@ -2228,6 +2260,7 @@ class _OverlayState extends State<_Overlay> {
                 if (Share.on(widget.api)) _fullBtn(Icons.ios_share_rounded, L.share, _share),
               ],
               _fullBtn(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), on: s.loopA != null, text: roomy),
+              if (_canDelete) _fullBtn(Icons.delete_outline_rounded, L.delete, _delete, text: roomy),
               _fullBtn(Icons.more_horiz_rounded, L.more, _moreMenu),
             ]),
           ),
@@ -2460,6 +2493,18 @@ class _PlayerPageState extends State<PlayerPage> {
     if (widget.index >= films.length - 3) WidgetsBinding.instance.addPostFrameCallback((_) => more());
   }
 
+  /// 正放着的删掉了：后面那部接上来；后面没有了就回去
+  void _gone(Film f) {
+    final at = films.indexWhere((x) => x.id == f.id);
+    if (at < 0) return;
+    if (at == films.length - 1) return Navigator.of(context).pop();
+    setState(() {
+      films = [...films]..removeAt(at);
+      index = at;
+    });
+    more();
+  }
+
   Future<void> more() async {
     final lm = widget.loadMore;
     if (lm == null || loading) return;
@@ -2489,6 +2534,7 @@ class _PlayerPageState extends State<PlayerPage> {
             autoNext: true,
             controller: feed,
             onPick: _pick,
+            onGone: _gone,
             onIndex: (i, _) => setState(() => index = i),
             onNeedMore: more,
             onEnded: (i) {

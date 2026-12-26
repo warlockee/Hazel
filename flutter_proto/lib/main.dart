@@ -188,8 +188,11 @@ class _LandingState extends State<Landing> {
     // 返回键和进了服务器之后一样：先回「本机」，在本机再按一次才退出
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (did, _) {
+      onPopInvokedWithResult: (did, _) async {
         if (did) return;
+        // 本机视频页正在挑要删的：这一下是退出挑选
+        await Future<void>.delayed(Duration.zero);
+        if (backJustConsumed || !mounted) return;
         if (tab != 3) {
           setState(() => tab = 3);
         } else {

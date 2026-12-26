@@ -502,10 +502,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get artToNight => '换成月夜';
 
   @override
-  String get artFill => '铺满屏幕';
+  String get artFill => '铺满全屏（会裁掉一点边）';
 
   @override
-  String get artWhole => '完整画幅';
+  String get artWhole => '看整幅';
 
   @override
   String get artClose => '退出赏画';
@@ -1245,4 +1245,50 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get shareWhyOther => '出错了，请再试一次。';
+
+  @override
+  String get delete => '删除';
+
+  @override
+  String get deleted => '已删除';
+
+  @override
+  String get deleteFailed => '删不了这个视频';
+
+  @override
+  String get deleteOneTitle => '删除这个视频？';
+
+  @override
+  String deleteManyTitle(int n) {
+    return '删除这 $n 部视频？';
+  }
+
+  @override
+  String get deleteForever => '会从这台设备上彻底删除，找不回来。';
+
+  @override
+  String get deleteToTrash => '会移到废纸篓。';
+
+  @override
+  String get deleteToBin => '会移到回收站。';
+
+  @override
+  String get selectVideos => '选择';
+
+  @override
+  String get selectAll => '全选';
+
+  @override
+  String selectedVideos(int n) {
+    return '已选 $n 部';
+  }
+
+  @override
+  String get removeFromList => '从列表中移除';
+
+  @override
+  String get moveToTrash => '移到废纸篓';
+
+  @override
+  String get moveToBin => '移到回收站';
 }

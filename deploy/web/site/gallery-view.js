@@ -30,6 +30,7 @@
     const opts = {signal:events.signal};
     const stage = element('div', '', document.body);
     stage.id = 'gallery-stage';
+    stage.classList.add('contain');
     stage.tabIndex = -1;
     stage.setAttribute('role','dialog');
     stage.setAttribute('aria-modal','true');
@@ -68,7 +69,7 @@
     buttons.close('close', t('Exit gallery','退出赏画'));
     let index = Math.max(0, cards.indexOf(trigger));
     let night = Number(getComputedStyle(root).getPropertyValue('--night')) === 1;
-    let contain = false, timer, down, slide = 0, native = false, done = false;
+    let contain = true, timer, down, slide = 0, native = false, done = false;
     function wake() {
       stage.classList.remove('quiet');
       clearTimeout(timer);
@@ -79,10 +80,10 @@
       const name = card.dataset.title;
       label.textContent = name + ' · ' + (night ? t('Moonlight','月夜') : t('Daylight','晨光'));
       buttons.light(night ? 'day' : 'night',night ? t('Show daylight','切换晨光') : t('Show moonlight','切换月夜'));
-      buttons.size(contain ? 'fill' : 'fit',contain ? t('Fill the screen','铺满屏幕') : t('Show the whole painting','完整画幅'));
+      buttons.size(contain ? 'fill' : 'fit',contain ? t('Fill the screen (crops the edges)','铺满全屏（会裁掉一点边）') : t('Show the whole painting','看整幅'));
       if (!image.hasAttribute('src')) {
         stage.style.backgroundImage = getComputedStyle(card.querySelector('span'), night ? '::after' : '::before').backgroundImage;
-        stage.style.backgroundSize = 'cover';
+        stage.style.backgroundSize = contain ? 'contain' : 'cover';
         stage.style.backgroundPosition = 'center';
         stage.style.backgroundRepeat = 'no-repeat';
       }
@@ -114,7 +115,7 @@
     function fit() {
       contain = !contain;
       stage.classList.toggle('contain',contain);
-      buttons.size(contain ? 'fill' : 'fit',contain ? t('Fill the screen','铺满屏幕') : t('Show the whole painting','完整画幅'));
+      buttons.size(contain ? 'fill' : 'fit',contain ? t('Fill the screen (crops the edges)','铺满全屏（会裁掉一点边）') : t('Show the whole painting','看整幅'));
       wake();
     }
     function restore() {

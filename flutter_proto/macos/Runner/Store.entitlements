@@ -11,8 +11,8 @@
 	<!-- 本机代理（播放器从 127.0.0.1 读）和远程直连（打洞要收对方发来的包） -->
 	<key>com.apple.security.network.server</key>
 	<true/>
-	<!-- 「打开方式」/ 拖进来 / 选文件：只读用户自己选的视频 -->
-	<key>com.apple.security.files.user-selected.read-only</key>
+	<!-- 「打开方式」/ 拖进来 / 选文件：用户自己选的视频；在 App 里点「移到废纸篓」要能写 -->
+	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
 </dict>
 </plist>

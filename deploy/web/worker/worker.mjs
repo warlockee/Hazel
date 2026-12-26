@@ -3,7 +3,7 @@
 // pages / assets 由 build.mjs 从 deploy/web/site 生成。文本只存压缩过的一份，不收 gzip 的客户端现场解开。
 import { pages, assets } from "./manifest.mjs";
 
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://get.hazel.direct; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 function takesGzip(request) {
   const offered = request.cf?.clientAcceptEncoding ?? request.headers.get("accept-encoding") ?? "";
@@ -16,7 +16,7 @@ function takesGzip(request) {
 }
 
 // 分享页和网页片库：视频从直连通道来，经本页的 Service Worker（同源）或 blob 交给播放器；只多连一个牵线服务
-const CSP_S = CSP.replace("img-src 'self' data:", "img-src 'self' data: blob:").replace("connect-src 'self'", "connect-src 'self' https://signal.hazel.direct; media-src 'self' blob:; worker-src 'self'").replace("form-action 'none'", "form-action 'self'");
+const CSP_S = CSP.replace("img-src 'self' data: https://get.hazel.direct", "img-src 'self' data: blob:").replace("connect-src 'self'", "connect-src 'self' https://signal.hazel.direct; media-src 'self' blob:; worker-src 'self'").replace("form-action 'none'", "form-action 'self'");
 
 export default {
   fetch(request, env, ctx) {

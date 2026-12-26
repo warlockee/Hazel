@@ -347,6 +347,12 @@ class Store extends ChangeNotifier {
     _saveTimer = Timer(const Duration(milliseconds: 400), () => _p.setString('state_v1', jsonEncode(_json())));
   }
 
+  /// 从「最近播放」里去掉（人自己去掉的，或者文件已经删了）
+  void forgetLocals(Set<String> uris) {
+    locals.removeWhere((l) => uris.contains(l.uri));
+    changed();
+  }
+
   void clearHistory() {
     history = [];
     changed();

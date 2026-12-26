@@ -1,5 +1,5 @@
 /* 桌面上的应用名：英文及其他语言 */
 "CFBundleDisplayName" = "Hazel";
 "NSLocalNetworkUsageDescription" = "Hazel connects to your media server on the local network.";
-"NSPhotoLibraryUsageDescription" = "Hazel lists the videos in your photo library so you can play them. They stay on this device and are never uploaded.";
+"NSPhotoLibraryUsageDescription" = "Hazel lists the videos in your photo library so you can play them, and deletes one only when you ask it to. They stay on this device and are never uploaded.";
 "CFBundleDisplayName~ipad" = "Hazel HD";

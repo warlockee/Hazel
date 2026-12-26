@@ -5,6 +5,7 @@ import android.app.ActivityManager
 import android.content.ContentUris
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Size
 import android.app.ApplicationExitInfo
@@ -32,12 +33,15 @@ import java.io.File
  *   从 1.3.x 覆盖升级后不会把已经报过的记录再报一遍
  * - 横竖屏、震动
  * - 本机视频：列出系统媒体库里的视频和缩略图（lib/local.dart）
+ * - 从手机里删视频（lib/delete.dart）：安卓 11 起由系统弹框问一声，更早的由 App 自己问
  * - 直接播本机文件：content:// 地址的文件名、系统文件选择器（lib/openfile.dart）
  */
 private const val PICK_VIDEO = 4101
 private const val PICK_SUB = 4103
 private const val PIP_TOGGLE = "com.aimesh.player.PIP_TOGGLE"
 private const val ASK_VIDEO = 4102
+private const val ASK_WRITE = 4104
+private const val DELETE = 4105
 
 class MainActivity : FlutterActivity() {
     private val diagPrefs get() = getSharedPreferences("hazel_diag", Context.MODE_PRIVATE)
@@ -234,6 +238,7 @@ class MainActivity : FlutterActivity() {
                         videosResult = result
                         requestPermissions(arrayOf(videoPermission), ASK_VIDEO)
                     }
+                    "deleteVideos" -> deleteVideos(call.argument<List<String>>("uris")!!, call.argument<Boolean>("sure") == true, result)
                     "videoThumb" -> {
                         val id = (call.argument<Number>("id") ?: 0).toLong()
                         Thread {
@@ -312,6 +317,12 @@ class MainActivity : FlutterActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == DELETE) {
+            val go = deleteAnswered
+            deleteAnswered = null
+            go?.invoke(resultCode == RESULT_OK)
+            return
+        }
         if (requestCode == PICK_SUB) {
             val r = pickResult
             pickResult = null
@@ -392,6 +403,12 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == ASK_WRITE) {
+            val go = deleteAnswered
+            deleteAnswered = null
+            go?.invoke(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            return
+        }
         if (requestCode != ASK_VIDEO) return
         val r = videosResult ?: return
         videosResult = null
@@ -418,6 +435,58 @@ class MainActivity : FlutterActivity() {
             } catch (_: Throwable) { }
             runOnUiThread { result.success(list) }
         }.start()
+    }
+
+    /** 系统弹的框（删除确认 / 写权限）等回话：点了同意是 true */
+    private var deleteAnswered: ((Boolean) -> Unit)? = null
+
+    /**
+     * 删掉这几个视频，回真的删掉了的那几个地址（在系统的框里点了取消就是空的）。
+     * 系统自己不问的（安卓 10 及以前、别的应用给的文档），sure 不为真就先回 "ask"，由 Dart 那边问过再来一次。
+     */
+    private fun deleteVideos(uris: List<String>, sure: Boolean, result: MethodChannel.Result) {
+        // 文件选择器给的是文档地址：安卓 11 起能换成媒体库里的那一条，和列表里的一样删
+        val media = LinkedHashMap<String, Uri>()
+        val rest = mutableListOf<String>()
+        for (s in uris) {
+            val u = Uri.parse(s)
+            val m = if (u.authority == MediaStore.AUTHORITY) u
+                else if (Build.VERSION.SDK_INT >= 30 && DocumentsContract.isDocumentUri(this, u)) try { MediaStore.getMediaUri(this, u) } catch (_: Exception) { null }
+                else null
+            if (m != null) media[s] = m else rest.add(s)
+        }
+        if (!sure && (rest.isNotEmpty() || media.isNotEmpty() && Build.VERSION.SDK_INT < 30)) { result.success("ask"); return }
+        val gone = mutableListOf<String>()
+        fun others() = Thread {
+            for (s in rest) try {
+                val u = Uri.parse(s)
+                if (if (u.scheme == "file") File(u.path!!).delete() else DocumentsContract.deleteDocument(contentResolver, u)) gone.add(s)
+            } catch (_: Exception) { }
+            runOnUiThread { if (gone.isEmpty()) result.error("native", "delete", null) else result.success(gone) }
+        }.start()
+        if (media.isEmpty()) { others(); return }
+        deleteAnswered?.invoke(false)
+        if (Build.VERSION.SDK_INT >= 30) {
+            deleteAnswered = { ok ->
+                if (ok) gone.addAll(media.keys)
+                if (ok) others() else result.success(gone)
+            }
+            startIntentSenderForResult(MediaStore.createDeleteRequest(contentResolver, media.values.toList()).intentSender, DELETE, null, 0, 0, 0)
+            return
+        }
+        // 安卓 10 也有「让系统问一声再删」的办法，但它只删媒体库里的记录、文件还留在盘上（模拟器上试过）：
+        // 和更早的一样，要来写权限自己删（清单里的 requestLegacyExternalStorage 就是为它）
+        fun go() = Thread {
+            for ((s, u) in media) try {
+                if (contentResolver.delete(u, null, null) > 0) gone.add(s)
+            } catch (_: Exception) { }
+            others()
+        }.start()
+        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) go()
+        else {
+            deleteAnswered = { ok -> if (ok) go() else result.success(gone) }
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), ASK_WRITE)
+        }
     }
 
     private fun updateDir() = File(cacheDir, "updates").apply { mkdirs() }

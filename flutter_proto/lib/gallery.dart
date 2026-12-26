@@ -1,10 +1,11 @@
 // 光阴集：三十幅画，各有晨光和月夜。三处看得到：
 //  - GalleryPage：一页小图（主页面右上角的画框按钮、设置 › 外观）
-//  - GalleryStage：全屏赏画。左右划换画，上下划换昼夜，点一下显示 / 收起按钮，没人碰就自己往下换
+//  - GalleryStage：全屏赏画。默认整幅挂在墙上、一点不裁，点「铺满全屏」才裁边。左右划换画，上下划换昼夜，点一下显示 / 收起按钮，没人碰就自己往下换
 //  - IdleArt：闲着没人碰，自动挂上一幅，碰一下就回来
-// 小图随安装包带着，大图（一张六七百 KB）用到才从 get.hazel.direct 取，取过的存在本机；没网就先看小图。
+// 小图随安装包带着，大图（4K，3840×2160，一张两三 MB）用到才从 get.hazel.direct 取，取过的存在本机；没网就先看小图。
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -59,25 +60,29 @@ String thumbOf(int i, bool night) => 'assets/gallery/${_file(i, night)}';
 
 /// 大图：存在本机的直接给；没有就取一份存下来。取不到给 null，画面停在小图上
 abstract final class PaintingFiles {
-  static const _from = 'https://get.hazel.direct/gallery/';
-  static Directory? _dir;
+  static const _from = 'https://get.hazel.direct/gallery/4k/';
+  /// 存在哪儿；测试里换掉
+  static Directory? dir;
   static final _busy = <String, Future<File?>>{};
   static final ready = <String, File>{};
 
   static Future<File?> get(int i, bool night) {
     final name = _file(i, night), have = ready[name];
     if (have != null) return Future.value(have);
-    return _busy[name] ??= _get(name).whenComplete(() => _busy.remove(name));
+    // 花括号不能省：写成 => 会把这个 Future 自己返回去，等于等自己，永远等不到（1.9.58 的大图就这样一直没显示出来）
+    return _busy[name] ??= _get(name).whenComplete(() {
+      _busy.remove(name);
+    });
   }
 
   static File? now(int i, bool night) => ready[_file(i, night)];
 
   static Future<File?> _get(String name) async {
     try {
-      final d = _dir ??= await Directory('${(await getApplicationSupportDirectory()).path}/gallery').create(recursive: true);
+      final d = dir ??= await Directory('${(await getApplicationSupportDirectory()).path}/gallery4k').create(recursive: true);
       final f = File('${d.path}/$name');
       if (!await f.exists()) {
-        final r = await http.get(Uri.parse('$_from$name')).timeout(const Duration(seconds: 30));
+        final r = await http.get(Uri.parse('$_from$name')).timeout(const Duration(seconds: 90));
         final b = r.bodyBytes;
         // 有的网络会拿登录页顶替：不是 WebP 的不要
         if (r.statusCode != 200 || b.length < 1000 || String.fromCharCodes(b, 8, 12) != 'WEBP') return null;
@@ -92,11 +97,13 @@ abstract final class PaintingFiles {
   }
 }
 
-/// 一幅画：先垫小图，大图到了盖上去
+/// 一幅画：先垫小图，大图到了盖上去。大图按屏幕实际要的大小解（4K 整张解开要 32 MB，手机竖着只用得上一小半）
 class _Canvas extends StatefulWidget {
-  const _Canvas({super.key, required this.i, required this.night});
+  const _Canvas({super.key, required this.i, required this.night, required this.fill});
   final int i;
   final bool night;
+  /// 铺满、裁边；否则整幅都在
+  final bool fill;
   @override
   State<_Canvas> createState() => _CanvasState();
 }
@@ -111,19 +118,25 @@ class _CanvasState extends State<_Canvas> {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final fit = widget.fill ? BoxFit.cover : BoxFit.contain;
+        final across = widget.fill ? math.max(box.maxWidth, box.maxHeight * 16 / 9) : math.min(box.maxWidth, box.maxHeight * 16 / 9);
+        final px = (across * MediaQuery.devicePixelRatioOf(context)).ceil();
+        return Semantics(
         image: true,
         label: paintingName(widget.i),
         child: Stack(fit: StackFit.expand, children: [
-          Image.asset(thumbOf(widget.i, widget.night), fit: BoxFit.cover, excludeFromSemantics: true),
+          Image.asset(thumbOf(widget.i, widget.night), fit: fit, excludeFromSemantics: true),
           if (file != null)
             Image.file(
-              file!, fit: BoxFit.cover, excludeFromSemantics: true, filterQuality: FilterQuality.medium,
+              file!, fit: fit, excludeFromSemantics: true, filterQuality: FilterQuality.medium, gaplessPlayback: true,
+              cacheWidth: px < 3840 ? px : null,
               frameBuilder: (_, child, frame, sync) => sync ? child : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 300), child: child),
               errorBuilder: (_, _, _) => const SizedBox(),
             ),
         ]),
-      );
+        );
+      });
 }
 
 /* ───────────── 全屏赏画 ───────────── */
@@ -175,8 +188,8 @@ class _GalleryStageState extends State<GalleryStage> {
   late int i = widget.start;
   late bool night = Store.i.dark;
   late bool tools = !widget.idle;
-  /// null = 按屏幕来：横着铺满，竖着挂整幅
-  bool? whole;
+  /// 铺满全屏（裁边）；默认整幅都在
+  bool fill = false;
   Timer? _hide, _next;
 
   @override
@@ -255,17 +268,19 @@ class _GalleryStageState extends State<GalleryStage> {
     return true;
   }
 
-  bool get _whole => whole ?? (MediaQuery.sizeOf(context).width < MediaQuery.sizeOf(context).height);
-  void _fit() => setState(() => whole = !_whole);
+  void _fit() => setState(() => fill = !fill);
 
   @override
   Widget build(BuildContext context) {
-    final all = _whole, wall = night ? Brand.night : Brand.paperHi, ink = night ? Brand.paper : Brand.ink;
+    final wall = night ? Brand.night : Brand.paperHi, ink = night ? Brand.paper : Brand.ink;
+    // 整幅：画尽量大。上下空得够多（竖屏、iPad）就略靠上挂，名字写在画底下；空得不多就居中，名字和按钮一起出来
+    final screen = MediaQuery.sizeOf(context), tall = math.min(screen.height, screen.width * 9 / 16), room = (screen.height - tall) / 2;
+    final sign = !fill && room >= 107, top = fill ? 0.0 : sign ? room * 0.6 : room;
     final calm = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 700);
     final art = AnimatedSwitcher(
       duration: calm,
       layoutBuilder: (now, old) => Stack(fit: StackFit.expand, children: [...old, ?now]),
-      child: _Canvas(key: ValueKey((i, night)), i: i, night: night),
+      child: _Canvas(key: ValueKey((i, night)), i: i, night: night, fill: fill),
     );
     Widget button(IconData icon, String tip, VoidCallback f) => IconButton(
           onPressed: () {
@@ -287,28 +302,20 @@ class _GalleryStageState extends State<GalleryStage> {
           child: Material(
             color: wall,
             child: Stack(fit: StackFit.expand, children: [
-              if (all)
-                // 整幅挂在墙上，名字写在画底下
-                AnimatedContainer(
-                  duration: calm,
-                  color: wall,
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Flexible(child: AspectRatio(aspectRatio: 16 / 9, child: art)),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
-                      child: Text(paintingName(i), textAlign: TextAlign.center, style: Brand.title(22, ink)),
-                    ),
-                  ]),
-                )
-              else
-                art,
+              AnimatedContainer(duration: calm, color: wall),
+              Positioned(left: 0, right: 0, top: top, height: fill ? screen.height : tall, child: art),
+              if (sign)
+                Positioned(
+                  left: 24, right: 24, top: top + tall + 16,
+                  child: Text(paintingName(i), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: Brand.title(22, ink)),
+                ),
               IgnorePointer(
                 ignoring: !tools,
                 child: AnimatedOpacity(
                   opacity: tools ? 1 : 0,
                   duration: const Duration(milliseconds: 300),
                   child: Stack(children: [
-                    if (!all)
+                    if (!sign)
                       Positioned(
                         left: 0, right: 0, top: 0,
                         child: Container(
@@ -328,7 +335,7 @@ class _GalleryStageState extends State<GalleryStage> {
                               button(Icons.chevron_left_rounded, L.artPrev, () => _step(-1)),
                               button(Icons.chevron_right_rounded, L.artNext, () => _step(1)),
                               button(night ? Icons.light_mode_outlined : Icons.dark_mode_outlined, night ? L.artToDay : L.artToNight, _light),
-                              button(all ? Icons.fit_screen_outlined : Icons.photo_size_select_large_rounded, all ? L.artFill : L.artWhole, _fit),
+                              button(fill ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded, fill ? L.artWhole : L.artFill, _fit),
                               button(Icons.close_rounded, L.artClose, _close),
                             ]),
                           ),

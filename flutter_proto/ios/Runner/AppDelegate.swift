@@ -95,6 +95,19 @@ final class HGNative {
       } else if call.method == "moreVideos" {
         guard let top = HGNative.top else { return result(nil) }
         HGPhotos.shared.more(top) { result(nil) }
+      } else if call.method == "deleteVideos" {
+        let a = call.arguments as? [String: Any]
+        let all = a?["uris"] as? [String] ?? []
+        let photos = all.filter { $0.hasPrefix("ph:") }, files = all.filter { !$0.hasPrefix("ph:") }
+        // 「照片」里的系统自己会问（删了的进「最近删除」）；文件系统不问，没问过先回去问
+        if !files.isEmpty, a?["sure"] as? Bool != true { return result("ask") }
+        HGPhotos.shared.delete(photos) { gone in
+          guard let gone = gone else { return result(FlutterError(code: "delete", message: nil, details: nil)) }
+          if files.isEmpty || gone.count < photos.count { return result(gone) }
+          HGFiles.shared.delete(files) { done in
+            done.isEmpty && gone.isEmpty ? result(FlutterError(code: "delete", message: nil, details: nil)) : result(gone + done)
+          }
+        }
       } else if call.method == "videoCard" {
         let a = call.arguments as? [String: Any]
         let uri = a?["uri"] as? String ?? "", thumb = a?["thumb"] as? Bool ?? true
@@ -489,6 +502,18 @@ final class HGPhotos {
     PHAsset.fetchAssets(withLocalIdentifiers: [uri.replacingOccurrences(of: "ph://", with: "")], options: nil).firstObject
   }
 
+  /// 从「照片」里删掉这几部，系统会弹框问。回删掉了的；点了取消是空的，删不了是 nil
+  func delete(_ uris: [String], _ done: @escaping ([String]?) -> Void) {
+    if uris.isEmpty { return done([]) }
+    let ids = uris.map { $0.replacingOccurrences(of: "ph://", with: "") }
+    let found = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+    PHPhotoLibrary.shared().performChanges({ PHAssetChangeRequest.deleteAssets(found) }) { ok, e in
+      let cancelled = (e as NSError?)?.code == PHPhotosError.userCancelled.rawValue
+      if !ok, !cancelled { HGCrash.trace("photos delete failed \((e as NSError?)?.code ?? 0)") }
+      DispatchQueue.main.async { done(ok ? uris : cancelled ? [] : nil) }
+    }
+  }
+
   private func movie(_ a: PHAsset) -> PHAssetResource? {
     let rs = PHAssetResource.assetResources(for: a)
     return rs.first { $0.type == .fullSizeVideo } ?? rs.first { $0.type == .video }
@@ -701,6 +726,24 @@ final class HGFiles: NSObject, UIDocumentPickerDelegate {
         }
       }
       DispatchQueue.main.async { done(out) }
+    }
+  }
+
+  /// 删掉自己文件夹里的，或者用选择器打开的那个文件；回删掉了的
+  func delete(_ uris: [String], _ done: @escaping ([String]) -> Void) {
+    q.async {
+      let gone = uris.filter { s in
+        guard let u = s.hasPrefix("doc:") ? self.url(s) : URL(string: s) else { return false }
+        var err: NSError?, ok = false
+        NSFileCoordinator().coordinate(writingItemAt: u, options: .forDeleting, error: &err) { at in
+          do {
+            try FileManager.default.removeItem(at: at)
+            ok = true
+          } catch { HGCrash.trace("files delete failed \((error as NSError).code)") }
+        }
+        return ok
+      }
+      DispatchQueue.main.async { done(gone) }
     }
   }
 

@@ -1,14 +1,19 @@
 // 本机视频页：主界面的第一个标签，打开 App 先看到它（main.dart 的 Landing / Shell）；「我的」里也有入口。
-// - 手机：列出安卓媒体库 / iPhone「照片」和 Hazel 文件夹里的全部视频（要权限），带缩略图、片长、大小、看到哪了；点一行就播
+// - 手机：列出安卓媒体库 / iPhone「照片」和 Hazel 文件夹里的全部视频（要权限），带缩略图、片长、大小、看到哪了；点一行就播，长按（或点「选择」）挑几部删
 // - 桌面没有统一的媒体库：一个「打开视频文件」按钮 + 最近播放
 // 播放走 openfile.dart，不经服务器。
+import 'dart:async';
+import 'dart:io' show Platform;
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'api.dart' show Film;
 import 'brand.dart';
 import 'package:flutter/material.dart';
 
+import 'delete.dart';
 import 'desktop/theme.dart';
+import 'feed.dart' show backConsumedAt;
 import 'native.dart';
 import 'openfile.dart';
 import 'scene.dart';
@@ -28,11 +33,18 @@ class LocalHome extends StatefulWidget {
 class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
   List<Map>? videos;
   bool denied = false;
+  /// 正在挑要删的：挑中的地址；null 是平常的样子
+  Set<String>? picked;
+  StreamSubscription<Set<String>>? _gone;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _gone = LocalVideos.gone.listen((g) => mounted ? setState(() {
+          videos?.removeWhere((v) => g.contains('${v['uri']}'));
+          _cards.removeWhere((k, _) => g.contains(k));
+        }) : null);
     // 不一打开就弹系统的权限框：先说明要它做什么，点了「允许」才问
     _load(ask: false);
   }
@@ -40,6 +52,7 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _gone?.cancel();
     super.dispose();
   }
 
@@ -55,7 +68,8 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       denied = v == null;
-      if (v != null) videos = v;
+      if (v != null) videos = [...v];
+      picked?.retainAll([for (final v in videos ?? const <Map>[]) '${v['uri']}']);
     });
   }
 
@@ -69,6 +83,17 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
       if (!shown.contains('${v['uri']}')) return Film.local('${v['uri']}', _name(v));
     }
     return null;
+  }
+
+  void _toggle(String uri) => setState(() {
+        final p = picked ??= {};
+        if (!p.remove(uri)) p.add(uri);
+      });
+
+  Future<void> _deletePicked() async {
+    final p = picked!;
+    final gone = await LocalVideos.delete(context, {for (final v in videos!) if (p.contains('${v['uri']}')) '${v['uri']}': _name(v)});
+    if (mounted && gone.isNotEmpty) setState(() => picked = null);
   }
 
   Future<void> _pickMore() async {
@@ -85,18 +110,26 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final recent = isDesktop ? Store.i.locals : const <LocalHist>[];
     final vs = videos;
-    return ScenePage(
+    // 切到别的标签去了就先放下（不然那边的返回键会被这里接走）
+    final sel = vs == null || vs.isEmpty || !Visibility.of(context) ? null : picked;
+    final page = ScenePage(
           art: Art.tree,
           title: L.localVideos,
           back: !widget.embedded,
           // 空着的时候下面有一幅大的
           header: Native.hasLibrary ? !denied && (vs == null || vs.isNotEmpty) : recent.isNotEmpty,
           actions: [if (widget.embedded) IconButton(onPressed: () => SettingsPage.open(), icon: const Icon(Icons.settings_outlined), tooltip: L.settings)],
-          bottom: 32 + widget.bottomInset,
+          bottom: 32 + widget.bottomInset + (sel == null ? 0 : 76),
           onRefresh: () => _load(ask: false),
           children: [
-            Row(children: [
-              const Spacer(),
+            // 一行放不下（字调得很大）就各占一行
+            OverflowBar(alignment: vs != null && vs.isNotEmpty ? MainAxisAlignment.spaceBetween : MainAxisAlignment.end, overflowAlignment: OverflowBarAlignment.end, children: [
+              if (vs != null && vs.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => setState(() => picked = sel == null ? {} : null),
+                  icon: Icon(sel == null ? Icons.checklist_rounded : Icons.close_rounded, size: 18),
+                  label: Text(sel == null ? L.selectVideos : L.cancel),
+                ),
               TextButton.icon(onPressed: () => OpenFile.prompt(context), icon: const Icon(Icons.folder_open_rounded, size: 18), label: Text(L.openFileOrUrl)),
             ]),
             const SizedBox(height: 4),
@@ -121,7 +154,10 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
                     TextButton(onPressed: _load, child: Text(L.allowVideos)),
                   ]),
                 ...columns(context, least: 230, [
-                  for (final v in vs) _Row(key: ValueKey(v['uri']), v: v, tile: columnCount(context, least: 230) > 1, onTap: () => _play('${v['uri']}', fromList: true)),
+                  for (final v in vs) _Row(key: ValueKey(v['uri']), v: v, tile: columnCount(context, least: 230) > 1, 
+                    picked: sel?.contains('${v['uri']}'),
+                    onTap: () => sel == null ? _play('${v['uri']}', fromList: true) : _toggle('${v['uri']}'),
+                    onLongPress: sel == null ? () => _toggle('${v['uri']}') : null),
                 ]),
               ],
             ] else ...[
@@ -151,11 +187,57 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
                     title: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: h.t > 0 && h.dur > 0 ? Text('${L.watchedTo(_clock(h.t))} / ${_clock(h.dur)}') : null,
                     onTap: () => _play(h.uri),
+                    trailing: PopupMenuButton<bool>(
+                      tooltip: L.more,
+                      icon: const Icon(Icons.more_horiz_rounded),
+                      onSelected: (del) => del ? LocalVideos.delete(context, {h.uri: h.title}) : setState(() => Store.i.forgetLocals({h.uri})),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(value: false, child: Text(L.removeFromList)),
+                        if (h.uri.startsWith('file:')) PopupMenuItem(value: true, child: Text(Platform.isMacOS ? L.moveToTrash : L.moveToBin)),
+                      ],
+                    ),
                   ),
                 ]),
               ],
             ],
           ],
+    );
+    return PopScope(
+      canPop: sel == null,
+      onPopInvokedWithResult: (did, _) {
+        if (did) return;
+        setState(() => picked = null);
+        backConsumedAt = DateTime.now();
+      },
+      child: Stack(children: [page, if (sel != null) _pickBar(sel, vs!)]),
+    );
+  }
+
+  /// 挑的时候底下的一条：挑了几部、共多大，全选，删除
+  Widget _pickBar(Set<String> sel, List<Map> vs) {
+    final cs = Theme.of(context).colorScheme;
+    final size = [for (final v in vs) if (sel.contains('${v['uri']}')) (v['size'] as num?) ?? 0].fold<num>(0, (a, b) => a + b);
+    return Positioned(
+      left: 12, right: 12, bottom: 12 + widget.bottomInset + MediaQuery.paddingOf(context).bottom,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: math.min(520, MediaQuery.sizeOf(context).width - 24)),
+          child: Material(
+            color: cs.surfaceContainerHighest,
+            elevation: 3,
+            borderRadius: BorderRadius.circular(Brand.r3),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+              child: Row(children: [
+                Expanded(child: Text([L.selectedVideos(sel.length), if (size > 0) _size(size)].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                TextButton(onPressed: () => setState(() => picked = {for (final v in vs) '${v['uri']}'}), child: Text(L.selectAll)),
+                const SizedBox(width: 4),
+                FilledButton.icon(onPressed: sel.isEmpty ? null : _deletePicked, icon: const Icon(Icons.delete_outline_rounded, size: 18), label: Text(L.delete)),
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -192,11 +274,14 @@ String _day(int ms) {
 final _cards = <String, Future<Map>>{};
 
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.v, required this.onTap, this.tile = false});
+  const _Row({super.key, required this.v, required this.onTap, this.onLongPress, this.picked, this.tile = false});
   final Map v;
   /// 宽屏上是一张卡片（图在上、字在下），手机上是一行（图在左）
   final bool tile;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  /// 正在挑：挑没挑中；null 是没在挑
+  final bool? picked;
 
   @override
   Widget build(BuildContext context) {
@@ -230,6 +315,17 @@ class _Row extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (picked != null)
+                  ColoredBox(
+                    color: picked! ? Colors.black45 : Colors.transparent,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: Icon(picked! ? Icons.check_circle_rounded : Icons.circle_outlined, size: 24, color: picked! ? Brand.kernel : Colors.white, shadows: const [Shadow(blurRadius: 5, color: Colors.black87)]),
+                      ),
+                    ),
+                  ),
                 if (at > 0 && dur > 0)
                   Align(alignment: Alignment.bottomCenter, child: LinearProgressIndicator(value: (at / dur).clamp(0.0, 1.0), minHeight: 3, backgroundColor: Colors.black38)),
               ]),
@@ -241,8 +337,9 @@ class _Row extends StatelessWidget {
               Text([if (size > 0) _size(size), if ('${v['folder'] ?? ''}'.isNotEmpty) '${v['folder']}', if (date > 0) _day(date).substring(0, 10)].join(' · '),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
       ]);
-      return InkWell(
+      return Semantics(selected: picked, child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(Brand.r2),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -250,7 +347,7 @@ class _Row extends StatelessWidget {
               ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [picture, const SizedBox(height: 8), words])
               : Row(children: [SizedBox(width: 132, child: picture), const SizedBox(width: 12), Expanded(child: words)]),
         ),
-      );
+      ));
     });
   }
 }

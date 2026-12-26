@@ -20,7 +20,7 @@ class AppDelegate: FlutterAppDelegate {
   }
 }
 
-/// 原生通道 "hazel/native" 的 macOS 部分：转交「打开方式」送来的文件，用浏览器打开网页。
+/// 原生通道 "hazel/native" 的 macOS 部分：转交「打开方式」送来的文件，用浏览器打开网页，把视频移到废纸篓。
 /// 冷启动时文件比 Dart 先到：先攒着，Dart 准备好后用 takeOpened 取走；之后来的直接推 openFile。
 final class HazelFiles {
   static let shared = HazelFiles()
@@ -34,6 +34,16 @@ final class HazelFiles {
       if call.method == "openUrl" {
         guard let url = URL(string: (call.arguments as? [String: Any])?["url"] as? String ?? "") else { return result(false) }
         return result(NSWorkspace.shared.open(url))
+      }
+      if call.method == "deleteVideos" {
+        let a = call.arguments as? [String: Any]
+        let uris = a?["uris"] as? [String] ?? []
+        if a?["sure"] as? Bool != true { return result("ask") }
+        let gone = uris.filter { s in
+          guard let u = URL(string: s), u.isFileURL else { return false }
+          return (try? FileManager.default.trashItem(at: u, resultingItemURL: nil)) != nil
+        }
+        return gone.isEmpty ? result(FlutterError(code: "delete", message: nil, details: nil)) : result(gone)
       }
       guard let self = self, call.method == "takeOpened" else { return result(FlutterMethodNotImplemented) }
       self.ready = true

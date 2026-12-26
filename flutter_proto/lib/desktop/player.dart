@@ -5,6 +5,7 @@
 // - 鼠标 2.8 秒不动、正在播放时，控件淡出（光标也藏起来）；暂停时一直显示
 // - 单击画面 = 播放 / 暂停；滚轮：横向每 80px 快进 / 快退 5 秒，纵向调音量（触控板同理）
 // - 快捷键：空格 播放/暂停 · ←/→ 5 秒（Shift 15 秒）· ↑/↓ 音量 5%（Shift 1%）· PageUp/PageDown 上一部/下一部
+//   Delete 把正放着的本机文件移到回收站（先问一声）
 //   F 全屏 · Esc 退出全屏 · T 影院 · M 静音 · S 收藏 · V 字幕（关→双语→中文→原文）
 import 'dart:async';
 import 'dart:io';
@@ -17,6 +18,7 @@ import 'package:video_player/video_player.dart';
 
 import '../brand.dart';
 import '../api.dart';
+import '../delete.dart';
 import '../details.dart';
 import '../feed.dart';
 import '../picked.dart';
@@ -282,6 +284,19 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     showFlash(L.subtitlesIs(subModeName(m)));
   }
 
+  bool get canDelete => widget.onGone != null && current != null && LocalVideos.canDelete(current!);
+  bool _deleting = false;
+  Future<void> delete() async {
+    final s = slot;
+    if (s == null || !canDelete || _deleting) return;
+    _deleting = true;
+    try {
+      if (await LocalVideos.deletePlaying(context, s) && mounted) widget.onGone!(s.film);
+    } finally {
+      _deleting = false;
+    }
+  }
+
   bool _onKey(KeyEvent e) {
     if (!widget.active || typing || ctrlOrCmd) return false;
     final k = e.logicalKey;
@@ -326,6 +341,8 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
       toggleFav();
     } else if (k == LogicalKeyboardKey.keyV && !repeat) {
       cycleSubs();
+    } else if ((k == LogicalKeyboardKey.delete || Platform.isMacOS && k == LogicalKeyboardKey.backspace) && !repeat && canDelete) {
+      delete();
     } else {
       return false;
     }
@@ -607,6 +624,7 @@ class _StageState extends State<_Stage> {
         if (Share.on(feed.widget.api)) _railItem(Icons.ios_share_rounded, L.share, () => showShareSheet(context, feed.widget.api, f, ep: s.ep, at: s.ctl?.value.position ?? Duration.zero)),
         ],
         _railItem(Icons.repeat_rounded, s.loopLabel, () => toast(s.cycleLoop()), color: s.loopA != null ? Brand.kernel : null),
+        if (feed.canDelete) _railItem(Icons.delete_outline_rounded, L.delete, feed.delete),
         _railItem(Icons.more_horiz_rounded, L.more, () => showMoreMenu(context, s, subs, onLock: feed.lock)),
       ]),
     );

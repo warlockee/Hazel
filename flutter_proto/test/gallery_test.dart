@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hazel/awake.dart';
 import 'package:hazel/gallery.dart';
+import 'package:hazel/lang.dart';
 import 'package:hazel/store.dart';
 import 'package:hazel/ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,6 +59,48 @@ void main() {
       expect(find.byType(GalleryStage), findsNothing);
       expect(awake.last, isFalse);
       expect(pageDepth.value, 0);
+    }
+  });
+
+  testWidgets('大图取到了就盖上去，不停在小图上', (t) async {
+    final d = Directory.systemTemp.createTempSync('hz-gallery');
+    addTearDown(() { PaintingFiles.dir = null; PaintingFiles.ready.clear(); d.deleteSync(recursive: true); });
+    PaintingFiles.dir = d;
+    for (final n in ['day', 'night']) { File('assets/gallery/05-$n.webp').copySync('${d.path}/05-$n.webp'); }
+    await app(t);
+    await t.tap(find.text(paintingName(4)));
+    for (var i = 0; i < 10; i++) { await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30))); await t.pump(const Duration(milliseconds: 100)); }
+    final shown = t.widgetList<Image>(find.descendant(of: find.byType(GalleryStage), matching: find.byType(Image))).map((i) => i.image);
+    expect(shown.any((p) => p is FileImage || p is ResizeImage && p.imageProvider is FileImage), isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape); await settle(t);
+  });
+
+  testWidgets('默认整幅都在、一点不裁；点「铺满全屏」才裁边，再点回来', (t) async {
+    for (final size in const [Size(1200, 780), Size(844, 390), Size(390, 844), Size(1376, 1032), Size(1194, 834)]) {
+      await app(t, size: size);
+      await t.tap(find.text(paintingName(0)));
+      await settle(t);
+      Image pic() => t.widget<Image>(find.descendant(of: find.byType(GalleryStage), matching: find.byType(Image)).last);
+      Rect at() => t.getRect(find.descendant(of: find.byType(GalleryStage), matching: find.byType(Image)).last);
+      expect(pic().fit, BoxFit.contain, reason: '$size');
+      expect(at().height, closeTo([size.height, size.width * 9 / 16].reduce((a, b) => a < b ? a : b), 1), reason: '$size 画没有尽量大');
+      expect(at().top, greaterThanOrEqualTo(-0.01));
+      expect(at().bottom, lessThanOrEqualTo(size.height + 0.01));
+      final name = find.descendant(of: find.byType(GalleryStage), matching: find.text(paintingName(0)));
+      if (name.evaluate().isNotEmpty) {
+        final r = t.getRect(name), bar = t.getRect(find.byTooltip(L.artFill));
+        expect(r.top, greaterThan(at().bottom), reason: '$size 名字压到画上');
+        expect(r.bottom, lessThan(bar.top), reason: '$size 名字和按钮叠在一起');
+      }
+      await t.tap(find.byTooltip(L.artFill));
+      await settle(t);
+      expect(pic().fit, BoxFit.cover);
+      expect(at(), Offset.zero & size);
+      await t.tap(find.byTooltip(L.artWhole));
+      await settle(t);
+      expect(pic().fit, BoxFit.contain);
+      expect(t.takeException(), isNull);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape); await settle(t);
     }
   });
 

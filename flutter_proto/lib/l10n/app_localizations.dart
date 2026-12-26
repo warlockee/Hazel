@@ -1076,13 +1076,13 @@ abstract class AppLocalizations {
   /// No description provided for @artFill.
   ///
   /// In zh, this message translates to:
-  /// **'铺满屏幕'**
+  /// **'铺满全屏（会裁掉一点边）'**
   String get artFill;
 
   /// No description provided for @artWhole.
   ///
   /// In zh, this message translates to:
-  /// **'完整画幅'**
+  /// **'看整幅'**
   String get artWhole;
 
   /// No description provided for @artClose.
@@ -2326,6 +2326,90 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'出错了，请再试一次。'**
   String get shareWhyOther;
+
+  /// No description provided for @delete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get delete;
+
+  /// No description provided for @deleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除'**
+  String get deleted;
+
+  /// No description provided for @deleteFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'删不了这个视频'**
+  String get deleteFailed;
+
+  /// No description provided for @deleteOneTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除这个视频？'**
+  String get deleteOneTitle;
+
+  /// No description provided for @deleteManyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除这 {n} 部视频？'**
+  String deleteManyTitle(int n);
+
+  /// No description provided for @deleteForever.
+  ///
+  /// In zh, this message translates to:
+  /// **'会从这台设备上彻底删除，找不回来。'**
+  String get deleteForever;
+
+  /// No description provided for @deleteToTrash.
+  ///
+  /// In zh, this message translates to:
+  /// **'会移到废纸篓。'**
+  String get deleteToTrash;
+
+  /// No description provided for @deleteToBin.
+  ///
+  /// In zh, this message translates to:
+  /// **'会移到回收站。'**
+  String get deleteToBin;
+
+  /// No description provided for @selectVideos.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择'**
+  String get selectVideos;
+
+  /// No description provided for @selectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get selectAll;
+
+  /// No description provided for @selectedVideos.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {n} 部'**
+  String selectedVideos(int n);
+
+  /// No description provided for @removeFromList.
+  ///
+  /// In zh, this message translates to:
+  /// **'从列表中移除'**
+  String get removeFromList;
+
+  /// No description provided for @moveToTrash.
+  ///
+  /// In zh, this message translates to:
+  /// **'移到废纸篓'**
+  String get moveToTrash;
+
+  /// No description provided for @moveToBin.
+  ///
+  /// In zh, this message translates to:
+  /// **'移到回收站'**
+  String get moveToBin;
 }
 
 class _AppLocalizationsDelegate

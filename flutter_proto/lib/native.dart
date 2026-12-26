@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'desktop/recycle.dart';
+
 const _ch = MethodChannel('hazel/native');
 
 class Native {
@@ -142,7 +144,7 @@ class Native {
   }
 
   /// 手机上有没有能列出来的视频库：安卓的媒体库、iPhone / iPad 的「照片」
-  static bool get hasLibrary => android || Platform.isIOS;
+  static bool hasLibrary = android || Platform.isIOS;
 
   /// iPhone / iPad：只给了一部分照片的权限（列表里只有选过的那几部）
   static bool partial = false;
@@ -160,6 +162,20 @@ class Native {
       partial = r is Map && r['partial'] == true;
       final l = r is Map ? r['videos'] : r;
       return l is List && !(photosOff && l.isEmpty) ? [for (final v in l) v as Map] : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 从本机删掉这几个视频，返回真的删掉了的地址（在系统的框里点了取消是空的）；删不了是 null。
+  /// 有系统不会问的（见各平台），ask 会被调用一次：返回 false 就不删。测试里换掉
+  static Future<List<String>?> Function(List<String> uris, Future<bool> Function() ask) deleteVideos = _deleteVideos;
+  static Future<List<String>?> _deleteVideos(List<String> uris, Future<bool> Function() ask) async {
+    try {
+      if (Platform.isWindows || Platform.isLinux) return await ask() ? await recycle(uris) : const [];
+      var r = await _ch.invokeMethod('deleteVideos', {'uris': uris, 'sure': false});
+      if (r == 'ask') r = await ask() ? await _ch.invokeMethod('deleteVideos', {'uris': uris, 'sure': true}) : const [];
+      return [for (final u in r as List) '$u'];
     } catch (_) {
       return null;
     }
