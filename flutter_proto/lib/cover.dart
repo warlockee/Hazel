@@ -418,7 +418,7 @@ class _Sheet extends StatelessWidget {
                   if (say > 0) ...[
                     // 月亮和树冠之间那片安静的天；横着的在月亮底下、湖面上头
                     Positioned(left: pad.left + p.area.width * 0.07, right: 24, top: tall != null ? math.max(pad.top + 28 - p.shift(1) + p.shift(v), tall.top + tall.height * 0.402) : wide.top + wide.height * 0.45, child: Opacity(opacity: say, child: words)),
-                    Positioned(left: 24, right: 24, bottom: pad.bottom + 18 + (p.area.height - bottom), child: Opacity(opacity: say, child: foot)),
+                    Positioned(left: 24, right: 24, bottom: math.max(pad.bottom, 10) + 2 + (p.area.height - bottom), child: Opacity(opacity: say, child: foot)),
                   ],
                 ]);
               },
