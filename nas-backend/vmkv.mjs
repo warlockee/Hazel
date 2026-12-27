@@ -5,6 +5,7 @@
 // 影片数据原样从原文件按偏移读，块头是现算的，磁盘上不存任何东西。
 // （试过拼成分片 MP4：播放器的解封装库在「往回跳再接着播」时会跳过中间的内容、一个分片一个分片地读过去，MKV 没有这个毛病。）
 import fsp from "node:fs/promises";
+import os from "node:os";
 
 export const MAX_MOOV = 256 * 1024 * 1024;
 const MIN_CLUSTER_SEC = 2, MAX_CLUSTER_SEC = 30;
@@ -181,7 +182,21 @@ export function editShift(buf, t, movieScale) {
   return delay / movieScale * t.timescale - (media ?? 0);
 }
 
-/** 读文件、排出 Cluster。做不了（不是普通 MP4、已经是分片的、不认识的编码、音画没有交错存放…）返回 null */
+/** 同一时刻，画面和声音在文件里最远隔多少字节 */
+export function apart(v, a) {
+  const secs = (t, i) => t.dts[i] / t.timescale;
+  let far = 0;
+  for (let i = 0, j = 0; i < v.n; i++) {
+    if (i && v.dts[i] < v.dts[i - 1]) return 0;
+    while (j + 1 < a.n && secs(a, j + 1) <= secs(v, i)) j++;
+    if (i % 24 === 0) far = Math.max(far, Math.abs(v.off[i] - a.off[j]));
+  }
+  return far;
+}
+/** 隔得比这远就按时间重排（见 build）。播放器顺着往后多读两三 MB 不碍事，再远就要来回跳着读了 */
+export const FAR = 3 << 20;
+
+/** 读文件、排出 Cluster。做不了（不是普通 MP4、已经是分片的、不认识的编码…）返回 null */
 async function build(file) {
   const fd = await fsp.open(file, "r");
   let buf, fileSize;
@@ -222,7 +237,12 @@ async function build(file) {
   for (let i = 0; i < video.n; i++) lead = Math.min(lead, (video.dts[i] + video.cto[i] + video.shift) / video.timescale);
   for (const t of tracks) t.ms = (i) => Math.round(((t.dts[i] + t.cto[i] + t.shift) / t.timescale - lead) * 1000);
 
-  // 所有轨道的采样按文件里的先后排成一列（读原文件就是顺着读）；显示时间小于 0 的（音频的预卷）不要
+  // 所有轨道的采样按文件里的先后排成一列（读原文件就是顺着读）；显示时间小于 0 的（音频的预卷）不要。
+  // 有的片子声音和画面在文件里隔着几百 MB（先放完一大段画面再放声音）：照文件的先后排，播放器要在两处之间来回跳着读，
+  // 每跳一次就断开重来，拖一次进度等上六到十秒（实测，局域网）。这种按时间排：每一帧画面旁边就是它那一刻的声音，
+  // 读原文件时两处同时读（见 assemble），对播放器来说和正常的片子一样
+  const byTime = tracks.slice(1).some((t) => apart(video, t) >= FAR);
+  const place = byTime ? (t, i) => (t.dts[i] + t.shift) / t.timescale : (t, i) => t.off[i];
   let N = 0;
   for (const t of tracks) N += t.n;
   const sOff = new Float64Array(N), sSize = new Uint32Array(N), sMs = new Int32Array(N), sTrk = new Uint8Array(N), sKey = new Uint8Array(N);
@@ -231,7 +251,7 @@ async function build(file) {
   let n = 0, lastCut = null, durMs = 0, vMs = null, vEnd = 0;
   for (;;) {
     let b = -1;
-    for (let k = 0; k < tracks.length; k++) if (at[k] < tracks[k].n && (b < 0 || tracks[k].off[at[k]] < tracks[b].off[at[b]])) b = k;
+    for (let k = 0; k < tracks.length; k++) if (at[k] < tracks[k].n && (b < 0 || place(tracks[k], at[k]) < place(tracks[b], at[b]))) b = k;
     if (b < 0) break;
     const t = tracks[b], i = at[b]++, ms = t.ms(i);
     if (ms < 0) continue;
@@ -246,7 +266,7 @@ async function build(file) {
       }
       vMs = ms; vEnd = ms + t.dur[i] * 1000 / t.timescale;
     } else {
-      // 声音离它旁边的画面太远：音画没有交错存放，播放器顺着读会一直等不到声音，不做（给原文件）
+      // 声音离它旁边的画面太远（时间表本身就对不上）：播放器顺着读会一直等不到声音，不做（给原文件）
       if (vMs !== null && (ms < vMs - 30000 || ms > vEnd + 30000)) return null;
       if (!cFrom.length) open(0, 0);
     }
@@ -287,22 +307,30 @@ async function build(file) {
     Buffer.concat([Buffer.from("bb95b386", "hex"), uint(cCue[k], 6), Buffer.from("b78bf78101f186", "hex"), uint(cOff[k] - segStart, 6)]))]);
   const head = Buffer.concat([ebml, Buffer.from("18538067", "hex"), vint(cOff[nf] - segStart, 8), info, trackEl, cues]);
   if (head.length !== headLen) throw new Error("开头的长度算错了");
-  return { file, size: cOff[nf], head, nf, cOff, cFrom: Uint32Array.from(cFrom), cTs: Float64Array.from(cTs), sOff: sOff.subarray(0, n), sSize, sMs, sTrk, sKey };
+  return { file, byTime, size: cOff[nf], head, nf, cOff, cFrom: Uint32Array.from(cFrom), cTs: Float64Array.from(cTs), sOff: sOff.subarray(0, n), sSize, sMs, sTrk, sKey };
 }
 
-const plans = new Map();   // key -> plan | null；内存里留最近几部（一部两小时的片约 10MB）
-const KEEP = 6;
+const plans = new Map();   // key -> { job, bytes }；按最近用过的排，最久没用的先丢
+// 索引留在内存里的上限（一部片约 4MB，两小时的约 10MB）。丢掉的下回要重新读、重新排，网络盘上要 0.15～0.5 秒，
+// 正好赶上跳转就是多等这么久，所以能多留就多留：内存的四十分之一，最多 192MB；再小的机器也留最近 6 部
+const KEEP_BYTES = Math.min(192 << 20, os.totalmem() / 40), KEEP_MIN = 6;
 /** 返回 { size, … } 给 sendVmkv 用；做不了返回 null。key 要随文件大小和修改时间变 */
 export function vmkvPlan(file, key) {
-  if (plans.has(key)) { const p = plans.get(key); plans.delete(key); plans.set(key, p); return p; }
+  const hit = plans.get(key);
+  if (hit) { plans.delete(key); plans.set(key, hit); return hit.job; }
   // 存的是「正在算」的那一份：App 打开一部片时会同时发几个请求，只算一次
-  const job = build(file).catch(() => null);
-  plans.set(key, job);
-  job.then(() => {
-    let live = plans.size;
-    for (const k of plans.keys()) { if (live <= KEEP) break; if (k !== key) { plans.delete(k); live--; } }
+  const e = { bytes: 0, job: null };
+  e.job = build(file).catch((err) => {
+    if (err?.code && plans.get(key) === e) plans.delete(key);   // 读盘出错（网络盘一时不通）：不记，下回再试
+    return null;
   });
-  return job;
+  plans.set(key, e);
+  e.job.then((p) => {
+    if (p) e.bytes = p.head.length + p.sMs.length * 18;
+    let sum = 0; for (const x of plans.values()) sum += x.bytes;
+    for (const [k, x] of plans) { if (sum <= KEEP_BYTES || plans.size <= KEEP_MIN) break; if (x !== e) { plans.delete(k); sum -= x.bytes; } }
+  });
+  return e.job;
 }
 
 async function readAt(fd, buf, pos) {
@@ -312,20 +340,26 @@ async function readAt(fd, buf, pos) {
     got += bytesRead;
   }
 }
-/** 采样 [i, j) 拼成一段：每个采样 9 字节的块头 + 原文件里的字节。原文件里挨得近的一次读出来 */
-async function assemble(fd, plan, k, i, j, bytes) {
+/** 采样 [i, j) 拼成一段：每个采样 9 字节的块头 + 原文件里的字节。原文件里挨得近的一次读出来；
+ *  隔得远的（按时间重排过的片子，声音在另一处）各条轨道自己连着的并成一截，几截同时读。
+ *  fdOf：每条轨道各用一个打开的文件——系统的预读是跟着打开的文件走的，两处轮着读同一个会互相打断 */
+async function assemble(fdOf, plan, k, i, j, bytes) {
   const out = Buffer.allocUnsafe(bytes);
-  let lo = plan.sOff[i], hi = 0;
-  for (let s = i; s < j; s++) hi = Math.max(hi, plan.sOff[s] + plan.sSize[s]);
-  const near = hi - lo <= bytes * 2 + 262144;
-  const span = near ? Buffer.allocUnsafe(hi - lo) : null;
-  if (span) await readAt(fd, span, lo);
+  let lo = Infinity, hi = 0;
+  for (let s = i; s < j; s++) { lo = Math.min(lo, plan.sOff[s]); hi = Math.max(hi, plan.sOff[s] + plan.sSize[s]); }
+  const runs = [], last = [], of = new Array(j - i);
+  if (hi - lo <= bytes * 2 + 262144) { runs.push({ lo, hi, trk: plan.sTrk[i] }); of.fill(runs[0]); }
+  else for (let s = i; s < j; s++) {
+    const a = plan.sOff[s], e = a + plan.sSize[s], r = last[plan.sTrk[s]];
+    if (r && a >= r.lo && a <= r.hi + 262144) { r.hi = Math.max(r.hi, e); of[s - i] = r; }
+    else runs.push(of[s - i] = last[plan.sTrk[s]] = { lo: a, hi: e, trk: plan.sTrk[s] });
+  }
+  await Promise.all(runs.map(async (r) => readAt(await fdOf(r.trk), r.buf = Buffer.allocUnsafe(r.hi - r.lo), r.lo)));
   for (let s = i, p = 0; s < j; s++) {
-    const size = plan.sSize[s];
+    const size = plan.sSize[s], r = of[s - i];
     out[p] = 0xa3; out.writeUInt32BE((0x10000000 | (size + 4)) >>> 0, p + 1);
     out[p + 5] = 0x80 | plan.sTrk[s]; out.writeInt16BE(plan.sMs[s] - plan.cTs[k], p + 6); out[p + 8] = plan.sKey[s] ? 0x80 : 0;
-    if (span) span.copy(out, p + 9, plan.sOff[s] - lo, plan.sOff[s] - lo + size);
-    else await readAt(fd, out.subarray(p + 9, p + 9 + size), plan.sOff[s]);
+    r.buf.copy(out, p + 9, plan.sOff[s] - r.lo, plan.sOff[s] - r.lo + size);
     p += 9 + size;
   }
   return out;
@@ -358,7 +392,8 @@ export function sendVmkv(req, res, plan, extra = {}) {
   res.on("close", () => { closed = true; });
   const write = (b) => new Promise((ok) => { if (closed) return ok(); if (res.write(b)) ok(); else { const done = () => { res.off("drain", done); res.off("close", done); ok(); }; res.on("drain", done); res.on("close", done); } });
   (async () => {
-    let fd = null, pos = start;
+    let pos = start;
+    const fds = new Map(), fdOf = (trk) => { const n = plan.byTime ? trk : 0; if (!fds.has(n)) fds.set(n, fsp.open(plan.file, "r")); return fds.get(n); };
     // 发 b（它在虚拟文件里从 v 开始）落在 [pos, end] 里的那一截
     const emit = async (b, v) => { if (v + b.length <= pos || v > end) return; const part = b.subarray(Math.max(0, pos - v), Math.min(b.length, end + 1 - v)); await write(part); pos += part.length; };
     try {
@@ -381,13 +416,12 @@ export function sendVmkv(req, res, plan, extra = {}) {
           if (v + one <= pos) { v += one; i++; continue; }   // 这个采样整个在要的范围前面
           let j = i, bytes = 0;
           while (j < to && bytes < cap && v + bytes <= end) bytes += 9 + plan.sSize[j++];
-          fd ??= await fsp.open(plan.file, "r");
-          await emit(await assemble(fd, plan, k, i, j, bytes), v);
+          await emit(await assemble(fdOf, plan, k, i, j, bytes), v);
           v += bytes; i = j; cap = 1 << 20;
         }
       }
       res.end();
     } catch { res.destroy(); }
-    finally { await fd?.close().catch(() => {}); }
+    finally { for (const f of fds.values()) f.then((x) => x.close()).catch(() => {}); }
   })();
 }

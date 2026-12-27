@@ -2301,6 +2301,56 @@ void main() {
     expect(c.dead, isTrue);
   });
 
+  test('播放器连着跳、服务器还没回应它就走了：上游的连接一条不剩地放掉', () async {
+    // 声音和画面隔得远的片子，播放器会在两处之间来回跳着读，一秒几十上百次。放不掉的话几秒就攒上千条，
+    // 把系统给的名额用光，之后哪一路都取不到数据
+    const big = 200 << 20;
+    final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => s.close(force: true));
+    var asked = 0;
+    final block = Uint8List(64 << 10);
+    s.listen((q) async {
+      asked++;
+      await Future<void>.delayed(const Duration(milliseconds: 60)); // 盘上找一下
+      final a = int.parse(RegExp(r'bytes=(\d+)-').firstMatch(q.headers.value('range') ?? 'bytes=0-')!.group(1)!);
+      final m = RegExp(r'bytes=\d+-(\d+)').firstMatch(q.headers.value('range') ?? '');
+      final b = m == null ? big - 1 : int.parse(m.group(1)!);
+      q.response
+        ..statusCode = 206
+        ..contentLength = b - a + 1
+        ..headers.set('content-range', 'bytes $a-$b/$big');
+      try {
+        for (var o = a; o <= b; o += block.length) {
+          q.response.add(b - o + 1 >= block.length ? block : Uint8List.sublistView(block, 0, b - o + 1));
+          await q.response.flush();
+        }
+        await q.response.close();
+      } catch (_) {}
+    });
+    final local = Uri.parse(MediaProxy.i.wrap('http://127.0.0.1:${s.port}/media/file/9/1.mp4'));
+    Future<Socket> ask(int at) async {
+      final c = await Socket.connect(local.host, local.port);
+      c.done.catchError((_) {});
+      c.add('GET ${local.path} HTTP/1.1\r\nHost: x\r\nRange: bytes=$at-\r\n\r\n'.codeUnits);
+      return c;
+    }
+
+    final first = await ask(0);
+    final got = Completer<void>();
+    first.listen((_) => got.isCompleted ? null : got.complete(), onError: (_) {});
+    await got.future; // 文件多大知道了
+    for (var i = 0; i < 40; i++) {
+      final c = await ask(20000000 + i * 3000000);
+      c.listen((_) {}, onError: (_) {});
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+      c.destroy();
+    }
+    first.destroy();
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect(asked, greaterThan(20), reason: '前提：这些请求真发到了服务器');
+    expect(s.connectionsInfo().active, lessThanOrEqualTo(1), reason: '人都走了，服务器那头不该还有没送完的');
+  });
+
   test('地址里的口令不对不给', () async {
     final bad = MediaProxy.i.wrap(url).replaceFirstMapped(RegExp(r'(:\d+/)[^/]+'), (m) => '${m[1]}nope');
     expect((await get(bad)).$1, 404);

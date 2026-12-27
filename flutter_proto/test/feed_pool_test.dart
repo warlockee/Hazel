@@ -77,6 +77,47 @@ void main() {
     await settle();
     await t.pump(const Duration(seconds: 3));
   });
+
+  testWidgets('放完自动切到下一部以后往回划：回得去，从头重放，不会马上又被切走', (t) async {
+    final fake = FakePlayers();
+    VideoPlayerPlatform.instance = fake;
+    final ctl = FeedController();
+    final seen = <int>[];
+    Future<void> settle([int rounds = 4]) async {
+      for (var i = 0; i < rounds; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: FeedView(api: api, films: films, active: true, controller: ctl, autoNext: true, onIndex: (i, _) => seen.add(i)))));
+    await settle(8);
+    final first = fake.opens.first.id;
+
+    for (final wait in [0, 12]) {
+      // 第 1 部放完：自动切到第 2 部
+      seen.clear();
+      fake.pos[first] = const Duration(seconds: 600);
+      fake.events[first]!.add(VideoEvent(eventType: VideoEventType.completed));
+      await settle(10);
+      expect(seen, [1], reason: '前提：放完自动切到了下一部');
+      await settle(wait);
+
+      // 马上划回来 / 停一会儿再划回来：之后播放器随便有点动静（这里是缓冲），都得留在第 1 部
+      ctl.jumpToIndex(0);
+      await settle(1);
+      fake.events[first]!.add(VideoEvent(eventType: VideoEventType.bufferingStart));
+      await settle(1);
+      fake.events[first]!.add(VideoEvent(eventType: VideoEventType.bufferingEnd));
+      await settle(10);
+      expect(seen, [1, 0], reason: '等了 $wait 轮再划回去：应该停在第 1 部');
+      expect(fake.pos[first], Duration.zero, reason: '从头重放');
+    }
+
+    await t.pumpWidget(const SizedBox());
+    await settle();
+    await t.pump(const Duration(seconds: 3));
+  });
 }
 
 bool _b64Has(String url, String part) {

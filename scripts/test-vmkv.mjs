@@ -4,6 +4,7 @@
 import http from "node:http"; import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { execFileSync, execFile } from "node:child_process";
 import { vmkvPlan, sendVmkv } from "../nas-backend/vmkv.mjs";
+import { sendWeave, weave } from "../nas-backend/weave.mjs";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hazel-vmkv-"));
 const fail = (m) => { console.error("✗ " + m); process.exit(1); };
 const run = (bin, args) => new Promise((res) => execFile(bin, args, { maxBuffer: 256e6 }, (err, stdout, stderr) => res({ err, stdout, stderr })));
@@ -17,6 +18,19 @@ const cases = {
   "HEVC + AC3": gen("hevc.mp4", ["-tag:v", "hvc1"], ["-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error:keyint=50"], ["-c:a", "ac3"]),
   "MP3": gen("mp3.mp4", [], undefined, ["-c:a", "libmp3lame"]),
 };
+// 声音和画面在文件里离得很远的（先放完画面再放声音）：要按时间重排，播放器一路顺着读就行，请求次数和正常的片子一样
+{
+  const near = gen("near.mp4", ["-s", "640x360", "-b:v", "3M"]), far = path.join(dir, "far.mp4");
+  const plan = await weave(near, { slice: 1e9, far: 0 });
+  const one = http.createServer((q, r) => sendWeave(q, r, plan)).listen(0); await new Promise((r) => one.once("listening", r));
+  fs.writeFileSync(far, Buffer.from(await (await fetch(`http://127.0.0.1:${one.address().port}/`)).arrayBuffer())); one.close();
+  const p = await vmkvPlan(far, "far-check");
+  if (!p?.byTime) fail("音画离得远的没有按时间重排");
+  let v = 0, worst = 0; for (let i = 0; i < p.sOff.length; i++) if (p.sTrk[i] === 1) v = p.sMs[i]; else worst = Math.max(worst, Math.abs(p.sMs[i] - v));
+  if (worst > 200) fail(`重排之后声音还是离画面 ${worst} 毫秒`);
+  if ((await vmkvPlan(near, "near-check")).byTime) fail("正常交错的不该重排");
+  cases["音画离得远"] = far;
+}
 // 已经是分片的、编码不认识的不该处理（服务端会改给原文件）
 if (await vmkvPlan(gen("frag.mp4", ["-movflags", "frag_keyframe+empty_moov"]), "frag")) fail("已经分片的文件不该处理");
 if (await vmkvPlan(gen("m4v.mp4", [], ["-c:v", "mpeg4"]), "m4v")) fail("不认识的视频编码不该处理");

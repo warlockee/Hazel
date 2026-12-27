@@ -1,29 +1,17 @@
-// 重排 MP4：有的 MP4 声音和画面在文件里离得很远（隔着几十 MB，甚至先放完所有画面再放声音）。自带 mpv 的 App 会另开一路读声音，
-// 浏览器不会：它来回跳着读，每跳一次就断开重来一次——跨洋的路上跳一次白等一趟、在路上的全作废，放 125 MB 的片段能下掉 800 MB。
+// 重排 MP4：有的 MP4 声音和画面在文件里离得很远（隔着几十 MB，甚至先放完所有画面再放声音）。App 那头拼虚拟 MKV 时顺带就排好了（见 vmkv.mjs），
+// 浏览器只认 MP4：不排的话它来回跳着读，每跳一次就断开重来一次——跨洋的路上跳一次白等一趟、在路上的全作废，放 125 MB 的片段能下掉 800 MB。
 // 这里不复制影片、不转码：读出索引，按时间把画面和声音每半秒一段交错排好，对外拼出一个等价的 MP4
 //   [ftyp][索引，偏移全部换成新位置的][mdat：半秒画面、半秒声音、半秒画面……]
 // 数据照新的先后从原文件里现取，磁盘上不存任何东西。挨得近的（绝大多数 MP4）不管，返回 null。
 import fsp from "node:fs/promises";
-import { MAX_MOOV, boxes, child, editShift, parseTrak, topBoxes, u32 } from "./vmkv.mjs";
+import { FAR, MAX_MOOV, apart, boxes, child, editShift, parseTrak, topBoxes, u32 } from "./vmkv.mjs";
 
 const SLICE = 0.5;               // 一段多少秒
-const FAR = 3 << 20;             // 同一时刻的画面和声音在文件里隔着这么远，才值得重排（浏览器往前多读两三 MB 不会断开重来）
 const KEEP = 6;
 
 const box = (type, ...parts) => { const n = parts.reduce((a, p) => a + p.length, 8), h = Buffer.alloc(8); h.writeUInt32BE(n, 0); h.write(type, 4, "latin1"); return Buffer.concat([h, ...parts], n); };
 const full = (rows, w) => { const b = Buffer.alloc(8 + rows.length * w); b.writeUInt32BE(rows.length, 4); return b; };
 const secs = (t, i) => t.dts[i] / t.timescale;
-
-/** 同一时刻，画面和声音在文件里最远隔多少字节 */
-function apart(v, a) {
-  let far = 0;
-  for (let i = 0, j = 0; i < v.n; i++) {
-    if (i && secs(v, i) - secs(v, i - 1) < 0) return 0;
-    while (j + 1 < a.n && secs(a, j + 1) <= secs(v, i)) j++;
-    if (i % 24 === 0) far = Math.max(far, Math.abs(v.off[i] - a.off[j]));
-  }
-  return far;
-}
 
 /** slice / far 给测试用：slice 很大 = 先放完一条轨道再放下一条（造一部「离得远」的片子） */
 export async function weave(file, { slice = SLICE, far = FAR } = {}) {

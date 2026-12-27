@@ -190,6 +190,10 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
         }
       });
     }
+    if (cur?.id != _shownId) {
+      _shownId = cur?.id;
+      if (cur != null) slots[cur.id]?.rewindIfEnded();
+    }
     for (final e in slots.entries) {
       e.value.setActive(_live && e.key == cur?.id);
     }
@@ -204,12 +208,15 @@ class DeskFeedState extends State<FeedView> with WidgetsBindingObserver {
     _warmTimer = Timer(Duration(milliseconds: FeedViewTiming.warmMs), () {
       if (!mounted || current?.id != cur?.id) return;
       for (final f in [nx, pv]) {
-        if (f != null && !slots.containsKey(f.id)) Slot.warm(widget.api, f);
+        if (f == null) continue;
+        slots.containsKey(f.id) ? slots[f.id]!.rewindIfEnded() : Slot.warm(widget.api, f);
       }
     });
     setState(() {});
   }
 
+  /// 屏幕上是哪一部：换过来的要是以前放完过的，从头放（见 feed.dart 的 _back）
+  int? _shownId;
   bool _endHandled = false;
   double _appliedSpeed = 1;
   void _onSlot() {

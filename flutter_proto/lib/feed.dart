@@ -493,6 +493,12 @@ class Slot extends ChangeNotifier {
     }
     // 播完：到结尾、或者在离结尾 2 秒内卡住超过 3 秒（有的片结尾时间戳不齐，播放器会停在那儿不报完成）
     final dur = duration;
+    final leaving = _leavingEnd;
+    if (leaving != null && (position < dur - 2 || now.difference(leaving).inSeconds >= 5)) {
+      _leavingEnd = null;
+      _stuckSince = now;
+    }
+    if (_leavingEnd != null) return;
     if (!ended && dur > 0 && !v.hasError && error == null) {
       final pos = position;
       // isCompleted 在播完后往回跳时还会保持 true，所以也要看位置
@@ -514,6 +520,20 @@ class Slot extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// 放完了、又离开过这一部（自动切到下一部之后再划回来）：退回开头，当成还没放过。
+  /// 不退的话它一直记着「放完了」，划回来播放器稍有动静就被当成又放完一次，马上又切走——人就回不去了
+  void rewindIfEnded() {
+    if (!ended) return;
+    ended = false;
+    _cutFrom = null;
+    _leaveEnd();
+    unawaited(ctl?.seekTo(Duration.zero));
+  }
+
+  /// 放完以后正往回跳：播放器报的位置还停在结尾，这时候不算「又放完了」。跳到位、或者等了 5 秒就照常判断
+  DateTime? _leavingEnd;
+  void _leaveEnd() => _leavingEnd = DateTime.now();
 
   bool get active => _active;
   void setActive(bool on) {
@@ -540,6 +560,7 @@ class Slot extends ChangeNotifier {
       // 播完后又往回跳了：从跳到的位置接着放；还停在结尾才从头重播
       if (position >= duration - 1) {
         _cutFrom = null; // 从头重播：之后的位置就是播放器说的
+        _leaveEnd();
         await c.seekTo(Duration.zero);
       }
     }
@@ -803,7 +824,10 @@ class Slot extends ChangeNotifier {
     _lastSeek = t;
     _cutFrom = null;
     final replay = ended && t < d - 1;
-    if (replay) ended = false;
+    if (replay) {
+      ended = false;
+      _leaveEnd();
+    }
     exactSeekNext = exact;
     await c.seekTo(Duration(milliseconds: (t * 1000).round()));
     exactSeekNext = false;
@@ -1218,6 +1242,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
         }
       });
     }
+    _back(cur);
     for (final e in slots.entries) {
       e.value.setActive(_live && e.key == cur?.id);
     }
@@ -1232,11 +1257,21 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
     _warmTimer = Timer(Duration(milliseconds: warmMs), () {
       if (!mounted || current?.id != cur?.id) return;
       for (final f in [next, prev]) {
-        if (f != null && !slots.containsKey(f.id)) Slot.warm(widget.api, f);
+        if (f == null) continue;
+        // 放完自动切走的那部：画面已经离开屏幕，悄悄退回开头，划回来第一帧就在
+        slots.containsKey(f.id) ? slots[f.id]!.rewindIfEnded() : Slot.warm(widget.api, f);
       }
     });
     _updatePip();
     setState(() {});
+  }
+
+  /// 换到了另一部：它要是以前放完过的，从头放（切走后还没来得及退回开头就划回来的，靠这里）
+  int? _shownId;
+  void _back(Film? cur) {
+    if (cur?.id == _shownId) return;
+    _shownId = cur?.id;
+    if (cur != null) slots[cur.id]?.rewindIfEnded();
   }
 
   bool _endHandled = false;

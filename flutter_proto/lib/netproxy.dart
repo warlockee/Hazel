@@ -2552,6 +2552,13 @@ class MediaProxy {
           r.broke = true;
           throw const HttpException('后面的取不到');
         }
+        // 等服务器回应的这一会儿，播放器已经走了：当场断开。不能指望下面的 it.cancel()——一次都没读过的 StreamIterator
+        // 取消了等于没取消，它根本没碰过那条连接。播放器来回跳着读的片子（声音和画面隔得远）几秒就这样攒上千条，
+        // 系统给的名额用光以后哪一路都取不到数据，一直转圈
+        if (gone) {
+          u.listen((_) {}).cancel().catchError((_) {});
+          break;
+        }
         final seg = _Seg(pos, _segCap, own: true);
         r.segs.add(seg);
         _trim(r);
