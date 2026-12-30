@@ -761,7 +761,12 @@ class MediaProxy {
   /// App 现在在不在前台（由 main.dart 接上；测速工具里没有前后台，一直算在）
   bool Function() foreground = () => true;
 
-  /// 计时探针（测速工具用，App 里是 null）：每个关键时刻叫一次
+  /// 每台服务器现在的状况，一行（出了事记进诊断，见 diag.dart）：来回多久、一个请求最久等多久、几条闲着的连接、几轮正在取；
+  /// 播放器开着几个请求。不带地址
+  String brief() => 'readers=${_res.values.fold(0, (n, r) => n + r.serving)} broke=${_res.values.where((r) => r.broke).length} served=$served split=${_split.length} '
+      '${_origins.values.map((o) => '[rtt=${o.rtt} turn=${o.turn} lag=${o.lag} pull=${o.pull}${o.mux ? ' mux' : ''} idle=${o.pool.idle} live=${o.live.length} deaths=${o.deaths}]').join(' ')}';
+
+  /// 计时探针（测速工具用；App 里接到诊断的环形记录上，见 diag.dart）：每个关键时刻叫一次
   static void Function(String what)? trace;
 
   /// 用户的手指 / 鼠标落到了这部片上：列表里带了播放地址的，先把片头取回来

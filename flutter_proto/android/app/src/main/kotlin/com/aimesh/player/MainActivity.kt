@@ -2,6 +2,7 @@ package com.aimesh.player
 
 import android.Manifest
 import android.app.ActivityManager
+import android.app.PendingIntent
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.pm.PackageManager
@@ -16,6 +17,7 @@ import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.OpenableColumns
@@ -43,6 +45,8 @@ private const val PIP_TOGGLE = "com.aimesh.player.PIP_TOGGLE"
 private const val ASK_VIDEO = 4102
 private const val ASK_WRITE = 4104
 private const val DELETE = 4105
+private const val EXTERNAL_DOCS = "com.android.externalstorage.documents"
+private const val MEDIA_DOCS = "com.android.providers.media.documents"
 
 class MainActivity : FlutterActivity() {
     private val diagPrefs get() = getSharedPreferences("hazel_diag", Context.MODE_PRIVATE)
@@ -442,6 +446,20 @@ class MainActivity : FlutterActivity() {
     /** 系统弹的框（删除确认、改名确认 / 写权限）等回话：点了同意是 true */
     private var deleteAnswered: ((Boolean) -> Unit)? = null
 
+    /** 让系统问一声。有的文件它不肯问（没进媒体库的）：走 no，别留下一个没人答的，害得后面的也都改不了 */
+    private fun systemAsks(ask: () -> PendingIntent, no: (Throwable) -> Unit, then: (Boolean) -> Unit) {
+        deleteAnswered?.invoke(false)
+        deleteAnswered = null
+        try {
+            val sender = ask().intentSender
+            deleteAnswered = then
+            startIntentSenderForResult(sender, DELETE, null, 0, 0, 0)
+        } catch (e: Exception) {
+            deleteAnswered = null
+            no(e)
+        }
+    }
+
     /**
      * 删掉这几个视频，回真的删掉了的那几个地址（在系统的框里点了取消就是空的）。
      * 系统自己不问的（安卓 10 及以前、别的应用给的文档），sure 不为真就先回 "ask"，由 Dart 那边问过再来一次。
@@ -467,13 +485,11 @@ class MainActivity : FlutterActivity() {
             runOnUiThread { if (gone.isEmpty()) result.error("native", "delete", null) else result.success(gone) }
         }.start()
         if (media.isEmpty()) { others(); return }
-        deleteAnswered?.invoke(false)
         if (Build.VERSION.SDK_INT >= 30) {
-            deleteAnswered = { ok ->
+            systemAsks({ MediaStore.createDeleteRequest(contentResolver, media.values.toList()) }, { result.error("native", "delete", it.toString()) }) { ok ->
                 if (ok) gone.addAll(media.keys)
                 if (ok) others() else result.success(gone)
             }
-            startIntentSenderForResult(MediaStore.createDeleteRequest(contentResolver, media.values.toList()).intentSender, DELETE, null, 0, 0, 0)
             return
         }
         // 安卓 10 也有「让系统问一声再删」的办法，但它只删媒体库里的记录、文件还留在盘上（模拟器上试过）：
@@ -486,6 +502,7 @@ class MainActivity : FlutterActivity() {
         }.start()
         if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) go()
         else {
+            deleteAnswered?.invoke(false)
             deleteAnswered = { ok -> if (ok) go() else result.success(gone) }
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), ASK_WRITE)
         }
@@ -497,12 +514,32 @@ class MainActivity : FlutterActivity() {
      */
     private fun renameVideo(uri: String, name: String, result: MethodChannel.Result) {
         val u = Uri.parse(uri)
+        // 安卓 10 及以前：自己改文件（和删除一样要写权限）。先要到权限——没有它连文件在哪都问不出来
+        if (Build.VERSION.SDK_INT < 30 && u.authority in setOf(MediaStore.AUTHORITY, EXTERNAL_DOCS, MEDIA_DOCS) &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            deleteAnswered?.invoke(false)
+            deleteAnswered = { ok -> if (ok) renameVideo(uri, name, result) else result.success(null) }
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), ASK_WRITE)
+            return
+        }
         val media = if (u.authority == MediaStore.AUTHORITY) u
-            else if (Build.VERSION.SDK_INT >= 30 && DocumentsContract.isDocumentUri(this, u)) try { MediaStore.getMediaUri(this, u) } catch (_: Exception) { null }
-            else null
+            else if (!DocumentsContract.isDocumentUri(this, u)) null
+            else if (Build.VERSION.SDK_INT >= 30) try { MediaStore.getMediaUri(this, u) } catch (_: Exception) { null }
+            else mediaOfDocument(u)
         fun fail(e: Throwable? = null) = runOnUiThread { result.error("native", "rename", e?.toString()) }
         fun done(at: String, n: String) = runOnUiThread { result.success(mapOf("uri" to at, "name" to n)) }
         if (media == null) {
+            // 安卓 10 及以前、没进媒体库的（带 .nomedia 的文件夹里）：也自己改，往后就认这个文件
+            val own = if (Build.VERSION.SDK_INT < 30) fileOfDocument(u) else null
+            if (own != null) {
+                val new = File(own.parentFile, name)
+                if (new.exists() && !name.equals(own.name, ignoreCase = true)) { result.success(mapOf("taken" to true)); return }
+                Thread {
+                    if (!moveTo(own, new)) fail()
+                    else { moveSubtitles(own, new); done(Uri.fromFile(new).toString(), name) }
+                }.start()
+                return
+            }
             Thread {
                 try {
                     val to = DocumentsContract.renameDocument(contentResolver, u, name)
@@ -519,43 +556,95 @@ class MainActivity : FlutterActivity() {
         val to = from?.parentFile?.let { File(it, name) }
         // 只改大小写时，存储卡不分大小写，「新名字」就是它自己
         if (to != null && to.exists() && !name.equals(from.name, ignoreCase = true)) { result.success(mapOf("taken" to true)); return }
-        deleteAnswered?.invoke(false)
         if (Build.VERSION.SDK_INT >= 30) {
-            deleteAnswered = { ok ->
+            systemAsks({ MediaStore.createWriteRequest(contentResolver, listOf(media)) }, ::fail) { ok ->
                 if (!ok) result.success(null)
                 else Thread {
                     try {
-                        contentResolver.update(media, ContentValues().apply { put(MediaStore.Video.Media.DISPLAY_NAME, name) }, null, null)
+                        fun call(n: String) = contentResolver.update(media, ContentValues().apply { put(MediaStore.Video.Media.DISPLAY_NAME, n) }, null, null)
+                        // 只改大小写：媒体库当它没变、不肯改。先改成别的，再改成要的；第二步没成就改回去
+                        if (from != null && name.equals(from.name, ignoreCase = true)) {
+                            call(between(name))
+                            try { call(name) } catch (e: Exception) { call(from.name); throw e }
+                        } else call(name)
                         // 系统可能自己又添了点什么：以它记下的为准
                         val now = contentResolver.query(media, arrayOf(MediaStore.Video.Media.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
                         if (now == null || now == from?.name) fail() else done(uri, now)
                     } catch (e: Exception) { fail(e) }
                 }.start()
             }
-            startIntentSenderForResult(MediaStore.createWriteRequest(contentResolver, listOf(media)).intentSender, DELETE, null, 0, 0, 0)
             return
         }
-        // 安卓 10 及以前：自己改文件，再把媒体库里那一条改过来（和删除一样要写权限）
-        fun go() = Thread {
+        // 安卓 10 及以前：自己改文件，再把媒体库里那一条改过来
+        Thread {
             try {
-                if (from == null || to == null || !from.renameTo(to)) fail()
+                if (from == null || to == null || !moveTo(from, to)) fail()
                 else {
+                    moveSubtitles(from, to)
                     @Suppress("DEPRECATION")
                     contentResolver.update(media, ContentValues().apply {
                         put(MediaStore.Video.Media.DATA, to.path)
                         put(MediaStore.Video.Media.DISPLAY_NAME, name)
                         put(MediaStore.Video.Media.TITLE, to.nameWithoutExtension)
                     }, null, null)
-                    done(uri, name)
+                    // 选文件选来的地址里带着文件名（externalstorage 的），改完就作废了：换成媒体库里的
+                    done(if (u.authority == EXTERNAL_DOCS) media.toString() else uri, name)
                 }
             } catch (e: Exception) { fail(e) }
         }.start()
-        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) go()
-        else {
-            deleteAnswered = { ok -> if (ok) go() else result.success(null) }
-            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), ASK_WRITE)
-        }
     }
+
+    /**
+     * 安卓 10 及以前：文件选择器给的文档地址，对应媒体库里的哪一条；不在媒体库里是 null。
+     * 不走系统的 renameDocument：安卓 9 上它不是改不了（「最近」里选的），就是文件改了却报没改成、媒体库还留着旧的那条。
+     */
+    private fun mediaOfDocument(u: Uri): Uri? = try {
+        val all = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        val (kind, rest) = DocumentsContract.getDocumentId(u).split(":", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        when {
+            u.authority == MEDIA_DOCS && kind == "video" -> ContentUris.withAppendedId(all, rest.toLong())
+            else -> fileOfDocument(u)?.let { f ->
+                @Suppress("DEPRECATION")
+                contentResolver.query(all, arrayOf(MediaStore.Video.Media._ID), "${MediaStore.Video.Media.DATA} = ?", arrayOf(f.path), null)
+                    ?.use { if (it.moveToFirst()) ContentUris.withAppendedId(all, it.getLong(0)) else null }
+            }
+        }
+    } catch (_: Exception) { null }
+
+    /** 文件选择器里从「内部存储」选来的：地址里就写着文件在哪。别处来的是 null */
+    private fun fileOfDocument(u: Uri): File? = try {
+        val id = DocumentsContract.getDocumentId(u)
+        @Suppress("DEPRECATION")
+        if (u.authority == EXTERNAL_DOCS && id.startsWith("primary:")) File(Environment.getExternalStorageDirectory(), id.substring(8)).takeIf { it.isFile } else null
+    } catch (_: Exception) { null }
+
+    private fun between(name: String) = name.substringBeforeLast('.') + "~" + (System.currentTimeMillis() % 100000) + "." + name.substringAfterLast('.')
+
+    /** 只改大小写时，存储卡上直接改不起作用（回说成了，名字没变）：借一个别的名字过一下；第二步没成就改回去 */
+    private fun moveTo(from: File, to: File): Boolean {
+        if (!from.name.equals(to.name, ignoreCase = true)) return from.renameTo(to)
+        val mid = File(from.parentFile, between(to.name))
+        if (!from.renameTo(mid)) return false
+        if (mid.renameTo(to)) return true
+        mid.renameTo(from)
+        return false
+    }
+
+    /** 旁边跟着它的字幕（片名.srt、片名.zh.ass）一起改，和电脑、iPhone 上一样（见 lib/movefile.dart）。改不动的留着 */
+    private fun moveSubtitles(from: File, to: File) = try {
+        val subs = setOf("srt", "ass", "ssa", "vtt", "sub", "idx", "sup", "smi", "lrc")
+        val films = setOf("mp4", "m4v", "mov", "mkv", "webm", "avi", "ts", "m2ts", "mts", "wmv", "flv", "mpg", "mpeg", "3gp", "rmvb", "rm", "vob", "asf", "ogv")
+        val base = from.nameWithoutExtension
+        val names = from.parentFile?.list().orEmpty()
+        val others = names.filter { it != from.name && it != to.name && it.substringAfterLast('.', "").lowercase() in films }.map { it.substringBeforeLast('.') }
+        for (n in names) {
+            if (!n.startsWith("$base.") || n.substringAfterLast('.').lowercase() !in subs) continue
+            // 也是别的片子的字幕（同名不同格式、或者名字更长的那部）：不动
+            if (others.any { it.length >= base.length && n.startsWith("$it.") }) continue
+            val s = File(to.parentFile, to.nameWithoutExtension + n.substring(base.length))
+            if (!s.exists() || s.name.equals(n, ignoreCase = true)) moveTo(File(from.parentFile, n), s)
+        }
+    } catch (_: Exception) { }
 
     private fun updateDir() = File(cacheDir, "updates").apply { mkdirs() }
 

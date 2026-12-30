@@ -107,9 +107,12 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
     if (!mounted) return;
     final card = _cards.remove(r.from);
     if (card != null) _cards[r.to] = card.then((m) => {...m, 'name': r.name});
+    final rows = [for (final v in videos ?? const <Map>[]) if ('${v['uri']}' == r.from) v];
+    // 从「打开文件」选来的，地址和列表里的不是同一个，对不上：重新读一遍
+    if (rows.isEmpty && videos != null) unawaited(_load(ask: false));
     setState(() {
-      for (final v in videos ?? const <Map>[]) {
-        if ('${v['uri']}' == r.from) v..['uri'] = r.to..['name'] = r.name;
+      for (final v in rows) {
+        v..['uri'] = r.to..['name'] = r.name;
       }
       if (picked?.contains(r.from) == true) picked = null;
     });
@@ -222,7 +225,9 @@ class _LocalHomeState extends State<LocalHome> with WidgetsBindingObserver {
     return PopScope(
       canPop: sel == null,
       onPopInvokedWithResult: (did, _) {
-        if (did) return;
+        // 这一页一直留在底下：在别的标签页上按返回，它也会收到一声。没在挑东西就不关它的事——
+        // 别记成「这一下已经用掉了」，不然外壳就不理这次返回了
+        if (did || sel == null) return;
         setState(() => picked = null);
         backConsumedAt = DateTime.now();
       },

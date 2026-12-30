@@ -27,7 +27,7 @@ void main() {
     t.view.physicalSize = const Size(1200, 780);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(navigatorKey: navKey, theme: buildDeskTheme(true), home: const DeskOutside(child: Landing())));
+    await t.pumpWidget(MaterialApp(navigatorKey: navKey, theme: buildDeskTheme(true), home: DeskOutside(page: (nav) => Landing(nav: nav))));
     await t.pump(const Duration(milliseconds: 300));
   }
 

@@ -71,13 +71,15 @@ class SceneHeader extends StatelessWidget {
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: SizedBox(
         height: h,
-        child: Stack(fit: StackFit.expand, children: [
+        child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
           if (painting) GestureDetector(onTap: onTap, child: Painting(art: art)),
           IgnorePointer(child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, math.min(56 / h, 0.22), math.max(up(140), 0.45), up(51), 1], colors: [bg.withValues(alpha: isDesktop ? 0 : 0.6), bg.withValues(alpha: 0), bg.withValues(alpha: 0), bg.withValues(alpha: 0.72), bg]),
             ),
           )),
+          // 画的高度常带小数，最底下那一行像素画盖满了、渐变只盖了一部分，会漏出一条花花绿绿的细线：用底色压住（底下探出去一点）
+          Positioned(left: 0, right: 0, bottom: -1, height: 2, child: IgnorePointer(child: ColoredBox(color: bg))),
           Positioned(left: 16 + pad.left, right: 16 + pad.right, bottom: 6, child: IgnorePointer(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Brand.title(size, th.colorScheme.onSurface)))),
           if (back) Positioned(left: 8 + pad.left, top: top + 6, child: on(const BackButton())),
           Positioned(right: 8 + pad.right, top: top + 6, child: on(Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: actions))),

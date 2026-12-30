@@ -811,16 +811,20 @@ function sendFile(req, res, file, ctype, extra = {}) {
 const FIRST_READ = 64 << 10;
 
 /* 崩溃报告：应用崩溃 / 被系统杀掉后，下次打开时把系统记录的退出原因和崩溃前的诊断日志发上来。
+ * 播放诊断（带 events 的）：出了事的（跳转很久、打不开、放着不动，文件名以 -slow 结尾）和平时的流水（iPhone / iPad，-play）。
+ * 三种各留最近的一批，流水再多也挤不掉出事的那几份。
  * 只收不给：任何已登录设备都能交，但接口不提供读取；查看靠登录服务器看 DATA_DIR/diag/ 下的文件。 */
 const DIAG_DIR = path.join(DATA_DIR || CACHE_DIR, "diag");
 const DIAG_MAX_BYTES = 1024 * 1024;
-const DIAG_KEEP = 200;
+const DIAG_KEEP = 100;
 function saveDiag(report, entry) {
   fs.mkdirSync(DIAG_DIR, { recursive: true });
   const who = String(entry?.id || "anon").replace(/[^\w-]/g, "").slice(0, 24) || "anon";
-  const name = `${new Date().toISOString().replace(/[:.]/g, "-")}-${who}.json`;
+  const kindOf = (f) => /-(slow|play)\.json$/.exec(f)?.[1] || "";
+  const kind = Array.isArray(report.events) ? (report.trouble ? "slow" : "play") : "";
+  const name = `${new Date().toISOString().replace(/[:.]/g, "-")}-${who}${kind && `-${kind}`}.json`;
   fs.writeFileSync(path.join(DIAG_DIR, name), JSON.stringify({ received: new Date().toISOString(), device: { id: entry?.id || "", name: entry?.name || "" }, report }, null, 1));
-  const files = fs.readdirSync(DIAG_DIR).filter((f) => f.endsWith(".json")).sort();
+  const files = fs.readdirSync(DIAG_DIR).filter((f) => f.endsWith(".json") && kindOf(f) === kind).sort();
   for (const f of files.slice(0, Math.max(0, files.length - DIAG_KEEP))) fs.rmSync(path.join(DIAG_DIR, f), { force: true });
   return name;
 }
@@ -1084,7 +1088,7 @@ const server = http.createServer(async (req, res) => {
       try { report = JSON.parse(Buffer.concat(chunks).toString() || "null"); } catch { return sendJson(res, { status: 0, msg: "报告不是 JSON" }, 400); }
       if (!report || typeof report !== "object") return sendJson(res, { status: 0, msg: "报告为空" }, 400);
       const name = saveDiag(report, req.entry);
-      console.log(`[diag] 收到崩溃报告 ${name}`);
+      console.log(`[diag] 收到${/-(slow|play)\.json$/.test(name) ? "播放诊断" : "崩溃报告"} ${name}`);
       return sendJson(res, { status: 1, data: { ok: true } });
     }
     if (req.method === "POST" && url.pathname === "/api/edge/request") {

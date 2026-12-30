@@ -85,13 +85,21 @@ func (x *tester) dial(t *testing.T, id, secret, sid string, fix func(*offer)) (*
 	c.dc, _ = pc.CreateDataChannel("http", nil)
 	c.sy, _ = pc.CreateDataChannel("sync", nil)
 	c.st = make(chan map[string]any, 256)
-	c.sy.OnMessage(func(m webrtc.DataChannelMessage) {
+	no, seq := false, 0.0
+	down, _ := pc.CreateDataChannel("state", &webrtc.DataChannelInit{Ordered: &no})
+	var mu sync.Mutex
+	got := func(m webrtc.DataChannelMessage) { // 和网页一样：同一条会来几遍，也可能旧的后到
 		var v map[string]any
 		json.Unmarshal(m.Data, &v)
-		if v["t"] == "state" {
+		mu.Lock()
+		defer mu.Unlock()
+		if n, _ := v["seq"].(float64); v["t"] == "state" && n > seq {
+			seq = n
 			c.st <- v
 		}
-	})
+	}
+	c.sy.OnMessage(got)
+	down.OnMessage(got)
 	c.dc.OnOpen(func() { close(c.open) })
 	c.dc.OnClose(func() { close(c.gone) })
 	c.dc.OnMessage(func(m webrtc.DataChannelMessage) { c.in <- m })

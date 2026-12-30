@@ -46,7 +46,7 @@ class Native {
     _ch.invokeMethod('pipBreak').catchError((_) {});
   }
 
-  /// iPhone / iPad：发热、耗电的几个数（iosdiag 每分钟记一笔）：cpu 用掉的秒数、up 开机多久、heat 0～3（系统说的热不热）、cpuDraw 是不是在用 CPU 画
+  /// iPhone / iPad：发热、耗电的几个数（diag 每分钟记一笔）：cpu 用掉的秒数、up 开机多久、heat 0～3（系统说的热不热）、cpuDraw 是不是在用 CPU 画
   static Future<Map> vitals() async {
     try {
       return await _ch.invokeMethod<Map>('vitals') ?? const {};
@@ -94,7 +94,7 @@ class Native {
     }
   }
 
-  /// 原生那边想记一笔的（iPhone / iPad 的诊断记录，见 iosdiag.dart）
+  /// 原生那边想记一笔的（iPhone / iPad 的诊断记录，见 diag.dart）
   static void Function(String line)? diagLog;
 
   static bool _listening = false;

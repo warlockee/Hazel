@@ -19,7 +19,7 @@ import 'desktop/shell.dart';
 import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
 import 'feed.dart';
-import 'iosdiag.dart';
+import 'diag.dart';
 import 'licenses.dart';
 import 'home.dart';
 import 'invite.dart';
@@ -55,7 +55,7 @@ Future<void> main() async {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
   await Tunnel.init();
-  IosDiag.init();
+  Diag.init();
   await Store.i.load();
   await smokeLogin();
   // 播放器和服务端之间的本机代理：连接常热、提前取片头（见 netproxy.dart）。起不来就算了，播放照旧直连
@@ -133,7 +133,7 @@ class Gate extends StatelessWidget {
       final api = Store.i.api;
       if (isDesktop) {
         return api == null
-            ? const DeskOutside(child: Landing())
+            ? DeskOutside(page: (nav) => Landing(nav: nav))
             : DeskShell(key: ValueKey(api.token), api: api);
       }
       return api == null ? const Landing() : Shell(key: ValueKey(api.token), api: api);
@@ -144,48 +144,57 @@ class Gate extends StatelessWidget {
 /* ───────────── 没进任何服务器时：「本机」和「远端」两页，远端那页选一台服务器进去（或者添加一台） ───────────── */
 
 class Landing extends StatefulWidget {
-  const Landing({super.key});
+  const Landing({super.key, this.nav});
+  /// 电脑上由外壳的侧边栏换标签，底下没有标签栏；手机上不给，自己管
+  final OutsideNav? nav;
   @override
   State<Landing> createState() => _LandingState();
 }
 
 class _LandingState extends State<Landing> {
-  bool connect = false;
+  late final nav = widget.nav ?? OutsideNav();
   /// 输码页要连哪台：连过的那台（连接码失效了，重新输）；空 = 新添一台，地址由邀请链接带进来或者用户自己填。
   /// 以前新添时带出的是上一回连的那台：想换一台的人看到的还是老地址，只输连接码就连错了地方
-  String connectTo = '';
-  // 刚从一台服务器退出来（切换 / 断开）：停在「远端」让人接着选
-  int tab = Store.i.wantRemote ? 0 : 3;
+  String? connectTo = '';
   final _exit = _BackToExit();
 
   @override
   void initState() {
     super.initState();
+    nav; // 先记下停在哪一页，再清
+    _hold();
     Store.i.wantRemote = false;
-    Store.i.addListener(_onStore);
+    Store.i.addListener(_changed);
+    nav.addListener(_changed);
   }
 
   @override
   void dispose() {
-    Store.i.removeListener(_onStore);
+    Store.i.removeListener(_changed);
+    nav.removeListener(_changed);
+    if (widget.nav == null) nav.dispose();
     super.dispose();
   }
 
-  void _onStore() {
-    if (mounted) setState(() {});
+  void _changed() {
+    if (!mounted) return;
+    _hold();
+    setState(() {});
+  }
+
+  /// 邀请被输码页取走之后 pendingInvite 就空了。电脑上标题栏、侧边栏还都点得到，换个深浅色也会重画到这里：
+  /// 记住人还在输码，别把那一页（和上面报的错）弄没了
+  void _hold() {
+    if (widget.nav == null || Store.i.pendingInvite == null) return;
+    connectTo = null;
+    nav.connect = true;
   }
 
   @override
   Widget build(BuildContext context) {
     // 点了邀请链接、或者连接码失效被退回来：直接到输码页
-    final st = Store.i;
-    if (connect || st.pendingInvite != null || st.gateNotice != null) {
-      return LoginPage(server: connect ? connectTo : null, onBack: () {
-        st.gateNotice = null;
-        setState(() => connect = false);
-      });
-    }
-    const barH = 60.0;
+    if (nav.login) return LoginPage(server: nav.connect ? connectTo : null, onBack: nav.closeLogin);
+    final tab = nav.tab, desk = widget.nav != null, barH = desk ? 0.0 : 60.0;
     // 返回键和进了服务器之后一样：先回「本机」，在本机再按一次才退出
     return PopScope(
       canPop: false,
@@ -195,7 +204,7 @@ class _LandingState extends State<Landing> {
         await Future<void>.delayed(Duration.zero);
         if (backJustConsumed || !mounted || OpeningArt.back()) return;
         if (tab != 3) {
-          setState(() => tab = 3);
+          nav.go(3);
         } else {
           _exit.press();
         }
@@ -203,19 +212,19 @@ class _LandingState extends State<Landing> {
       child: Scaffold(
       body: CoverStage(
         here: tab == 3,
-        bar: _TabBar(tab: tab, onTab: (t) => setState(() => tab = t), height: barH, overVideo: false),
+        bar: desk ? null : _TabBar(tab: tab, onTab: nav.go, height: barH, overVideo: false),
         // 页面序号和进了服务器之后一样（0 远端 · 1 搜索 · 2 我的 · 3 本机），底部四个标签的位置不变
         child: IndexedStack(index: tab, children: [
           ServerChooser(
             bottomInset: barH,
-            onAdd: ([server]) => setState(() {
+            onAdd: ([server]) {
               connectTo = server ?? '';
-              connect = true;
-            }),
+              nav.openLogin();
+            },
           ),
-          _Outside(art: Art.cafe, title: L.search, text: L.outsideSearch, onRemote: () => setState(() => tab = 0)),
-          _Outside(art: Art.blossom, title: L.tabMe, text: L.outsideMe, onRemote: () => setState(() => tab = 0)),
-          const LocalHome(embedded: true, bottomInset: barH),
+          _Outside(art: Art.cafe, title: L.search, text: L.outsideSearch, onRemote: () => nav.go(0)),
+          _Outside(art: Art.blossom, title: L.tabMe, text: L.outsideMe, onRemote: () => nav.go(0)),
+          LocalHome(embedded: true, bottomInset: barH),
         ]),
       ),
       ),
@@ -373,7 +382,7 @@ class _LoginPageState extends State<LoginPage> {
           autofocus: true,
           keyboardType: TextInputType.url,
           autocorrect: false,
-          decoration: InputDecoration(hintText: L.serverAddrHint, helperText: L.serverAddrHelp),
+          decoration: InputDecoration(hintText: L.serverAddrHint, helperText: L.serverAddrHelp, helperMaxLines: 3),
           onSubmitted: (t) => Navigator.pop(ctx, t),
         ),
         actions: [

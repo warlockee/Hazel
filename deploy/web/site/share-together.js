@@ -10,12 +10,12 @@ export class Together {
   constructor(link, player, box, screen) {
     Object.assign(this, { link, player, v: player.v, box, screen, st: null, on: false, off: 0, best: 1e9, mine: 0, stalled: false, jumped: 0, turned: 0, no: false });
     const v = this.v; let n = 0;
-    link.onsync = (ch, early) => this.use(ch, early); if (link.sync) this.use(link.sync, link.syncEarly);
+    link.onsync = (h) => this.use(h); if (link.sync) this.use(link.sync);
     setInterval(() => { if (n++ < 8 || n % 4 === 0) this.ping(); }, 250); setInterval(() => this.tick(), 100);
     // 切去别的 App：不拖着大家等，回来自己追上
     document.addEventListener("visibilitychange", () => { if (!this.on) return; if (document.hidden) { this.stalled = false; this.say({ t: "ready" }); } else this.fresh = true; });
     this.saw = v.paused; for (const e of ["play", "pause", "emptied"]) v.addEventListener(e, () => { this.saw = v.paused; });
-    v.addEventListener("play", () => this.hand("play")); v.addEventListener("pause", () => this.hand("pause"));
+    v.addEventListener("play", () => { this.held = false; this.hand("play"); }); v.addEventListener("pause", () => this.hand("pause"));
     v.addEventListener("seeking", () => { clearTimeout(this.seekT); if (this.on && !(Math.abs(v.currentTime - this.player.exact) < 0.05) && performance.now() - (this.player.mine || 0) > 400) this.seekT = setTimeout(() => { this.seekT = 0; this.hand("seek", true); }, 130); else this.seekT = 0; }); // 正拖着：先别去纠正它
     // iPhone 退出全屏会顺手暂停，不算人按的。有的 App 只许全屏放：在那里退出全屏就是不看了，算暂停；不然刚退出来又被拽回全屏，永远点不到「退出一起看」
     v.addEventListener("webkitendfullscreen", () => { if (matchMedia("(-webkit-video-playable-inline)").matches) this.left = performance.now(); });
@@ -27,17 +27,19 @@ export class Together {
   /** 接下来这一小会儿的变化是程序弄的 */
   me() { this.mine = performance.now(); }
   own() { return performance.now() - Math.max(this.mine, this.player.mine || 0) < 400; }
-  use(ch, early = []) {
-    this.ch = ch; this.best = 1e9; ch.onmessage = (e) => { this.link.heard = performance.now(); this.hear(JSON.parse(e.data)); };
+  /** sy：我说的话和对钟；st：服务器说的状态，丢一条不耽误后面的 */
+  use({ sy: ch, st, early }) {
+    const got = (e) => { if (this.ch !== ch) return; this.link.heard = performance.now(); this.hear(JSON.parse(e.data)); };
+    this.ch = ch; this.best = 1e9; this.seq = 0; ch.onmessage = st.onmessage = got;
     const hi = () => { this.ping(); if (!this.on) return; this.stalled = false; this.enter(this.st); };
     if (ch.readyState === "open") hi(); else ch.onopen = hi; // 断线回来：没别人就按我这边的来，有别人就跟上
     for (let i = 0; i < 6; i++) setTimeout(() => this.ping(), i * 80);
-    queueMicrotask(() => early.forEach((e) => ch.onmessage(e)));
+    queueMicrotask(() => early.forEach(got));
   }
   enter(s) { this.say({ t: "join", pos: this.v.currentTime, playing: s?.playing ?? !this.v.paused }); }
   hear(m) {
     if (m.t === "pong") { const rtt = this.wall() - m.c; this.best *= 1.02; if (rtt <= this.best) { this.best = rtt; this.off = m.s + rtt / 2 - this.wall(); } return; }
-    if (m.t !== "state") return;
+    if (m.t !== "state" || m.seq <= this.seq) return; this.seq = m.seq; // 同一条会来几遍，也可能旧的后到
     const was = this.st; this.st = m; if (this.on && !m.in) this.enter(was); // 刚连上那一下，服务器可能还没登记我就收到了「进房间」，那句会被丢掉。多说一遍没关系
     if (this.on && m.in) {
       const solo = m.peers <= 1 && (!was || was.peers <= 1); if (!solo) this.fresh = true;
@@ -64,7 +66,7 @@ export class Together {
   go(pos) { this.me(); this.jumped = this.seekAt = performance.now(); this.player.exact = pos; this.v.currentTime = pos; }
   // 还没放起来又叫停（等对方加载）也算 play() 失败，那不是不许出声，别去关声音
   play() { this.me(); this.v.play().catch((e) => { if (e.name === "AbortError") return; this.v.muted = true; this.me(); this.v.play().then(() => (this.player.snd.hidden = false)).catch(() => {}); }); }
-  pause() { this.me(); this.v.pause(); }
+  pause() { this.me(); if (!this.v.paused) this.held = true; this.v.pause(); } // held：是这里停的，不是人停的
   ahead() { const v = this.v; for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.1 && v.buffered.end(i) > v.currentTime) return v.buffered.end(i) - v.currentTime; return 0; }
   tick() {
     const v = this.v, s = this.st, t = performance.now(); if (!this.on || !s?.in || !v.duration || !this.player.shown || this.seekT) return;
@@ -73,6 +75,7 @@ export class Together {
     const want = this.at(s), d = v.currentTime - want;
     if (s.peers <= 1 && !s.waiting) { // 房间里就我一个：普通播放器怎么放就怎么放，只把「放到哪了」记准，后来的人好对上
       this.stalled = false; this.low = 0; this.rate(1); this.drift = 0; this.fresh = false;
+      if (s.playing && v.paused && this.held) return this.play(); // 刚才停着是在等对方，对方走了就接着放。当成人按的暂停报上去，对方回来也一直停着
       if (!v.seeking && v.readyState >= 3 && (Math.abs(d) > 0.3 || s.playing === v.paused) && t - (this.told || 0) > 1000 && !this.own()) { this.told = t; s.pos = v.currentTime; s.at = this.now(); s.playing = !v.paused; this.say({ t: s.playing ? "play" : "pause", pos: s.pos, quiet: true }); }
       return;
     }

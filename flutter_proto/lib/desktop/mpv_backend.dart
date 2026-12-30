@@ -22,7 +22,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-import '../iosdiag.dart';
+import '../diag.dart';
 import '../api.dart' show appName;
 import '../netproxy.dart';
 import '../awake.dart';
@@ -66,9 +66,10 @@ PlayStat playStatFor(String url) {
 /// 没有声音设备（→ 静音照放）。这些不能让整部片判成「无法加载」。
 /// 「Could not open codec」：手机的系统解码器不认这种编码（比如 AVI 里的旧 mpeg4），mpv 紧接着会换软件解码；
 /// 真的没有任何解码器能放时，mpv 报的是另一句（Failed to initialize a decoder），照样算失败。
+/// 「Can not open external file」：旁边那份字幕是坏的，片子本身好好的。
 bool _benign(String e) {
   final s = e.toLowerCase();
-  return const ['audio', 'avhwdevicecontext', 'hwdec', 'hardware', 'd3d11', 'dxva', 'cuda', 'nvdec', 'vaapi', 'vdpau', 'videotoolbox', 'vulkan', 'mediacodec', 'could not open codec']
+  return const ['audio', 'avhwdevicecontext', 'hwdec', 'hardware', 'd3d11', 'dxva', 'cuda', 'nvdec', 'vaapi', 'vdpau', 'videotoolbox', 'vulkan', 'mediacodec', 'could not open codec', 'can not open external file']
       .any(s.contains);
 }
 
@@ -185,6 +186,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
 
     _players.remove(textureId);
     _urls.remove(textureId);
+    _seekWatch.remove(textureId)?.cancel();
     _splitDone.remove(textureId);
     _videoControllers.remove(textureId);
     _streamControllers.remove(textureId);
@@ -227,7 +229,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
         player.stream.log.listen((l) {
           if (l.level != 'error' && l.level != 'fatal') return;
           final t = l.text.trim();
-          if ((l.prefix.startsWith('libmpv_render') || l.prefix.startsWith('vd') || l.prefix.startsWith('vo')) && seen.length < 20 && seen.add(t)) IosDiag.add('video error [${l.prefix}] $t');
+          if ((l.prefix.startsWith('libmpv_render') || l.prefix.startsWith('vd') || l.prefix.startsWith('vo')) && seen.length < 20 && seen.add(t)) Diag.add('video error [${l.prefix}] $t');
         });
       }
       // 本机文件：旁边名字对得上的字幕文件自动带上（片名.srt、片名.zh.ass…）。网络地址不受影响
@@ -332,7 +334,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       }
     };
     if (MediaProxy.isSplit(resource)) unawaited(completer.future.then((_) => _splitAudio(textureId)).catchError((_) {}));
-    if ((playStatsOn || Platform.isIOS) && np is NativePlayer) {
+    if ((playStatsOn || Diag.on) && np is NativePlayer) {
       final sw = Stopwatch()..start();
       final st = playStatFor(resource);
       unawaited(completer.future.then((_) async {
@@ -343,7 +345,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
           st.video = '${await ask(np, 'video-codec')} ${await ask(np, 'width')}x${await ask(np, 'height')}';
         } catch (_) {}
         st.changed();
-        IosDiag.add('first frame ${st.firstMs}ms ${st.decoder} ${st.video} direct=${resource.startsWith('http://127.0.0.1')} arate=${await ask(np, 'audio-params/samplerate')} ach=${await ask(np, 'audio-params/channel-count')}');
+        Diag.add('first frame ${st.firstMs}ms ${st.decoder} ${st.video} direct=${resource.startsWith('http://127.0.0.1')} arate=${await ask(np, 'audio-params/samplerate')} ach=${await ask(np, 'audio-params/channel-count')}');
       }).catchError((_) {}));
     }
     final from = openAt.remove(resource);
@@ -470,6 +472,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
     final url = _urls[textureId];
     final exact = exactSeekNext;
     exactSeekNext = false;
+    if (Diag.on && np is NativePlayer) _watchSeek(textureId, np, position);
     if (exact && np is NativePlayer) {
       return np.command(['seek', (position.inMilliseconds / 1000).toStringAsFixed(3), 'absolute+exact']);
     }
@@ -487,13 +490,46 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
           ..seekMs = sw.elapsedMilliseconds
           ..changed();
         if (diag) {
-          IosDiag.add('seek to=${(position.inMilliseconds / 1000).toStringAsFixed(1)} cmd=${cmdMs}ms done=${sw.elapsedMilliseconds}ms '
+          Diag.add('seek to=${(position.inMilliseconds / 1000).toStringAsFixed(1)} cmd=${cmdMs}ms done=${sw.elapsedMilliseconds}ms '
               'hw=${await ask(np, 'hwdec-current')} cache=${await ask(np, 'demuxer-cache-duration')} '
               'codec=${await ask(np, 'video-codec')} ${await ask(np, 'width')}x${await ask(np, 'height')} '
               'fps=${await ask(np, 'container-fps')} br=${await ask(np, 'video-bitrate')} drop=${await ask(np, 'frame-drop-count')}');
         }
       } catch (_) {}
     }());
+  }
+
+  /// 诊断：最后一次跳转过了很久还没落定，把当时的状态和本机代理的经过报上去；落定了再补一笔一共等了多久。
+  /// 平时（很快就到的）只起一个定时器，什么都不问
+  final _seekWatch = HashMap<int, Timer>();
+  void _watchSeek(int id, NativePlayer np, Duration to) {
+    _seekWatch.remove(id)?.cancel();
+    MediaProxy.trace?.call('-- seek ${to.inMilliseconds}ms');
+    final sw = Stopwatch()..start();
+    var told = false;
+    late void Function(int) again;
+    Future<void> look() async {
+      final mine = _seekWatch[id];
+      final on = await ask(np, 'seeking') == 'yes';
+      if (_seekWatch[id] != mine || !_players.containsKey(id)) return; // 又跳了一次 / 播放器关了
+      if (!on) {
+        _seekWatch.remove(id);
+        if (told) Diag.add('slow seek landed after about ${sw.elapsedMilliseconds}ms');
+        return;
+      }
+      if (!told) {
+        told = true;
+        final out = <String>[];
+        for (final k in const ['time-pos', 'paused-for-cache', 'demuxer-cache-duration', 'cache-buffering-state', 'file-format', 'video-codec', 'audio-codec', 'width', 'height', 'video-bitrate', 'hwdec-current']) {
+          out.add('$k=${await ask(np, k)}');
+        }
+        Diag.trouble('SLOW seek to=${(to.inMilliseconds / 1000).toStringAsFixed(1)} waited=${sw.elapsedMilliseconds}ms ${out.join(' ')}');
+      }
+      if (_seekWatch[id] == mine && sw.elapsedMilliseconds < 60000) again(1000);
+    }
+
+    again = (ms) => _seekWatch[id] = Timer(Duration(milliseconds: ms), () => unawaited(look()));
+    again(Diag.slowSeekMs);
   }
 
   /// Sets the playback speed to a [speed] value indicating the playback rate.
@@ -643,7 +679,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
                 // 播放页靠开头这几个字认出来（feed 的 _onTick），改的话两边一起改
                 final msg = 'cut short at ${cut.toStringAsFixed(1)} of ${(player.state.duration.inMilliseconds / 1000).toStringAsFixed(1)}';
                 smokeReport(msg);
-                IosDiag.add(msg);
+                Diag.add(msg);
                 streamController.addError(PlatformException(code: 'cut', message: msg));
                 return;
               }
@@ -698,7 +734,7 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
             if (_benign(event)) return;
             // 本机的文件打不开（格式认不出、读不了）：马上报出去。等「准备好」是等不到的，播放页会一直转圈，转满 20 秒才说放不了
             final local = RegExp(r'^(file|content):').hasMatch(_urls[textureId] ?? '');
-            if (!completer.isCompleted) IosDiag.add('open error: ${local ? event.split(RegExp(r'(file|content|/)')).first.trim() : event}');
+            if (!completer.isCompleted) Diag.trouble('open error: ${local ? event.split(RegExp(r'(file|content|/)')).first.trim() : event}');
             if (!(local && _hopeless(event))) await completer.future;
             if (streamController.isClosed) return;
             streamController.addError(

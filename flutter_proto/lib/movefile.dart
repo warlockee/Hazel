@@ -8,6 +8,18 @@ class NameTaken implements Exception {}
 const _subs = {'srt', 'ass', 'ssa', 'vtt', 'sub', 'idx', 'sup', 'smi', 'lrc'};
 String _base(String n) => n.contains('.') ? n.substring(0, n.lastIndexOf('.')) : n;
 
+/// 安卓的存储卡上只改大小写不起作用（回说成了，名字没变）：借一个别的名字过一下；第二步没成就改回去
+Future<File> _move(File from, File to) async {
+  if (!Platform.isAndroid || from.path.toLowerCase() != to.path.toLowerCase()) return from.rename(to.path);
+  final mid = await from.rename('${to.path}~');
+  try {
+    return await mid.rename(to.path);
+  } catch (_) {
+    await mid.rename(from.path);
+    rethrow;
+  }
+}
+
 /// 返回改好以后的文件
 Future<File> moveFile(File from, String name, {required Iterable<String> videos}) async {
   final dir = from.parent, old = from.uri.pathSegments.last;
@@ -27,10 +39,10 @@ Future<File> moveFile(File from, String name, {required Iterable<String> videos}
       subs.add((at(n), '${_base(name)}${n.substring(base.length)}'));
     }
   } catch (_) {} // 文件夹列不出来：只改视频
-  final to = await from.rename(at(name).path);
+  final to = await _move(from, at(name));
   for (final (f, n) in subs) {
     try {
-      if (await free(at(n), f)) await f.rename(at(n).path);
+      if (await free(at(n), f)) await _move(f, at(n));
     } catch (_) {}
   }
   return to;

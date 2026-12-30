@@ -151,6 +151,15 @@ void main() {
     await close(t);
   });
 
+  testWidgets('打开后头一回往下拉，画就要出来（不能是一片空白）', (t) async {
+    await open(t, away: Duration.zero);
+    await t.timedDragFrom(const Offset(200, 300), const Offset(0, 400), const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 700));
+    await t.pump();
+    expect(line, findsOneWidget);
+    await close(t);
+  });
+
   testWidgets('点页头的画也能请回来；键盘能收', (t) async {
     final desk = isDesktop;
     isDesktop = true;

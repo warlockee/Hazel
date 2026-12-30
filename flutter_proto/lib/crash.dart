@@ -7,12 +7,13 @@ import 'desktop/crashlog.dart';
 import 'desktop/theme.dart';
 import 'native.dart';
 import 'store.dart';
+import 'update.dart' show storeBuild;
 
 class CrashReport {
   static bool _sent = false;
 
   static Future<void> sendOnce() async {
-    if (_sent) return;
+    if (_sent || storeBuild) return; // 商店版不自动上报（隐私政策里写明的）
     if (isDesktop) return _sendDesktop();
     if (!Native.android) return;
     _sent = true;

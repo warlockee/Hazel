@@ -176,6 +176,8 @@ class _CoverStageState extends State<CoverStage> with SingleTickerProviderStateM
     super.initState();
     OpeningArt._on.add(this);
     HardwareKeyboard.instance.addHandler(_key);
+    // 现在就记下：等第一次用到才算，画已经拉开了，会以为一直开着，那一层就不重画（整屏空白）
+    _was = _t.value > 0;
     _t.addListener(_moved);
   }
 
@@ -194,7 +196,7 @@ class _CoverStageState extends State<CoverStage> with SingleTickerProviderStateM
     if (!widget.here) _t.value = 0;
   }
 
-  late bool _was = _t.value > 0;
+  bool _was = false;
   void _moved() {
     // 完全盖住 / 完全收起的那一刻，底下那页能不能点、要不要念给读屏的人听跟着变
     final open = _t.value > 0;
@@ -300,7 +302,9 @@ class _CoverStageState extends State<CoverStage> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        _area = box.biggest;
+        // 安卓底下那条三个键的导航栏又高又不透明：画收在它上头，不然最底下那截被它挡掉，箭头跟着抬高、正好压在长椅上
+        final nav = MediaQuery.viewPaddingOf(context).bottom, bar = nav >= 40 ? nav : 0.0;
+        _area = Size(box.maxWidth, box.maxHeight - bar);
         final open = _t.value > 0;
         return Listener(
           onPointerDown: _onDown,
@@ -323,6 +327,7 @@ class _CoverStageState extends State<CoverStage> with SingleTickerProviderStateM
                     child: ExcludeSemantics(excluding: open, child: widget.bar!),
                   ),
                 ),
+              if (open && bar > 0) Positioned(left: 0, right: 0, bottom: 0, height: bar, child: FadeTransition(opacity: _t, child: ColoredBox(color: Theme.of(context).scaffoldBackgroundColor))),
               if (open) _Sheet(t: _t, plan: () => _plan, chrome: link.chrome, onClose: ([v = 0]) => _settle(false, speed: v), onDrag: (dy) => _t.value = (_t.value + dy / _plan.travel).clamp(0.0, 1.0), onDrop: (v) => _settle(v > 500 || (v > -400 && _t.value > 0.82), speed: v)),
             ]),
           ),

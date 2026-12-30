@@ -84,7 +84,8 @@ func (s *Server) Start(ctx context.Context, conn net.PacketConn, addrs func() co
 	// 丢了包、重发的那个又丢了：默认等 1 秒、2 秒、4 秒……越等越久，网页两秒半没声音就当断线重连了。跨洋丢包的线上实测，不翻倍就不再误断
 	se.SetSCTPRTOMin(300 * time.Millisecond)
 	se.SetSCTPRTOMax(time.Second)
-	se.SetSCTPMinCwnd(1 << 20) // 路上放多少由 pace 管，别让它自带的那套（慢启动、丢一个包减半）再卡一道
+	se.SetSCTPMinCwnd(1 << 20)      // 路上放多少由 pace 管，别让它自带的那套（慢启动、丢一个包减半）再卡一道
+	se.SetSCTPFastRtxWnd(256 << 10) // 丢了的一次补齐；默认一次只补一个包
 	se.SetICEUDPMux(mux)
 	se.SetInterfaceFilter(func(n string) bool { return !virtualIf.MatchString(n) })
 	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeUDP6})
@@ -308,6 +309,10 @@ func (s *Server) accept(o *offer, ac Access, sdp string, g *group) (string, erro
 			p.openSync(dc)
 			return
 		}
+		if dc.Label() == "state" {
+			p.down.Store(dc)
+			return
+		}
 		if dc.Label() != "http" || p.data != nil {
 			return
 		}
@@ -410,6 +415,7 @@ type peer struct {
 	guest bool
 	data  *webrtc.DataChannel
 	sync  *webrtc.DataChannel
+	down  atomic.Pointer[webrtc.DataChannel] // 一起看的状态走这条，不排队（见 room.go）
 	ctx   context.Context
 	stop  context.CancelFunc
 	up    atomic.Bool

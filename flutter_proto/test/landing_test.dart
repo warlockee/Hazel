@@ -3,9 +3,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hazel/cover.dart';
 import 'package:hazel/lang.dart';
 import 'package:hazel/main.dart';
 import 'package:hazel/store.dart';
+import 'package:hazel/ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -60,5 +62,35 @@ void main() {
 
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('系统返回键：在别的标签页上按，回到「本机」；在「本机」按，提示再按一次退出', (t) async {
+    t.view.physicalSize = const Size(400, 860);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await Store.i.load();
+    Store.i.wantRemote = false;
+    OpeningArt.skip(); // 开场画铺着的时候，头一下是收它
+    await t.pumpWidget(MaterialApp(navigatorKey: navKey, home: const Landing()));
+    await t.pump(const Duration(milliseconds: 100));
+    int tab() => t.widget<IndexedStack>(find.byType(IndexedStack).first).index!;
+    Future<void> back() async {
+      await t.binding.handlePopRoute();
+      await t.pump(const Duration(milliseconds: 20));
+      await t.pump(const Duration(milliseconds: 20));
+    }
+
+    expect(tab(), 3);
+    await t.tap(find.text(L.tabServers));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(tab(), 0);
+    await back();
+    expect(tab(), 3, reason: '返回键没反应：底下那一页把它当成自己用掉了');
+    await back();
+    expect(find.text(L.backAgain), findsOneWidget);
+
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
   });
 }

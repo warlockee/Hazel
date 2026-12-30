@@ -10,7 +10,7 @@ import 'dart:ui' show FramePhase, FrameTiming;
 import 'package:flutter/scheduler.dart';
 
 import '../feed.dart' show Slot;
-import '../iosdiag.dart';
+import '../diag.dart';
 import '../netproxy.dart';
 import '../store.dart';
 import 'mpv_ask.dart';
@@ -94,7 +94,7 @@ Future<void> autoSwipe(Slot? Function() slot, void Function() next, bool Functio
   smokeReport('swipe end');
 }
 
-/// 真机上的简版（iPhone / iPad，见 iosdiag.dart）：头一秒半里画面最久停了多久、停在第几毫秒，界面线程最久被占住多久。盯画面在后台线程上做。
+/// 真机上的简版（见 diag.dart）：头一秒半里画面最久停了多久、停在第几毫秒，界面线程最久被占住多久。盯画面在后台线程上做。
 /// 这期间拖过进度的记成 swipe+seek：那里面的停顿是拖动本身，不算划片的
 Future<void> swipeDiag(Slot? Function() slot, bool Function() alive) async {
   final id = ++_swipes, s = slot(), np = s?.core, warm = s?.ready ?? false;
@@ -109,7 +109,7 @@ Future<void> swipeDiag(Slot? Function() slot, bool Function() alive) async {
   final seeks = seekCount, r = await watchFrames(np, 1500), seeked = seekCount != seeks;
   tick.cancel();
   if (r == null || r.frames < 3 || id != _swipes || !alive() || slot() != s) return;
-  IosDiag.add('swipe${seeked ? '+seek' : ''} first=${r.first}ms worst=${r.worst}ms@${r.at} frames=${r.frames} ui=${busy}ms@${busyAt - r.first} fps=${await ask(np, 'container-fps')} av=${await ask(np, 'avsync')} ${await ask(np, 'width')}x${await ask(np, 'height')}');
+  Diag.add('swipe${seeked ? '+seek' : ''} first=${r.first}ms worst=${r.worst}ms@${r.at} frames=${r.frames} ui=${busy}ms@${busyAt - r.first} fps=${await ask(np, 'container-fps')} av=${await ask(np, 'avsync')} ${await ask(np, 'width')}x${await ask(np, 'height')}');
 }
 
 Future<void> runBench({required Slot? Function() slot, required void Function() next, void Function()? prev, required bool Function() alive}) async {

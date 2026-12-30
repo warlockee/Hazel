@@ -27,7 +27,7 @@ import 'desktop/player.dart';
 import 'desktop/bench.dart';
 import 'desktop/smoke.dart';
 import 'desktop/theme.dart';
-import 'iosdiag.dart';
+import 'diag.dart';
 import 'share.dart';
 import 'sharelink.dart';
 import 'store.dart';
@@ -209,7 +209,7 @@ class Slot extends ChangeNotifier {
       final url = _noProxy ? info.url : MediaProxy.i.wrap(info.url);
       usedProxy = url != info.url;
       _playUrl = url;
-      IosDiag.add('open film=${film.id} kind=${shared != null ? 'shared' : local != null ? 'local' : direct != null ? 'listed' : 'asked'} proxy=$usedProxy api=${sw.elapsedMilliseconds}ms active=$_active '
+      Diag.add('open film=${film.id} kind=${shared != null ? 'shared' : local != null ? 'local' : direct != null ? 'listed' : 'asked'} proxy=$usedProxy api=${sw.elapsedMilliseconds}ms active=$_active '
           'tunnel=${local != null ? '-' : _tunnelBrief()}');
       if (playStatsOn) stat = playStatFor(url)..apiMs = sw.elapsedMilliseconds;
       durHint = info.duration;
@@ -252,6 +252,7 @@ class Slot extends ChangeNotifier {
           await Future.any([init.catchError((_) {}), Future.delayed(const Duration(milliseconds: 500))]);
           if (done || stale()) break;
           waited = _active ? waited + 500 : 0;
+          if (waited == Diag.slowOpenMs) Diag.trouble('SLOW open film=${film.id} still waiting after ${sw.elapsedMilliseconds}ms proxy=$usedProxy');
           if (waited >= openTimeoutMs) throw TimeoutException('open took over ${openTimeoutMs ~/ 1000}s');
         }
         if (done) await init;
@@ -264,7 +265,7 @@ class Slot extends ChangeNotifier {
         c.dispose();
         return;
       }
-      IosDiag.add('opened film=${film.id} ${sw.elapsedMilliseconds}ms');
+      Diag.add('opened film=${film.id} ${sw.elapsedMilliseconds}ms');
       if (benchFilms > 0) smokeReport('bench opened film=${film.id} ${sw.elapsedMilliseconds}ms active=$_active proxy=$usedProxy');
       await c.setVolume(Store.i.playVolume);
       // 打开时没能从续播的位置放的（时长事先不知道；或者真实时长和事先说的不一样，该不该从头放的结论变了）：现在跳过去
@@ -290,8 +291,9 @@ class Slot extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       if (benchFilms > 0) smokeReport('bench open FAILED film=${film.id} active=$_active proxy=$usedProxy e=$e');
-      IosDiag.add('open failed film=${film.id} proxy=$usedProxy direct=$usedDirect disposed=$_disposed tunnelErr=${Tunnel.lastError()} e=$e');
+      Diag.add('open failed film=${film.id} proxy=$usedProxy direct=$usedDirect disposed=$_disposed tunnelErr=${Tunnel.lastError()} e=${film.localUri != null && shared == null ? '(local file) ${e.runtimeType}' : e}');
       if (stale()) return;
+      Diag.trouble('open given up film=${film.id}');
       if (usedProxy) {
         _noProxy = true;
         unawaited(MediaProxy.i.restart());
@@ -403,7 +405,7 @@ class Slot extends ChangeNotifier {
     if (fatal && error == null) {
       _netOff(tell: false);
       debugPrint(hideKeys('player ${film.id} error: ${v.errorDescription}'));
-      IosDiag.add('player error: ${v.errorDescription}');
+      Diag.trouble('player error: ${film.local && shared == null ? '(local file)' : v.errorDescription}');
       smokeReport('player ${film.id} error: ${v.errorDescription}');
       // 数据中途断了、内核当成播完的（mpv_backend 的 _cutShortAt 把它改报成出错）：这部片没看完，不记成看完、不换下一部。
       // 记住断在哪，马上从那儿重新打开——网络通着就接上了；不通，打开失败后照常提示、定时重试，续播点都在
@@ -461,7 +463,7 @@ class Slot extends ChangeNotifier {
     _netWatch(!fatal && ready && v.isBuffering);
     if (v.isPlaying != _wasPlaying) {
       _wasPlaying = v.isPlaying;
-      if (_active) IosDiag.add('playing=${v.isPlaying} pos=${position.toStringAsFixed(1)} buffering=${v.isBuffering} size=${v.size.width.round()}x${v.size.height.round()}');
+      if (_active) Diag.add('playing=${v.isPlaying} pos=${position.toStringAsFixed(1)} buffering=${v.isBuffering} size=${v.size.width.round()}x${v.size.height.round()}');
       notifyListeners(); // 画中画的按钮和「离开时要不要缩成小窗」跟着它变
     }
     final now = DateTime.now();
@@ -509,7 +511,7 @@ class Slot extends ChangeNotifier {
       }
       final stuck = pos >= dur - 2 && now.difference(_stuckSince).inSeconds >= 3 && _active;
       if (atEnd || stuck) {
-        IosDiag.add('ended film=${film.id} pos=${pos.toStringAsFixed(1)} dur=${dur.toStringAsFixed(1)} completed=${v.isCompleted} playing=${v.isPlaying} stuck=$stuck');
+        Diag.add('ended film=${film.id} pos=${pos.toStringAsFixed(1)} dur=${dur.toStringAsFixed(1)} completed=${v.isCompleted} playing=${v.isPlaying} stuck=$stuck');
         ended = true;
         c.pause();
         _save(dur, dur);
@@ -613,7 +615,7 @@ class Slot extends ChangeNotifier {
   static const _bitmapSubs = {'hdmv_pgs_subtitle', 'dvd_subtitle', 'dvb_subtitle', 'xsub', 'dvb_teletext'};
   static bool isBitmapSub(SubtitleTrack t) => _bitmapSubs.contains(t.codec);
 
-  // iPhone / iPad 诊断：在放却不往前走（卡住）超过 2 秒，把播放器当时的状态记下来
+  // 诊断：在放却不往前走（卡住）超过 2 秒，把播放器当时的状态记下来
   Timer? _stallTimer;
   double _stallPos = -1;
   /// 放着的时候每分钟记一笔：这一分钟用了几成 CPU、系统说热不热、掉没掉电、是不是在用 CPU 画（发烫时拿来找原因）
@@ -630,7 +632,7 @@ class Slot extends ChangeNotifier {
       final used = _up0 > 0 && span > 0 && span < 90 ? '${(100 * (cpu - _cpu0) / span).round()}%' : '-';
       _cpu0 = cpu;
       _up0 = up;
-      IosDiag.add('heat=${m['heat']} cpu=$used cpuDraw=${m['cpuDraw']} battery=${m['battery']} charging=${m['charging']} saver=${m['saver']} hw=${await ask(np, 'hwdec-current')} '
+      Diag.add('heat=${m['heat']} cpu=$used cpuDraw=${m['cpuDraw']} battery=${m['battery']} charging=${m['charging']} saver=${m['saver']} hw=${await ask(np, 'hwdec-current')} '
           '${await ask(np, 'video-codec')} ${await ask(np, 'width')}x${await ask(np, 'height')} fps=${await ask(np, 'container-fps')} cache=${await ask(np, 'demuxer-cache-duration')} drop=${await ask(np, 'frame-drop-count')}');
     }());
   }
@@ -639,34 +641,38 @@ class Slot extends ChangeNotifier {
   void _stallWatch(bool on) {
     _stallTimer?.cancel();
     _stallTimer = null;
-    if (!on || !Platform.isIOS) return;
+    if (!on || !Diag.on) return;
     _stallN = 0;
     _stallTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
       final c = ctl;
       if (c == null || !ready || !c.value.isPlaying) { _stallN = 0; return; }
-      _heat();
+      if (Platform.isIOS) _heat();
       final pos = c.value.position.inMilliseconds / 1000;
-      if ((pos - _stallPos).abs() > 0.05) { _stallPos = pos; if (_stallN >= 2) IosDiag.add('stall over at ${pos.toStringAsFixed(1)} after ${_stallN}s'); _stallN = 0; return; }
+      if ((pos - _stallPos).abs() > 0.05) { _stallPos = pos; if (_stallN >= 2) Diag.add('stall over at ${pos.toStringAsFixed(1)} after ${_stallN}s'); _stallN = 0; return; }
       _stallN++;
       if (_stallN != 2 && _stallN != 6) return;
       final np = _mk?.platform;
       if (np is! NativePlayer) return;
+      // 是跳转还没落定：那归后端报（mpv_backend 的 _watchSeek），这里只管放着放着停住的
+      if (!Platform.isIOS && await ask(np, 'seeking') == 'yes') return;
+      // 内核说它正走着（刚跳完、进度还没报过来）：再看几秒，真停住了 6 秒那一下会记
+      if (!Platform.isIOS && _stallN == 2 && await ask(np, 'core-idle') == 'no') return;
       final out = <String>[];
       for (final k in const ['time-pos', 'audio-pts', 'core-idle', 'paused-for-cache', 'seeking', 'pause', 'eof-reached', 'demuxer-cache-duration', 'demuxer-cache-idle',
         'cache-buffering-state', 'hwdec-current', 'video-codec', 'audio-codec', 'current-ao', 'audio-params/samplerate', 'audio-params/channel-count', 'avsync',
         'frame-drop-count', 'decoder-frame-drop-count', 'vo-delayed-frame-count', 'estimated-vf-fps', 'container-fps', 'file-format', 'video-params/pixelformat', 'video-bitrate']) {
         try { out.add('$k=${await ask(np, k)}'); } catch (_) {}
       }
-      IosDiag.add('STALL ${_stallN}s film=${film.id} ${out.join(' ')}');
+      Diag.trouble('STALL ${_stallN}s film=${film.id} ${out.join(' ')}');
       // 内核说自己在放、缓冲也够，可声音和画面都不走：声音输出停了（画面是跟着声音走的）。把声音输出重开一次
-      if (_stallN == 2) {
+      if (_stallN == 2 && Platform.isIOS) {
         try {
           if (await ask(np, 'core-idle') == 'no' && await ask(np, 'paused-for-cache') == 'no') {
             await np.command(['ao-reload']);
-            IosDiag.add('ao-reload');
+            Diag.add('ao-reload');
           }
         } catch (e) {
-          IosDiag.add('ao-reload failed $e');
+          Diag.add('ao-reload failed $e');
         }
       }
     });
@@ -1099,7 +1105,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    IosDiag.add('lifecycle ${s.name} live=$_live pip=${Native.pipOn.value} key=$_pipKey');
+    Diag.add('lifecycle ${s.name} live=$_live pip=${Native.pipOn.value} key=$_pipKey');
     _resumed = s == AppLifecycleState.resumed;
     if (_resumed) {
       _hideTimer?.cancel();
@@ -1129,14 +1135,14 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
 
   // 本机代理重开了（换了端口）：还没放起来的片子手里是旧地址，重新打开
   void _onProxyRestart() {
-    IosDiag.add('proxy restarted, reopening ${slots.values.where((s) => !s.ready && (!s.film.local || s.shared != null)).length}');
+    Diag.add('proxy restarted, reopening ${slots.values.where((s) => !s.ready && (!s.film.local || s.shared != null)).length}');
     for (final s in slots.values.toList()) {
       if (!s.ready && (!s.film.local || s.shared != null)) s.retry();
     }
   }
 
   void _onPip() {
-    IosDiag.add('pipOn=${Native.pipOn.value}');
+    Diag.add('pipOn=${Native.pipOn.value}');
     _hideTimer?.cancel();
     _hideTimer = null;
     _applyVisible();
@@ -1175,7 +1181,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
     }
     if (key == _pipKey) return;
     _pipKey = key;
-    IosDiag.add('setPip $key');
+    Diag.add('setPip $key');
     Native.setPip(armed: armed, playing: playing, w: sz.width > 0 ? sz.width.round() : 16, h: sz.height > 0 ? sz.height.round() : 9);
   }
 
@@ -1189,7 +1195,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
 
   void _onPage(int i) {
     if (i == index) return;
-    IosDiag.add('page $index -> $i ended=${slot?.ended} full=$fullscreen');
+    Diag.add('page $index -> $i ended=${slot?.ended} full=$fullscreen');
     setState(() {
       index = i;
       zoom = 1;
@@ -1201,7 +1207,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
     _sync();
     if (swipeProbe) {
       unawaited(probeSwipe(() => slot, () => mounted));
-    } else if (Platform.isIOS) {
+    } else if (Diag.on) {
       unawaited(swipeDiag(() => slot, () => mounted));
     }
   }
@@ -1326,7 +1332,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
   /* ── 全屏：横过手机自动进入，竖回来退出；按钮进入的要按退出 ── */
   bool _pendingLand = false;
   void _onPhysical(String o) {
-    IosDiag.add('physical $o live=$_live fullscreen=$fullscreen ready=${slot?.ready}');
+    Diag.add('physical $o live=$_live fullscreen=$fullscreen ready=${slot?.ready}');
     // 横过来的时候片子还没准备好：记着，等它好了再进全屏（不然会一直停在竖屏界面上）
     // 平板常年横着架：只有放着的时候转过来才进全屏，一打开就是横的不算
     _pendingLand = !Native.tablet && o == 'landscape' && !fullscreen && slot?.ready != true;
@@ -1339,7 +1345,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver, Single
   }
 
   void _enterFull({bool auto = false}) {
-    IosDiag.add('enterFull auto=$auto');
+    Diag.add('enterFull auto=$auto');
     setState(() {
       fullscreen = true;
       _autoFull = auto;

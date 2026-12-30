@@ -18,8 +18,8 @@ export class Link {
   }
   /** 一个口子：一条 WebRTC 连接和它的通道 */
   hole() {
-    const pc = new RTCPeerConnection({ iceServers: STUN.map((s) => ({ urls: "stun:" + s })) }), ch = pc.createDataChannel("http"), sy = this.together ? pc.createDataChannel("sync") : null, h = { pc, ch, sy, early: [], srflx: [] };
-    ch.binaryType = "arraybuffer"; if (sy) sy.onmessage = (e) => h.early.push(e); // 网页还没准备好就到的，先留着
+    const pc = new RTCPeerConnection({ iceServers: STUN.map((s) => ({ urls: "stun:" + s })) }), ch = pc.createDataChannel("http"), sy = this.together ? pc.createDataChannel("sync") : null, st = sy && pc.createDataChannel("state", { ordered: false }), h = { pc, ch, sy, st, early: [], srflx: [] };
+    ch.binaryType = "arraybuffer"; for (const c of [sy, st]) if (c) c.onmessage = (e) => h.early.push(e); // 网页还没准备好就到的，先留着
     h.up = new Promise((ok, no) => {
       ch.onopen = () => ok(h);
       pc.onconnectionstatechange = () => { if (pc.connectionState === "failed") no(err("unreachable")); };
@@ -47,6 +47,10 @@ export class Link {
     if (!window.RTCPeerConnection || !crypto.subtle) throw err("browser");
     const first = this.hole(), holes = [first];
     await first.pc.setLocalDescription(); await first.gathered; this.mark("gathered");
+    // 网刚断、还没恢复：上次探得到外网地址，这次探不到，这一回多半注定不通，别守满 18 秒，马上再来。
+    // 也可能是换到了一个探不了的网：连着几回都这样就照常试，只是少等一会儿
+    const blind = this.seen && !first.srflx.length;
+    if (first.srflx.length) { this.seen = true; this.blind = 0; } else if (blind && (this.blind = (this.blind || 0) + 1) < 5) { first.pc.close(); throw err("unreachable"); }
     // 两家探测服务器看到的端口不一样 = 路由器给每个目的地换端口：一个口子撞不上，要多开几十个。
     // Safari 不肯说是哪个口子（relatedPort 是 0），看不准就先正常连，一会儿没通再开
     const by = new Map();
@@ -62,14 +66,14 @@ export class Link {
     if (many) tries.push((async () => { if (!sure) await sleep(1000); return first.pc.connectionState === "connected" ? first.up : more(); })());
     let win;
     try {
-      win = await Promise.race([Promise.any(tries).catch((e) => { throw e.errors.find((x) => x.link && x.message !== "unreachable") || err("unreachable"); }), sleep(18000).then(() => { throw err("unreachable"); })]);
+      win = await Promise.race([Promise.any(tries).catch((e) => { throw e.errors.find((x) => x.link && x.message !== "unreachable") || err("unreachable"); }), sleep(blind ? 6000 : 18000).then(() => { throw err("unreachable"); })]);
     } catch (e) { for (const h of holes) h.pc.close(); throw e; }
     for (const h of holes) if (h !== win) h.pc.close();
     const { pc, ch } = win; this.pc = pc; this.ch = ch; this.heard = performance.now();
     ch.onmessage = (m) => { if (this.ch === ch) this.recv(m.data); }; // 旧连接迟到的不要
     ch.onclose = () => { if (this.ch === ch) this.redo("closed"); };
     pc.onconnectionstatechange = () => { if (this.pc === pc && pc.connectionState === "failed") this.redo("failed"); };
-    if (win.sy) { this.sync = win.sy; this.syncEarly = win.early; this.onsync?.(win.sy, win.early); } // 一起看走的那条
+    if (win.sy) { this.sync = win; this.onsync?.(win); } // 一起看走的那两条
     this.mark("open");
   }
   /** 第一次连：跨洋的网时不时断一小会儿，多试几次再说连不上。again(第几次)：正要再试 */

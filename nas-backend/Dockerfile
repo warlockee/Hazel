@@ -9,6 +9,7 @@ ARG TARGETARCH
 WORKDIR /src
 COPY net/go.mod net/go.sum ./
 COPY net/cmd/hazel-net/go.mod net/cmd/hazel-net/go.sum ./cmd/hazel-net/
+COPY net/third_party/ ./third_party/
 RUN cd cmd/hazel-net && go mod download
 COPY net/ ./
 RUN cd cmd/hazel-net && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /hazel-net . && sh ../../licenses.sh > /hazel-net-LICENSES.txt

@@ -23,7 +23,8 @@ const play = await act(b, a, "hz.player.v.play()", "!hz.player.v.paused"); await
 const jump = []; for (const [s, who, oth] of [[63, a, b], [21, b, a], [118, a, b]]) { await who.eval(`hz.player.v.currentTime=${s}`); await sees(oth, "对方跳到了"); jump.push(await settle()); const c = await oth.eval("hz.player.v.currentTime"); assert.ok(Math.abs(c - s) < 16, `跳到 ${s}，对方在 ${c}`); await sleep(1500); }
 // 一边断线重连：回来自己跟上，房间不散
 await b.eval("hz.link.pc.close()"); await sleep(5000); assert.equal(await b.eval("hz.link.redos"), 1); await sees(a, "2 个人在一起看"); const back = await settle();
-// 一个人走了：另一个接着看，不被拖住
+// 一个人走了：另一个接着看，不被拖住。走之前正卡着、这边停下来等：最容易一直停住
+await b.eval("hz.tg.say({t:'stall'})"); assert.ok(await a.until("hz.player.v.paused", 4000), "没停下来等对方");
 await b.close(); await sees(a, "现在只有你一个人", 9000).catch(() => sees(a, "对方离开了")); const c0 = await a.eval("hz.player.v.currentTime"); await sleep(3000); const walked = (await a.eval("hz.player.v.currentTime")) - c0; assert.ok(walked > 2.5, "对方走后停住了 " + walked);
 await press(a, "退出一起看"); await sees(a, "约个人一起看");
 console.log(`${FILM}：进来 ${join}ms 对齐 | 平时相差 ${say(calm)} | 暂停传到对方 ${pause}ms，停在相差 ${Math.round(Math.abs(pa - pb) * 1000)}ms | 继续 ${play}ms，之后 ${say(after)} | 跳转后对齐 ${jump.join("/")}ms | 断线回来 ${back}ms 对齐`); assert.ok(jump.every((x) => x >= 0) && back >= 0 && med(calm) < 60);

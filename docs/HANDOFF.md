@@ -74,6 +74,7 @@ deploy/web/deploy.sh
 
 # 查看自动上报的崩溃报告
 ssh alien-hub 'cd /data/hazel/deploy && docker compose exec -T hazel ls -t /data/diag'
+# 文件名以 -slow 结尾的是播放出了事的（跳转很久 / 打不开 / 放着不动，四个平台都报，见 flutter_proto/lib/diag.dart）；-play 是 iPhone 平时的流水
 ```
 
 环境变量：alien-hub 上是 `~/.hazel-env`（工具链在 `~/.local/opt`：JDK 17、Android SDK、Flutter、Node），桌面 Linux 构建是 `~/.hazel-desk-env`；Mac 上是 `scripts/android/env.sh`。

@@ -328,7 +328,7 @@ class _GalleryStageState extends State<GalleryStage> {
                       left: 0, right: 0, bottom: 26 + MediaQuery.paddingOf(context).bottom,
                       child: Center(
                         child: DecoratedBox(
-                          decoration: BoxDecoration(color: const Color(0xB816110D), borderRadius: BorderRadius.circular(40)),
+                          decoration: BoxDecoration(color: const Color(0xB816110D), borderRadius: BorderRadius.circular(40), border: Border.all(color: Colors.white12)),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [

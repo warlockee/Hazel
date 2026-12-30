@@ -2,7 +2,9 @@ package web
 
 // 一起看：打开同一条分享链接的人，愿意的可以进同一个房间。房间只记「在不在放、从哪放、几点定的」，
 // 谁动了就改它、告诉所有人；每个网页各自往那儿靠（deploy/web/site/share-together.js）。
-// 走单独一条通道（"sync"），不排在视频数据后面。不进房间的人照常各看各的，只知道还有几个人也开着。
+// 走单独的通道，不排在视频数据后面：网页说的话走 "sync"，要按先后来；这里发出去的状态走 "state"，不分先后——
+// 每条都是完整的，新的到了旧的就没用了（看 seq），路上丢一条不该让后面的都等它补上。
+// 不进房间的人照常各看各的，只知道还有几个人也开着。
 
 import (
 	"encoding/json"
@@ -137,14 +139,33 @@ func (r *room) drop(p *peer) {
 	delete(r.here, p)
 }
 
-// tell 每个人收到的只差「是不是我」
+// tell 告诉所有人。过一小会儿再各说两遍：丢了包，等它自己发现、补发，要好几个往返
 func (r *room) tell() {
 	r.seq++
+	r.send()
+	seq := r.seq
+	for _, d := range []time.Duration{60, 180} {
+		time.AfterFunc(d*time.Millisecond, func() {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			if r.seq == seq {
+				r.send()
+			}
+		})
+	}
+}
+
+// send 每个人收到的只差「是不是我」
+func (r *room) send() {
 	for p := range r.here {
 		in, joined := r.in[p]
 		b, _ := json.Marshal(map[string]any{"t": "state", "seq": r.seq, "here": len(r.here), "peers": r.count(), "in": in && joined, "playing": r.playing, "pos": r.pos, "at": r.at,
 			"waiting": len(r.stalled), "slow": r.stalled[p] != 0, "did": r.did, "me": r.who == p.sid})
-		p.sync.SendText(string(b))
+		dc := p.down.Load()
+		if dc == nil || dc.ReadyState() != webrtc.DataChannelStateOpen {
+			dc = p.sync
+		}
+		dc.SendText(string(b))
 	}
 }
 

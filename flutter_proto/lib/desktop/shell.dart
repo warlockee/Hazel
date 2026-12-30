@@ -1,7 +1,7 @@
 // 桌面版外壳（照旧版桌面端 src/components/DesktopChrome.tsx + App.tsx 的样子）：
 // 标题栏（44px：字标、侧边栏开关、拖动区、深浅色、搜索；Windows/Linux 自带最小化/最大化/关闭，macOS 用系统红绿灯）
 // + 侧边栏（236px 完整 / 72px 图标 / 隐藏）+ 主区域（右、下留 12px，圆角 13；叠加的页面在里面从右滑入）。
-// 全局快捷键：/ 搜索 · 1/2/3 首页/搜索/我的 · Esc 关掉最上面的页面 · Ctrl/Cmd+B 侧边栏
+// 全局快捷键：/ 搜索 · 1/2/3 首页（没连服务器时是远端）/搜索/我的 · Esc 关掉最上面的页面 · Ctrl/Cmd+B 侧边栏
 import '../local.dart';
 import 'dart:async';
 import 'dart:io';
@@ -34,20 +34,23 @@ import '../lang.dart';
 
 String get osName => Platform.isMacOS ? 'macOS' : (Platform.isWindows ? 'Windows' : 'Linux');
 
-class DeskShell extends StatefulWidget {
-  const DeskShell({super.key, required this.api});
-  final Api api;
-  @override
-  State<DeskShell> createState() => _DeskShellState();
-}
-
-class _DeskShellState extends State<DeskShell> with WindowListener {
-  final tabN = ValueNotifier<int>(0);
-  int get tab => tabN.value;
-  final home = HomeController();
-  final searchFocus = FocusNode();
+/// 两种外壳（连着服务器的 DeskShell、没连的 DeskOutside）共用的骨架：标题栏 + 侧边栏 + 主区域里的子导航，和全局快捷键。
+/// 设置、画廊、播放页都开在子导航里——直接压在最外层的话会盖住标题栏，返回键和标题正好落在 Mac 的红绿灯底下，窗口也拖不动
+mixin _DeskFrame<T extends StatefulWidget> on State<T>, WindowListener {
   final pages = GlobalKey<NavigatorState>();
   String version = '';
+
+  /// 眼下选中的标签（0 首页 / 远端 · 1 搜索 · 2 我的 · 3 本机），[tabs] 在它变了的时候通知
+  int get tab;
+  Listenable get tabs;
+  void select(int t);
+  /// 连着服务器没有：侧边栏第一项是「首页」还是「远端」，底下有没有账号
+  bool get online;
+  /// 数字键、斜杠眼下能不能换标签
+  bool get hotTabs => true;
+  Widget settings();
+  /// 子导航的第一页：几个标签
+  Widget home();
 
   @override
   void initState() {
@@ -56,32 +59,16 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
     deskGoTab = goTab;
     windowManager.addListener(this);
     addKeyHandler(_onKey);
-    playInHome = (f) {
-      pages.currentState?.popUntil((r) => r.isFirst);
-      setState(() => tabN.value = 0);
-      home.playNow(f);
-    };
-    widget.api.me().then((u) {
-      Store.i.name = '${u['nickname'] ?? u['username'] ?? Store.i.name}';
-      Store.i.isAdmin = u['is_admin'] == true;
-      Store.i.changed();
-    }, onError: (_) {});
-    DeskUpdater.currentVersion().then((v) => mounted ? setState(() => version = v) : null);
-    Timer(const Duration(seconds: 4), CrashReport.sendOnce);
-    Timer(const Duration(seconds: 8), () {
-      final ctx = navKey.currentContext;
-      if (ctx != null && mounted) DeskUpdater.check(ctx);
-    });
+    DeskUpdater.currentVersion().then((v) => mounted ? setState(() => version = v) : null, onError: (_) {});
   }
 
   @override
   void dispose() {
     windowManager.removeListener(this);
     removeKeyHandler(_onKey);
-    searchFocus.dispose();
+    // 进出服务器时新外壳先建好、旧的后拆：已经换成新的了就别清
     if (pageNavKey == pages) pageNavKey = null;
-    playInHome = null;
-    deskGoTab = null;
+    if (deskGoTab == goTab) deskGoTab = null;
     super.dispose();
   }
 
@@ -94,13 +81,12 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
   void goTab(int t) {
     pages.currentState?.popUntil((r) => r.isFirst);
     leaveTyping(); // 搜索框的焦点不带到别的标签页去
-    setState(() => tabN.value = t);
-    if (t == 1) WidgetsBinding.instance.addPostFrameCallback((_) => searchFocus.requestFocus());
+    select(t);
   }
 
   void openSettings() {
     pages.currentState?.popUntil((r) => r.isFirst);
-    pushPage(SettingsPage(api: widget.api, onSignOut: _signOut));
+    pushPage(settings());
   }
 
   bool _onKey(KeyEvent e) {
@@ -109,9 +95,10 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
       toggleRailHidden();
       return true;
     }
+    final dialog = navKey.currentState?.canPop() == true; // 上面开着弹窗：Esc 是关弹窗，别的键也不归这里
     if (k == LogicalKeyboardKey.escape) {
       if (typing) {
-        FocusManager.instance.primaryFocus?.unfocus();
+        leaveTyping();
         return true;
       }
       if (deskFull.value) {
@@ -119,13 +106,11 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
         return true;
       }
       final nav = pages.currentState;
-      if (nav != null && nav.canPop()) {
-        nav.maybePop();
-        return true;
-      }
-      return false;
+      if (nav == null || !nav.canPop() || dialog) return false;
+      nav.maybePop();
+      return true;
     }
-    if (typing || ctrlOrCmd) return false;
+    if (typing || ctrlOrCmd || dialog || !hotTabs) return false;
     if (k == LogicalKeyboardKey.slash) {
       goTab(1);
       return true;
@@ -145,7 +130,7 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
     return Scaffold(
       backgroundColor: t.canvas,
       body: AnimatedBuilder(
-        animation: Listenable.merge([deskFull, deskRail, deskTheater]),
+        animation: Listenable.merge([deskFull, deskRail, deskTheater, tabs]),
         builder: (context, _) {
           final full = deskFull.value;
           final rail = full ? Rail.hidden : (deskTheater.value && deskRail.value == Rail.full ? Rail.compact : deskRail.value);
@@ -156,6 +141,7 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
                 if (rail != Rail.hidden)
                   _Sidebar(
                     compact: rail == Rail.compact,
+                    online: online,
                     tab: tab,
                     version: version,
                     onTab: goTab,
@@ -168,20 +154,7 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
                       borderRadius: BorderRadius.circular(full ? 0 : Brand.r3),
                       child: ColoredBox(
                         color: t.bg,
-                        child: Navigator(
-                          key: pages,
-                          onGenerateRoute: (_) => PageRouteBuilder(
-                            pageBuilder: (_, _, _) => AnimatedBuilder(
-                              animation: Listenable.merge([tabN, pageDepth]),
-                              builder: (_, _) => CoverStage(here: tabN.value == 3, child: IndexedStack(index: tabN.value, children: [
-                                HomePage(api: widget.api, active: tabN.value == 0 && pageDepth.value == 0, bottomInset: 0, onSearch: () => goTab(1), controller: home),
-                                SearchPage(api: widget.api, focus: searchFocus),
-                                ProfilePage(api: widget.api, onSignOut: _signOut),
-                                const LocalHome(embedded: true),
-                              ])),
-                            ),
-                          ),
-                        ),
+                        child: Navigator(key: pages, onGenerateRoute: (_) => PageRouteBuilder(pageBuilder: (_, _, _) => home())),
                       ),
                     ),
                   ),
@@ -193,6 +166,73 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
       ),
     );
   }
+}
+
+class DeskShell extends StatefulWidget {
+  const DeskShell({super.key, required this.api});
+  final Api api;
+  @override
+  State<DeskShell> createState() => _DeskShellState();
+}
+
+class _DeskShellState extends State<DeskShell> with WindowListener, _DeskFrame<DeskShell> {
+  final tabN = ValueNotifier<int>(0);
+  final controller = HomeController();
+  final searchFocus = FocusNode();
+
+  @override
+  int get tab => tabN.value;
+  @override
+  Listenable get tabs => tabN;
+  @override
+  bool get online => true;
+
+  @override
+  void initState() {
+    super.initState();
+    playInHome = (f) {
+      pages.currentState?.popUntil((r) => r.isFirst);
+      tabN.value = 0;
+      controller.playNow(f);
+    };
+    widget.api.me().then((u) {
+      Store.i.name = '${u['nickname'] ?? u['username'] ?? Store.i.name}';
+      Store.i.isAdmin = u['is_admin'] == true;
+      Store.i.changed();
+    }, onError: (_) {});
+    Timer(const Duration(seconds: 4), CrashReport.sendOnce);
+    Timer(const Duration(seconds: 8), () {
+      final ctx = navKey.currentContext;
+      if (ctx != null && mounted) DeskUpdater.check(ctx);
+    });
+  }
+
+  @override
+  void dispose() {
+    searchFocus.dispose();
+    playInHome = null;
+    super.dispose();
+  }
+
+  @override
+  void select(int t) {
+    tabN.value = t;
+    if (t == 1) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? searchFocus.requestFocus() : null);
+  }
+
+  @override
+  Widget settings() => SettingsPage(api: widget.api, onSignOut: _signOut);
+
+  @override
+  Widget home() => AnimatedBuilder(
+        animation: Listenable.merge([tabN, pageDepth]),
+        builder: (_, _) => CoverStage(here: tab == 3, child: IndexedStack(index: tab, children: [
+          HomePage(api: widget.api, active: tab == 0 && pageDepth.value == 0, bottomInset: 0, onSearch: () => goTab(1), controller: controller),
+          SearchPage(api: widget.api, focus: searchFocus),
+          ProfilePage(api: widget.api, onSignOut: _signOut),
+          const LocalHome(embedded: true),
+        ])),
+      );
 
   Future<void> _signOut() async {
     pages.currentState?.popUntil((r) => r.isFirst);
@@ -201,70 +241,77 @@ class _DeskShellState extends State<DeskShell> with WindowListener {
   }
 }
 
-/// 没连服务器时的外壳：标题栏 + 下面的子导航。设置、画廊、播放页都开在子导航里——
-/// 直接压在最外层的话会盖住标题栏，返回键和标题正好落在 Mac 的红绿灯底下，窗口也拖不动
+/// 没进服务器时停在哪个标签、是不是正在输连接码：手机上归底部标签栏管，电脑上归侧边栏管
+class OutsideNav extends ChangeNotifier {
+  // 刚从一台服务器退出来（切换 / 断开）：停在「远端」让人接着选
+  int tab = Store.i.wantRemote ? 0 : 3;
+  /// 自己点「添加服务器」进的输码页；点了邀请链接、连接码失效被退回来的那两种看 Store
+  bool connect = false;
+
+  bool get login => connect || Store.i.pendingInvite != null || Store.i.gateNotice != null;
+
+  void go(int t) {
+    tab = t;
+    notifyListeners();
+  }
+
+  void openLogin() {
+    connect = true;
+    notifyListeners();
+  }
+
+  void closeLogin() {
+    connect = false;
+    Store.i.gateNotice = null;
+    notifyListeners();
+  }
+}
+
+/// 没连服务器时的外壳，[page] 是里面那几页（main.dart 的 Landing）
 class DeskOutside extends StatefulWidget {
-  const DeskOutside({super.key, required this.child});
-  final Widget child;
+  const DeskOutside({super.key, required this.page});
+  final Widget Function(OutsideNav nav) page;
   @override
   State<DeskOutside> createState() => _DeskOutsideState();
 }
 
-class _DeskOutsideState extends State<DeskOutside> with WindowListener {
-  final pages = GlobalKey<NavigatorState>();
+class _DeskOutsideState extends State<DeskOutside> with WindowListener, _DeskFrame<DeskOutside> {
+  final nav = OutsideNav();
 
+  /// 输码也是「远端」的事
   @override
-  void initState() {
-    super.initState();
-    pageNavKey = pages;
-    windowManager.addListener(this);
-    addKeyHandler(_onKey);
-  }
+  int get tab => nav.login ? 0 : nav.tab;
+  @override
+  late final Listenable tabs = Listenable.merge([nav, Store.i]);
+  @override
+  bool get online => false;
+  // 输码页上焦点不在框里时敲的数字多半是连接码，别把人带走
+  @override
+  bool get hotTabs => !nav.login;
 
   @override
   void dispose() {
-    windowManager.removeListener(this);
-    removeKeyHandler(_onKey);
-    if (pageNavKey == pages) pageNavKey = null;
     super.dispose();
+    nav.dispose();
   }
 
   @override
-  void onWindowLeaveFullScreen() => deskFull.value = false;
-  @override
-  void onWindowEnterFullScreen() => deskFull.value = true;
-
-  bool _onKey(KeyEvent e) {
-    if (e.logicalKey != LogicalKeyboardKey.escape) return false;
-    if (typing) {
-      leaveTyping();
-      return true;
-    }
-    if (deskFull.value) {
-      setFullscreen(false);
-      return true;
-    }
-    final nav = pages.currentState;
-    if (nav == null || !nav.canPop() || navKey.currentState?.canPop() == true) return false; // 上面开着弹窗：Esc 是关弹窗
-    nav.maybePop();
-    return true;
+  void select(int t) {
+    if (nav.login) nav.closeLogin();
+    nav.go(t);
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: ValueListenableBuilder<bool>(
-          valueListenable: deskFull,
-          builder: (_, full, child) => Column(children: [if (!full) const DeskTitleBar(), Expanded(child: child!)]),
-          child: ClipRect(child: Navigator(key: pages, onGenerateRoute: (_) => PageRouteBuilder(pageBuilder: (_, _, _) => widget.child))),
-        ),
-      );
+  Widget settings() => const SettingsPage();
+  @override
+  Widget home() => widget.page(nav);
 }
 
 /* ───────────── 标题栏 ───────────── */
 
 class DeskTitleBar extends StatelessWidget {
-  const DeskTitleBar({super.key, this.onSearch});
-  final VoidCallback? onSearch;
+  const DeskTitleBar({super.key, required this.onSearch});
+  final VoidCallback onSearch;
   @override
   Widget build(BuildContext context) {
     final t = Tok.of(context);
@@ -280,13 +327,13 @@ class DeskTitleBar extends StatelessWidget {
           Text('Hazel', style: Brand.title(20, t.on)),
         ])),
         const SizedBox(width: 10),
-        if (onSearch != null) _barBtn(context, Icons.view_sidebar_outlined, L.sidebarTip, cycleRail),
+        _barBtn(context, Icons.view_sidebar_outlined, L.sidebarTip, cycleRail),
         Expanded(child: _drag(const SizedBox.expand())),
         IconButtonTheme(
           data: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: t.mut, padding: const EdgeInsets.all(7), minimumSize: const Size(32, 32), tapTargetSize: MaterialTapTargetSize.shrinkWrap)),
           child: const Row(mainAxisSize: MainAxisSize.min, children: [GalleryButton(size: 18), ToneButton(size: 18)]),
         ),
-        if (onSearch != null) _barBtn(context, Icons.search_rounded, L.searchTip, onSearch!),
+        _barBtn(context, Icons.search_rounded, L.searchTip, onSearch),
         if (!mac) ...[
           const SizedBox(width: 6),
           _winBtn(context, Icons.remove_rounded, () => windowManager.minimize()),
@@ -356,8 +403,8 @@ class _HoverBoxState extends State<_HoverBox> {
 /* ───────────── 侧边栏 ───────────── */
 
 class _Sidebar extends StatelessWidget {
-  const _Sidebar({required this.compact, required this.tab, required this.version, required this.onTab, required this.onSettings});
-  final bool compact;
+  const _Sidebar({required this.compact, required this.online, required this.tab, required this.version, required this.onTab, required this.onSettings});
+  final bool compact, online;
   final int tab;
   final String version;
   final void Function(int) onTab;
@@ -394,17 +441,19 @@ class _Sidebar extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          _item(context, Icons.home_outlined, Icons.home_rounded, L.home, tab == 0, () => onTab(0)),
+          // 几项的位置进没进服务器都一样
+          online
+              ? _item(context, Icons.home_outlined, Icons.home_rounded, L.home, tab == 0, () => onTab(0))
+              : _item(context, Icons.cloud_outlined, Icons.cloud_rounded, L.tabServers, tab == 0, () => onTab(0)),
           _item(context, Icons.computer_outlined, Icons.computer_rounded, L.tabLocal, tab == 3, () => onTab(3)),
           _item(context, Icons.person_outline_rounded, Icons.person_rounded, L.tabMe, tab == 2, () => onTab(2)),
           _item(context, Icons.settings_outlined, Icons.settings_rounded, L.settings, false, onSettings),
           const Spacer(),
-          // 回到服务器列表（连接留着）：换一台、添加、改名都在那
-          ListenableBuilder(listenable: Store.i, builder: (_, _) => _item(context, Icons.swap_horiz_rounded, Icons.swap_horiz_rounded, L.switchServer, false, Store.i.leave)),
-          ListenableBuilder(
-            listenable: Store.i,
-            builder: (_, _) => _account(context),
-          ),
+          if (online) ...[
+            // 回到服务器列表（连接留着）：换一台、添加、改名都在那
+            ListenableBuilder(listenable: Store.i, builder: (_, _) => _item(context, Icons.swap_horiz_rounded, Icons.swap_horiz_rounded, L.switchServer, false, Store.i.leave)),
+            ListenableBuilder(listenable: Store.i, builder: (_, _) => _account(context)),
+          ],
           if (!compact)
             Padding(
               padding: const EdgeInsets.only(top: 8, left: 6),
@@ -437,7 +486,7 @@ class _Sidebar extends StatelessWidget {
                     : Row(children: [
                         Icon(sel ? on : icon, size: 20, color: sel ? t.on : t.mut),
                         const SizedBox(width: 12),
-                        Text(label, style: TextStyle(color: sel ? t.on : t.mut, fontSize: 14, fontWeight: sel ? FontWeight.w600 : FontWeight.normal)),
+                        Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: sel ? t.on : t.mut, fontSize: 14, fontWeight: sel ? FontWeight.w600 : FontWeight.normal))),
                       ]),
               ),
             ]),

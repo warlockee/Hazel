@@ -244,7 +244,7 @@ class _SettingsPageState extends State<SettingsPage> {
           final st = Store.i;
           final host = Uri.tryParse(st.server)?.host ?? st.server;
           // 宽窗口里收成居中的一栏：不然字在最左、开关在最右，眼睛对不上
-          final side = math.max(0.0, (MediaQuery.sizeOf(context).width - (isDesktop && widget.api != null ? 236 : 0) - 760) / 2);
+          final side = math.max(0.0, (MediaQuery.sizeOf(context).width - (isDesktop ? 236 : 0) - 760) / 2);
           return ListView(padding: EdgeInsets.fromLTRB(side, 0, side, 24 + MediaQuery.paddingOf(context).bottom), children: [
             _section(L.secAppearance),
             SwitchListTile(title: Text(L.darkMode), subtitle: Text(L.darkModeSub), value: st.dark, onChanged: st.setDark),

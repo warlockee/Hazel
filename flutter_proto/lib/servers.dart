@@ -25,7 +25,7 @@ class ServerChooser extends StatelessWidget {
           controller: ctl,
           autofocus: true,
           maxLength: 20,
-          decoration: InputDecoration(hintText: serverLabel(c.server), helperText: L.nameServerHelp, border: const OutlineInputBorder()),
+          decoration: InputDecoration(hintText: serverLabel(c.server), helperText: L.nameServerHelp, helperMaxLines: 3, border: const OutlineInputBorder()),
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [

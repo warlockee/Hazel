@@ -125,5 +125,13 @@ const diagFiles = fs.readdirSync(path.join(dir, "cache", "diag"));
 assert.equal(diagFiles.length, 1, "报告落盘在 diag/ 下：" + diagFiles.join(","));
 const saved = JSON.parse(fs.readFileSync(path.join(dir, "cache", "diag", diagFiles[0]), "utf8"));
 assert.equal(saved.report.exits[0].reasonName, "ANR"); assert.equal(saved.device.name, "平板", "记下是哪台设备交的");
+// 播放诊断和崩溃报告分开留：流水交得再多，也挤不掉崩溃的和出事的
+for (const b of [{ trouble: true, events: ["SLOW seek"] }, ...Array.from({ length: 105 }, (_, i) => ({ events: [`n${i}`] }))]) {
+  assert.equal((await post(`/k/${l2.data.token}/diag/report`, JSON.stringify(b))).status, 200);
+}
+const kept = fs.readdirSync(path.join(dir, "cache", "diag"));
+assert.ok(kept.includes(diagFiles[0]), "崩溃报告还在");
+assert.equal(kept.filter((f) => f.endsWith("-slow.json")).length, 1, "出事的那份还在");
+assert.ok(kept.filter((f) => f.endsWith("-play.json")).length <= 100, "流水只留最近 100 份");
 assert.equal((await post("/diag/report", "x".repeat(1100 * 1024), { Authorization: `Bearer ${l2.data.token}` })).status, 413, "超大报告拒收");
 console.log("nas-auth: all checks passed"); done(0);
